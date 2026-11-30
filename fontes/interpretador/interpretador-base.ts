@@ -1186,7 +1186,7 @@ export class InterpretadorBase implements InterpretadorInterface {
             case tiposDeSimbolos.DIVISAO_INTEIRA_IGUAL:
                 this.verificarOperandosNumeros(expressao.operador, esquerda, direita);
 
-                if (this.lancarErroPorDivisaoPorZero && valorDireito === 0) {
+                if (this.lancarErroPorDivisaoPorZero && Number(valorDireito) === 0) {
                     throw new ErroEmTempoDeExecucao(
                         expressao.operador,
                         'Divisão por zero não é permitida.',
@@ -1204,7 +1204,15 @@ export class InterpretadorBase implements InterpretadorInterface {
                         typeof valorDireito === 'bigint'
                             ? valorDireito
                             : BigInt(Math.floor(Number(valorDireito)));
-                    return valorResolvidoEsquerdo / valorResolvidoDireito; // Trunca automaticamente
+
+                    // A divisão de BigInt trunca: com resto e sinais diferentes, o quociente está
+                    // 1 acima do arredondamento para baixo, que vale para os demais números.
+                    const quociente = valorResolvidoEsquerdo / valorResolvidoDireito;
+                    const resto = valorResolvidoEsquerdo % valorResolvidoDireito;
+                    const zero = BigInt(0);
+                    return resto !== zero && resto < zero !== valorResolvidoDireito < zero
+                        ? quociente - BigInt(1)
+                        : quociente;
                 }
                 return Math.floor(Number(valorEsquerdo) / Number(valorDireito));
 
