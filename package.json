@@ -1,6 +1,6 @@
 {
     "name": "@designliquido/delegua",
-    "version": "1.28.8",
+    "version": "1.28.9",
     "description": "Linguagem de programação simples e moderna usando português estruturado.",
     "main": "index.js",
     "types": "index.d.ts",
