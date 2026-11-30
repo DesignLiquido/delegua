@@ -3364,6 +3364,19 @@ describe('Avaliador sintático', () => {
     });
 });
 
+describe('Avaliador sintático - vetores de tipos elementares', () => {
+    it.each(['inteiro[]', 'logico[]', 'lógico[]', 'longo[]', 'número[]', 'real[]', 'texto[]'])(
+        'variável do tipo %s',
+        async (tipo: string) => {
+            const codigo = [`var v: ${tipo} = []`, 'escreva(v[0])', 'para cada x em v { escreva(x) }'];
+            const retorno = await new AvaliadorSintatico().analisar(new Lexador().mapear(codigo, -1), -1);
+
+            expect(retorno.erros).toHaveLength(0);
+            expect((retorno.declaracoes[0] as Var).tipo).toBe(tipo);
+        }
+    );
+});
+
 describe('Avaliador sintático - erros adicionais', () => {
     it.each([
         [['var x: inteiro[ = 1'], "Esperado símbolo de fechamento do vetor: ']'."],
