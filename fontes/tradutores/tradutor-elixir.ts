@@ -70,6 +70,16 @@ import { TradutorInterface, VisitanteComumInterface } from '../interfaces';
 import { SimboloInterface } from '../interfaces/simbolo-interface';
 import tiposDeSimbolos from '../tipos-de-simbolos/delegua';
 
+/** Operador de atribuição composta → operador simples equivalente. */
+const OPERADORES_COMPOSTOS: { [tipo: string]: { tipo: string; lexema: string } } = {
+    [tiposDeSimbolos.MAIS_IGUAL]: { tipo: tiposDeSimbolos.ADICAO, lexema: '+' },
+    [tiposDeSimbolos.MENOS_IGUAL]: { tipo: tiposDeSimbolos.SUBTRACAO, lexema: '-' },
+    [tiposDeSimbolos.MULTIPLICACAO_IGUAL]: { tipo: tiposDeSimbolos.MULTIPLICACAO, lexema: '*' },
+    [tiposDeSimbolos.DIVISAO_IGUAL]: { tipo: tiposDeSimbolos.DIVISAO, lexema: '/' },
+    [tiposDeSimbolos.DIVISAO_INTEIRA_IGUAL]: { tipo: tiposDeSimbolos.DIVISAO_INTEIRA, lexema: '\\' },
+    [tiposDeSimbolos.MODULO_IGUAL]: { tipo: tiposDeSimbolos.MODULO, lexema: '%' },
+};
+
 /**
  * Tradutor que converte código Delégua para Elixir.
  *
@@ -202,8 +212,6 @@ export class TradutorElixir implements TradutorInterface<Declaracao>, VisitanteC
                 return '*';
             case tiposDeSimbolos.DIVISAO:
                 return '/';
-            case tiposDeSimbolos.MODULO:
-                return 'rem';
             case tiposDeSimbolos.EXPONENCIACAO:
                 return '**';
 
@@ -872,6 +880,32 @@ export class TradutorElixir implements TradutorInterface<Declaracao>, VisitanteC
 
     async visitarExpressaoDeAtribuicao(expressao: Atribuir): Promise<string> {
         const alvo = await expressao.alvo.aceitar(this);
+
+        // Elixir não tem atribuição composta: `a += b` vira `a = a + b`.
+        const operadorSimples = OPERADORES_COMPOSTOS[expressao.simboloOperador?.tipo];
+        if (operadorSimples && expressao.valor instanceof Binario) {
+            const composto = expressao.valor;
+            // O lado direito inteiro é calculado antes da operação.
+            const direita =
+                composto.direita instanceof Binario
+                    ? new Agrupamento(composto.hashArquivo, composto.linha, composto.direita)
+                    : composto.direita;
+            const operacao = new Binario(
+                composto.hashArquivo,
+                composto.esquerda,
+                { ...composto.operador, ...operadorSimples } as typeof composto.operador,
+                direita
+            );
+            const valorComposto = await operacao.aceitar(this as any);
+
+            // Listas são imutáveis: `v[i] += b` troca a lista inteira.
+            if (expressao.indice) {
+                const indice = await expressao.indice.aceitar(this);
+                return `${alvo} = List.replace_at(${alvo}, ${indice}, ${valorComposto})`;
+            }
+            return `${alvo} = ${valorComposto}`;
+        }
+
         const valor = await expressao.valor.aceitar(this);
         return Promise.resolve(`${alvo} = ${valor}`);
     }
@@ -1023,6 +1057,15 @@ export class TradutorElixir implements TradutorInterface<Declaracao>, VisitanteC
         // com `to_string/1` para lidar com operandos de tipo dinâmico (ex.: acesso a lista).
         if (expressao.operador.tipo === tiposDeSimbolos.ADICAO && expressao.tipo === 'texto') {
             return Promise.resolve(`to_string(${esquerda}) <> to_string(${direita})`);
+        }
+
+        // Como em Delégua: a divisão inteira arredonda para baixo e o resto tem o sinal do divisor.
+        // (`rem/2` e `div/2` truncam.)
+        if (expressao.operador.tipo === tiposDeSimbolos.MODULO) {
+            return `Integer.mod(${esquerda}, ${direita})`;
+        }
+        if (expressao.operador.tipo === tiposDeSimbolos.DIVISAO_INTEIRA) {
+            return `Integer.floor_div(${esquerda}, ${direita})`;
         }
 
         const operador = this.traduzirOperador(expressao.operador);

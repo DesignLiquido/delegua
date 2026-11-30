@@ -2153,13 +2153,9 @@ export class AvaliadorSintatico
         while (
             this.verificarSeSimboloAtualEIgualA(
                 tiposDeSimbolos.DIVISAO,
-                tiposDeSimbolos.DIVISAO_IGUAL,
                 tiposDeSimbolos.DIVISAO_INTEIRA,
-                tiposDeSimbolos.DIVISAO_INTEIRA_IGUAL,
                 tiposDeSimbolos.MODULO,
-                tiposDeSimbolos.MODULO_IGUAL,
-                tiposDeSimbolos.MULTIPLICACAO,
-                tiposDeSimbolos.MULTIPLICACAO_IGUAL
+                tiposDeSimbolos.MULTIPLICACAO
             )
         ) {
             const operador = this.simbolos[this.atual - 1];
@@ -2177,7 +2173,7 @@ export class AvaliadorSintatico
     }
 
     /**
-     * Se símbolo de operação é `+`, `-`, `+=` ou `-=`, monta objeto `Binario` para
+     * Se símbolo de operação é `+` ou `-`, monta objeto `Binario` para
      * ser avaliado pelo Interpretador.
      * @returns Um Construto, normalmente um `Binario`, ou `Unario` se houver alguma operação unária para ser avaliada.
      */
@@ -2187,8 +2183,7 @@ export class AvaliadorSintatico
         while (
             this.verificarSeSimboloAtualEIgualA(
                 tiposDeSimbolos.SUBTRACAO,
-                tiposDeSimbolos.ADICAO,
-                tiposDeSimbolos.MENOS_IGUAL
+                tiposDeSimbolos.ADICAO
             )
         ) {
             const operador = this.simbolos[this.atual - 1];
@@ -2196,18 +2191,6 @@ export class AvaliadorSintatico
             const direito = await this.multiplicar();
             this.verificacaoOperacoesBinariasIlegais(expressao, direito, operador);
 
-            expressao = new Binario<TipoDeSimboloDelegua>(
-                this.hashArquivo,
-                expressao,
-                operador,
-                direito
-            );
-        }
-
-        if (this.verificarSeSimboloAtualEIgualA(tiposDeSimbolos.MAIS_IGUAL)) {
-            const operador = this.simbolos[this.atual - 1];
-
-            const direito = await this.ou();
             expressao = new Binario<TipoDeSimboloDelegua>(
                 this.hashArquivo,
                 expressao,
@@ -2437,35 +2420,42 @@ export class AvaliadorSintatico
     override async atribuir(): Promise<ConstrutoInterface> {
         const expressao = await this.seTernario();
 
+        // Atribuição composta: todo o lado direito é calculado antes da operação, ou seja,
+        // `n -= 2 + 3` equivale a `n = n - (2 + 3)`.
         if (
-            expressao instanceof Binario &&
-            [
+            this.verificarSeSimboloAtualEIgualA(
                 tiposDeSimbolos.MAIS_IGUAL,
                 tiposDeSimbolos.MENOS_IGUAL,
                 tiposDeSimbolos.MULTIPLICACAO_IGUAL,
                 tiposDeSimbolos.DIVISAO_IGUAL,
                 tiposDeSimbolos.DIVISAO_INTEIRA_IGUAL,
-                tiposDeSimbolos.MODULO_IGUAL,
-            ].includes(expressao.operador.tipo)
+                tiposDeSimbolos.MODULO_IGUAL
+            )
         ) {
-            if (expressao.esquerda instanceof AcessoIndiceVariavel) {
-                const entidade = expressao.esquerda as AcessoIndiceVariavel;
+            const operador = this.simbolos[this.atual - 1];
+            const direito = await this.seTernario();
+            if (operador.tipo !== tiposDeSimbolos.MAIS_IGUAL) {
+                this.verificacaoOperacoesBinariasIlegais(expressao, direito, operador);
+            }
+
+            const operacao = new Binario<TipoDeSimboloDelegua>(
+                this.hashArquivo,
+                expressao,
+                operador,
+                direito
+            );
+
+            if (expressao instanceof AcessoIndiceVariavel) {
                 return new Atribuir(
                     this.hashArquivo,
-                    entidade.entidadeChamada,
-                    expressao,
-                    entidade.indice,
-                    expressao.operador
+                    expressao.entidadeChamada,
+                    operacao,
+                    expressao.indice,
+                    operador
                 );
             }
 
-            return new Atribuir(
-                this.hashArquivo,
-                expressao.esquerda,
-                expressao,
-                undefined,
-                expressao.operador
-            );
+            return new Atribuir(this.hashArquivo, expressao, operacao, undefined, operador);
         } else if (
             this.verificarSeSimboloAtualEIgualA(
                 tiposDeSimbolos.IGUAL,

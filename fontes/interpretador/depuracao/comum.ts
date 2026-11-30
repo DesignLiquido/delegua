@@ -26,8 +26,6 @@ import { EscopoExecucaoInterface, TipoEscopoExecucao } from '../../interfaces/es
 import { inferirTipoVariavel } from '../../inferenciador';
 import { EspacoMemoria } from '../espaco-memoria';
 import { ObjetoDeleguaClasse } from '../estruturas';
-import tiposDeSimbolos from '../../tipos-de-simbolos/delegua';
-import tipoDeDadosDelegua from '../../tipos-de-dados/delegua';
 
 const ITERACOES_PARA_CEDER_CONTROLE = 1000;
 
@@ -523,7 +521,6 @@ function gerarIdExpressaoBinaria(expressao: any): string {
  * Quando em modo de depuração com step-into, avalia o lado esquerdo primeiro e pausa.
  * Na próxima execução, avalia o lado direito e completa a operação.
  * @param interpretador O interpretador com depuração.
- * @param visitarExpressaoBinariaAncestral Método ancestral para executar a lógica da operação.
  * @param expressao A expressão binária.
  * @returns O resultado da operação binária.
  */
@@ -546,36 +543,7 @@ export async function visitarExpressaoBinaria(
         // Limpa o cache do lado esquerdo pois já usamos
         delete escopoAtual.espacoMemoria.resolucoesChamadas[chaveEsquerda];
 
-        // Resolve os valores
-        const valorEsquerdo: any = interpretador.resolverValor(esquerda);
-        const valorDireito: any = interpretador.resolverValor(direita);
-        const tipoEsquerdo: string = esquerda?.hasOwnProperty('tipo')
-            ? esquerda.tipo
-            : inferirTipoVariavel(esquerda);
-        const tipoDireito: string = direita?.hasOwnProperty('tipo')
-            ? direita.tipo
-            : inferirTipoVariavel(direita);
-
-        // Executa a operação binária usando a lógica ancestral
-        // Criamos um objeto temporário com os valores já avaliados para evitar re-avaliação
-        const expressaoTemp = {
-            ...expressao,
-            esquerda: { valor: valorEsquerdo, tipo: tipoEsquerdo },
-            direita: { valor: valorDireito, tipo: tipoDireito },
-        };
-
-        // Não podemos chamar o ancestral diretamente porque ele vai tentar avaliar novamente
-        // Em vez disso, precisamos executar a operação diretamente
-        return await executarOperacaoBinaria(
-            interpretador,
-            expressao,
-            esquerda,
-            direita,
-            valorEsquerdo,
-            valorDireito,
-            tipoEsquerdo,
-            tipoDireito
-        );
+        return await interpretador.operarBinario(expressao, esquerda, direita);
     } else {
         // Rastreia o número de escopos antes de avaliar o lado esquerdo
         const escoposAntes = interpretador.pilhaEscoposExecucao.elementos();
@@ -611,154 +579,7 @@ export async function visitarExpressaoBinaria(
         // Limpa o cache já que completamos a avaliação
         delete escopoAtual.espacoMemoria.resolucoesChamadas[chaveEsquerda];
 
-        const valorEsquerdo: any = interpretador.resolverValor(esquerda);
-        const valorDireito: any = interpretador.resolverValor(direita);
-        const tipoEsquerdo: string = esquerda?.hasOwnProperty('tipo')
-            ? esquerda.tipo
-            : inferirTipoVariavel(esquerda);
-        const tipoDireito: string = direita?.hasOwnProperty('tipo')
-            ? direita.tipo
-            : inferirTipoVariavel(direita);
-
-        return await executarOperacaoBinaria(
-            interpretador,
-            expressao,
-            esquerda,
-            direita,
-            valorEsquerdo,
-            valorDireito,
-            tipoEsquerdo,
-            tipoDireito
-        );
-    }
-}
-
-/**
- * Executa a operação binária após ambos os lados terem sido avaliados.
- * Contém a lógica de todas as operações binárias suportadas.
- */
-async function executarOperacaoBinaria(
-    interpretador: any,
-    expressao: Binario,
-    esquerda: ConstrutoInterface,
-    direita: ConstrutoInterface,
-    valorEsquerdo: any,
-    valorDireito: any,
-    tipoEsquerdo: string,
-    tipoDireito: string
-): Promise<any> {
-    switch (expressao.operador.tipo) {
-        case tiposDeSimbolos.EXPONENCIACAO:
-            interpretador.verificarOperandosNumeros(expressao.operador, esquerda, direita);
-            return Math.pow(valorEsquerdo, valorDireito);
-
-        case tiposDeSimbolos.MAIOR:
-            if (
-                interpretador.tiposNumericos.includes(tipoEsquerdo) &&
-                interpretador.tiposNumericos.includes(tipoDireito)
-            ) {
-                return Number(valorEsquerdo) > Number(valorDireito);
-            }
-            return String(valorEsquerdo) > String(valorDireito);
-
-        case tiposDeSimbolos.MAIOR_IGUAL:
-            interpretador.verificarOperandosNumeros(expressao.operador, esquerda, direita);
-            return Number(valorEsquerdo) >= Number(valorDireito);
-
-        case tiposDeSimbolos.MENOR:
-            if (
-                interpretador.tiposNumericos.includes(tipoEsquerdo) &&
-                interpretador.tiposNumericos.includes(tipoDireito)
-            ) {
-                return Number(valorEsquerdo) < Number(valorDireito);
-            }
-            return String(valorEsquerdo) < String(valorDireito);
-
-        case tiposDeSimbolos.MENOR_IGUAL:
-            interpretador.verificarOperandosNumeros(expressao.operador, esquerda, direita);
-            return Number(valorEsquerdo) <= Number(valorDireito);
-
-        case tiposDeSimbolos.SUBTRACAO:
-        case tiposDeSimbolos.MENOS_IGUAL:
-            interpretador.verificarOperandosNumeros(expressao.operador, esquerda, direita);
-            return Number(valorEsquerdo) - Number(valorDireito);
-
-        case tiposDeSimbolos.ADICAO:
-        case tiposDeSimbolos.MAIS_IGUAL:
-            if (Array.isArray(valorEsquerdo) && Array.isArray(valorDireito)) {
-                return valorEsquerdo.concat(valorDireito);
-            }
-            if (
-                interpretador.tiposNumericos.includes(tipoEsquerdo) &&
-                interpretador.tiposNumericos.includes(tipoDireito)
-            ) {
-                return Number(valorEsquerdo) + Number(valorDireito);
-            }
-            if (tipoEsquerdo === 'qualquer' || tipoDireito === 'qualquer') {
-                return valorEsquerdo + valorDireito;
-            }
-            return interpretador.paraTexto(valorEsquerdo) + interpretador.paraTexto(valorDireito);
-
-        case tiposDeSimbolos.DIVISAO:
-        case tiposDeSimbolos.DIVISAO_IGUAL:
-            interpretador.verificarOperandosNumeros(expressao.operador, esquerda, direita);
-            return Number(valorEsquerdo) / Number(valorDireito);
-
-        case tiposDeSimbolos.DIVISAO_INTEIRA:
-        case tiposDeSimbolos.DIVISAO_INTEIRA_IGUAL:
-            interpretador.verificarOperandosNumeros(expressao.operador, esquerda, direita);
-            return Math.floor(Number(valorEsquerdo) / Number(valorDireito));
-
-        case tiposDeSimbolos.MULTIPLICACAO:
-        case tiposDeSimbolos.MULTIPLICACAO_IGUAL:
-            if (
-                tipoDeDadosDelegua &&
-                (tipoEsquerdo === tipoDeDadosDelegua.TEXTO ||
-                    tipoDireito === tipoDeDadosDelegua.TEXTO)
-            ) {
-                if (
-                    tipoEsquerdo === tipoDeDadosDelegua.TEXTO &&
-                    tipoDireito === tipoDeDadosDelegua.TEXTO
-                ) {
-                    return Number(valorEsquerdo) * Number(valorDireito);
-                }
-                if (tipoEsquerdo === tipoDeDadosDelegua.TEXTO) {
-                    return valorEsquerdo.repeat(Number(valorDireito));
-                }
-                return valorDireito.repeat(Number(valorEsquerdo));
-            }
-            return Number(valorEsquerdo) * Number(valorDireito);
-
-        case tiposDeSimbolos.MODULO:
-        case tiposDeSimbolos.MODULO_IGUAL:
-            interpretador.verificarOperandosNumeros(expressao.operador, esquerda, direita);
-            return Number(valorEsquerdo) % Number(valorDireito);
-
-        case tiposDeSimbolos.BIT_AND:
-            interpretador.verificarOperandosNumeros(expressao.operador, esquerda, direita);
-            return Number(valorEsquerdo) & Number(valorDireito);
-
-        case tiposDeSimbolos.CIRCUMFLEXO:
-            interpretador.verificarOperandosNumeros(expressao.operador, esquerda, direita);
-            return Number(valorEsquerdo) ^ Number(valorDireito);
-
-        case tiposDeSimbolos.BIT_OR:
-            interpretador.verificarOperandosNumeros(expressao.operador, esquerda, direita);
-            return Number(valorEsquerdo) | Number(valorDireito);
-
-        case tiposDeSimbolos.MENOR_MENOR:
-            interpretador.verificarOperandosNumeros(expressao.operador, esquerda, direita);
-            return Number(valorEsquerdo) << Number(valorDireito);
-
-        case tiposDeSimbolos.MAIOR_MAIOR:
-            interpretador.verificarOperandosNumeros(expressao.operador, esquerda, direita);
-            return Number(valorEsquerdo) >> Number(valorDireito);
-
-        case tiposDeSimbolos.DIFERENTE:
-            return !interpretador.eIgual(valorEsquerdo, valorDireito);
-
-        case tiposDeSimbolos.IGUAL_IGUAL:
-            return interpretador.eIgual(valorEsquerdo, valorDireito);
+        return await interpretador.operarBinario(expressao, esquerda, direita);
     }
 }
 

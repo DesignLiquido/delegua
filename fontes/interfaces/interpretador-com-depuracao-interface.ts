@@ -1,3 +1,4 @@
+import { Binario } from '../construtos';
 import { Declaracao } from '../declaracoes';
 import { PontoParada } from '../depuracao';
 import { TipoEscopoExecucao } from './escopo-execucao';
@@ -11,6 +12,7 @@ export type ComandoDepurador =
     | 'pausar';
 
 export interface InterpretadorComDepuracaoInterface extends InterpretadorInterface {
+    operarBinario(expressao: Binario, esquerda: any, direita: any): any;
     emDeclaracaoTente: boolean;
     registrarErro(erro: any, linha: number, hashArquivo: number, ehEscopoRaiz?: boolean): void;
     comando?: ComandoDepurador;

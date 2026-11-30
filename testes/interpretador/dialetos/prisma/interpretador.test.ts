@@ -46,6 +46,21 @@ describe('Interpretador (Prisma)', () => {
                 expect(resultado.erros).toHaveLength(0);
             });
 
+            it('+= soma ao valor atual', async () => {
+                const retornoLexador = lexador.mapear([
+                    'local x = 5;',
+                    'x += 2 * 3;',
+                    'imprima(x);'
+                ], -1);
+                const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
+
+                expect(retornoAvaliadorSintatico.erros).toHaveLength(0);
+
+                const resultado = await interpretador.interpretar(retornoAvaliadorSintatico.declaracoes);
+                expect(resultado.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['11']);
+            });
+
             it('Variável global implícita e divisão inteira', async () => {
                 const retornoLexador = lexador.mapear([
                     'x = 7;',

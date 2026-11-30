@@ -96,7 +96,6 @@ export class InterpretadorBaseComDepuracao
     override async visitarExpressaoBinaria(expressao: Binario): Promise<any> {
         return await comum.visitarExpressaoBinaria(
             this,
-            // super.visitarExpressaoBinaria.bind(this),
             expressao
         );
     }

@@ -1353,3 +1353,20 @@ describe('TradutorRuby - escolha', () => {
         expect(new TradutorRuby().traduzir(retorno.declaracoes)).toBe('a = 1\nb = 2\nputs(a + b)\n');
     });
 });
+
+describe('Tradutor Delégua -> Ruby (divisão inteira, resto e atribuição composta)', () => {
+    it.each([
+        [['var x = 7', 'escreva(x \\ 2)'], 'x.div(2)'],
+        [['var x = 7', 'escreva(x * 3 \\ 2)'], '(x * 3).div(2)'],
+        [['var x = 7', 'x \\= 2'], 'x = x.div(2)'],
+        [['var v = [7]', 'v[0] += 2'], 'v[0] += 2'],
+    ])('Traduz %j', async (codigo: string[], ...esperados: string[]) => {
+        const retorno = await new AvaliadorSintatico().analisar(new Lexador().mapear(codigo, -1), -1);
+        expect(retorno.erros).toHaveLength(0);
+
+        const resultado = await new TradutorRuby().traduzir(retorno.declaracoes);
+        for (const esperado of esperados) {
+            expect(resultado).toContain(esperado);
+        }
+    });
+});

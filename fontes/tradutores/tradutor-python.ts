@@ -65,6 +65,8 @@ export class TradutorPython implements TradutorInterface<Declaracao> {
                 return '!=';
             case tiposDeSimbolos.DIVISAO:
                 return '/';
+            case tiposDeSimbolos.DIVISAO_INTEIRA:
+                return '//';
             case tiposDeSimbolos.E:
                 return 'and';
             case tiposDeSimbolos.EXPONENCIACAO:
@@ -371,24 +373,27 @@ export class TradutorPython implements TradutorInterface<Declaracao> {
     }
 
     traduzirConstrutoAtribuir(atribuir: Atribuir): string {
-        let resultado = this.dicionarioConstrutos[atribuir.alvo.constructor.name](atribuir.alvo);
-        const operador = atribuir.simboloOperador?.lexema || '=';
-
         // Em Delégua, atribuições com operações embutidas devolvem um construto `Binario` no valor
         // por várias razões, sendo a mais importante delas a lógica de interpretação.
-        let valorResolvido = '';
+        // O lado esquerdo do `Binario` é o alvo completo, inclusive com o índice, se houver.
         if (atribuir.simboloOperador && atribuir.valor.constructor === Binario) {
-            valorResolvido = this.dicionarioConstrutos[
-                (atribuir.valor as Binario).direita.constructor.name
-            ]((atribuir.valor as Binario).direita);
-        } else {
-            valorResolvido = this.dicionarioConstrutos[atribuir.valor.constructor.name](
-                atribuir.valor
+            const binario = atribuir.valor as Binario;
+            const alvo = this.dicionarioConstrutos[binario.esquerda.constructor.name](
+                binario.esquerda
             );
+            const direita = this.dicionarioConstrutos[binario.direita.constructor.name](
+                binario.direita
+            );
+
+            if (atribuir.simboloOperador.tipo === tiposDeSimbolos.DIVISAO_INTEIRA_IGUAL) {
+                return `${alvo} //= ${direita}`;
+            }
+            return `${alvo} ${atribuir.simboloOperador.lexema} ${direita}`;
         }
 
-        resultado += ` ${operador} ` + valorResolvido;
-        return resultado;
+        const alvo = this.dicionarioConstrutos[atribuir.alvo.constructor.name](atribuir.alvo);
+        const valor = this.dicionarioConstrutos[atribuir.valor.constructor.name](atribuir.valor);
+        return `${alvo} = ${valor}`;
     }
 
     traduzirConstrutoBinario(binario: Binario): string {

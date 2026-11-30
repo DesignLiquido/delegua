@@ -355,6 +355,54 @@ describe('Tipo longo', () => {
             expect(_saidas[0]).toBe('3.5');  // Deve ser 3.5, não 3
         });
 
+        it.each([
+            ['longo(-7) \\ longo(2)', '-4'],
+            ['longo(7) \\ longo(-2)', '-4'],
+            ['longo(-7) \\ longo(-2)', '3'],
+            ['longo(7) \\ longo(2)', '3'],
+            ['longo(-8) \\ longo(2)', '-4'],
+            ['longo(-7) \\ 2', '-4'],
+            ['-7 \\ longo(2)', '-4'],
+            ['longo(-1) \\ longo(9007199254740993)', '-1'],
+        ])('Divisão inteira arredonda para baixo: %s', async (expressao: string, esperado: string) => {
+            const retornoLexador = lexador.mapear([`escreva(${expressao})`], -1);
+            const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
+            const retornoInterpretador = await interpretador.interpretar(retornoAvaliadorSintatico.declaracoes);
+
+            expect(retornoInterpretador.erros).toHaveLength(0);
+            expect(_saidas).toEqual([esperado]);
+        });
+
+        it.each([
+            ['longo(-7) % longo(2)', '1'],
+            ['longo(7) % longo(-2)', '-1'],
+            ['longo(-7) % longo(-2)', '-1'],
+            ['longo(-8) % longo(2)', '0'],
+            ['longo(-7) % 2', '1'],
+            ['-7 % longo(2)', '1'],
+            // Acima de 2^53: como `número`, o resultado seria 0 (0x20000000000001 = 2^53 + 1).
+            ['0x20000000000001 % 2', '1'],
+        ])('Resto com longo: %s', async (expressao: string, esperado: string) => {
+            const retornoLexador = lexador.mapear([`escreva(${expressao})`], -1);
+            const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
+            const retornoInterpretador = await interpretador.interpretar(retornoAvaliadorSintatico.declaracoes);
+
+            expect(retornoInterpretador.erros).toHaveLength(0);
+            expect(_saidas).toEqual([esperado]);
+        });
+
+        it.each(['longo(7) \\ longo(0)', 'longo(7) \\ 0', 'longo(7) % longo(0)', 'longo(7) % 0'])(
+            'Divisão de longo por zero lança erro: %s',
+            async (expressao: string) => {
+                const retornoLexador = lexador.mapear([`escreva(${expressao})`], -1);
+                const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
+                const retornoInterpretador = await interpretador.interpretar(retornoAvaliadorSintatico.declaracoes);
+
+                expect(retornoInterpretador.erros).toHaveLength(1);
+                expect(retornoInterpretador.erros[0].erroInterno.mensagem).toBe('Divisão por zero não é permitida.');
+            }
+        );
+
         it('Exponenciação com longo', async () => {
             const codigo = ['escreva(longo(2) ** longo(10))'];
             const retornoLexador = lexador.mapear(codigo, -1);

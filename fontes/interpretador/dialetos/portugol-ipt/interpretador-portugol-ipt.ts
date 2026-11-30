@@ -53,6 +53,7 @@ import {
     VarMultiplo,
 } from '../../../declaracoes';
 import { EspacoMemoria } from '../../espaco-memoria';
+import { divisaoInteira, resto } from '../../aritmetica';
 import { ConstrutoInterface } from '../../../interfaces/construtos/construto-interface';
 import { Chamavel, FuncaoPadrao, ObjetoPadrao } from '../../estruturas';
 import { ArgumentoInterface } from '../../argumento-interface';
@@ -249,7 +250,7 @@ export class InterpretadorPortugolIpt implements InterpretadorInterface {
 
                 case tiposDeSimbolos.DIVISAO_INTEIRA:
                     this.verificarOperandosNumeros(expressao.operador, esquerda, direita);
-                    return Math.floor(Number(valorEsquerdo) / Number(valorDireito));
+                    return divisaoInteira(valorEsquerdo, valorDireito);
 
                 case tiposDeSimbolos.MULTIPLICACAO:
                     if (tipoEsquerdo === 'texto' || tipoDireito === 'texto') {
@@ -264,7 +265,7 @@ export class InterpretadorPortugolIpt implements InterpretadorInterface {
 
                 case tiposDeSimbolos.MODULO:
                     this.verificarOperandosNumeros(expressao.operador, esquerda, direita);
-                    return Number(valorEsquerdo) % Number(valorDireito);
+                    return resto(valorEsquerdo, valorDireito);
 
                 case tiposDeSimbolos.DIFERENTE:
                     return !this.eIgual(valorEsquerdo, valorDireito);

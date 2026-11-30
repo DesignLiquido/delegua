@@ -1630,3 +1630,22 @@ describe('TradutorAssemblyScript (vetores tipados e classes)', () => {
         }
     });
 });
+
+describe('Tradutor Delégua -> AssemblyScript (divisão inteira, resto e atribuição composta)', () => {
+    it.each([
+        [['var x = -7', 'escreva(x % 2)'], 'function restoDelegua<T>(a: T, b: T): T', 'trace(restoDelegua(x, 2))'],
+        [['var x = 7', 'escreva(x \\ 2)'], 'function divisaoInteiraDelegua<T>(a: T, b: T): T', 'divisaoInteiraDelegua(x, 2)'],
+        [['var x = 7', 'x %= 2 + 1'], 'x = restoDelegua(x, 2 + 1)'],
+        [['var x = 7', 'x \\= 2'], 'x = divisaoInteiraDelegua(x, 2)'],
+        [['var x = 7', 'x -= 2 + 3'], 'x -= 2 + 3'],
+        [['var v = [7]', 'v[0] += 2'], 'v[0] += 2'],
+    ])('Traduz %j', async (codigo: string[], ...esperados: string[]) => {
+        const retorno = await new AvaliadorSintatico().analisar(new Lexador().mapear(codigo, -1), -1);
+        expect(retorno.erros).toHaveLength(0);
+
+        const resultado = await new TradutorAssemblyScript().traduzir(retorno.declaracoes);
+        for (const esperado of esperados) {
+            expect(resultado).toContain(esperado);
+        }
+    });
+});

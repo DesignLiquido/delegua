@@ -8906,6 +8906,51 @@ describe('Interpretador', () => {
                 expect(_saidas[0]).toBe('3');
             });
 
+            it.each([
+                ['-7 \\ 2', '-4'],
+                ['7 \\ -2', '-4'],
+                ['-7 \\ -2', '3'],
+                ['-7.5 \\ 2', '-4'],
+                ['-8 \\ 2', '-4'],
+            ])('Divisão inteira arredonda para baixo: %s', async (expressao: string, esperado: string) => {
+                const codigo = [`escreva(${expressao})`];
+                const retornoLexador = lexador.mapear(codigo, -1);
+                const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
+                const retornoInterpretador = await interpretador.interpretar(retornoAvaliadorSintatico.declaracoes);
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual([esperado]);
+            });
+
+            it.each([
+                ['-7 % 2', '1'],
+                ['7 % -2', '-1'],
+                ['-7 % -2', '-1'],
+                ['7 % 2', '1'],
+                ['-8 % 2', '0'],
+                ['-7.5 % 2', '0.5'],
+                ['7.5 % 2', '1.5'],
+                ['7 % 0', 'NaN'],
+            ])('Resto tem o sinal do divisor: %s', async (expressao: string, esperado: string) => {
+                const codigo = [`escreva(${expressao})`];
+                const retornoLexador = lexador.mapear(codigo, -1);
+                const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
+                const retornoInterpretador = await interpretador.interpretar(retornoAvaliadorSintatico.declaracoes);
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual([esperado]);
+            });
+
+            it.each([[-7, 2], [7, -2], [-7, -2], [7, 2], [-8, 2]])(
+                'a == (a \\ b) * b + a % b, com a = %d e b = %d',
+                async (a: number, b: number) => {
+                    const codigo = [`var a = ${a}`, `var b = ${b}`, 'escreva((a \\ b) * b + a % b)'];
+                    const retornoLexador = lexador.mapear(codigo, -1);
+                    const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
+                    const retornoInterpretador = await interpretador.interpretar(retornoAvaliadorSintatico.declaracoes);
+                    expect(retornoInterpretador.erros).toHaveLength(0);
+                    expect(_saidas).toEqual([String(a)]);
+                }
+            );
+
             it('Exponenciação (**)', async () => {
                 const codigo = ['escreva(2 ** 10)'];
                 const retornoLexador = lexador.mapear(codigo, -1);
@@ -8968,6 +9013,28 @@ describe('Interpretador', () => {
                 expect(retornoInterpretador.erros).toHaveLength(0);
                 expect(_saidas).toHaveLength(1);
                 expect(_saidas[0]).toBe('5');
+            });
+
+            it.each([
+                [['var n = 10', 'n -= 2 + 3', 'escreva(n)'], '5'],
+                [['var n = 1', 'n += 2 - 3', 'escreva(n)'], '0'],
+                [['var n = 10', 'n *= 2 + 3', 'escreva(n)'], '50'],
+                [['var n = 10', 'n *= 2 * 3', 'escreva(n)'], '60'],
+                [['var n = 10', 'n /= 2 + 3', 'escreva(n)'], '2'],
+                [['var n = 10', 'n \\= 1 + 2', 'escreva(n)'], '3'],
+                [['var n = 10', 'n %= 2 + 5', 'escreva(n)'], '3'],
+                [['var n = 10', 'n -= 8 >> 1', 'escreva(n)'], '6'],
+                [['var n = 10', 'n -= -2', 'escreva(n)'], '12'],
+                [['var v = [10]', 'v[0] -= 2 + 3', 'escreva(v[0])'], '5'],
+                [['var d = {"a": 10}', 'd["a"] *= 2 + 3', 'escreva(d["a"])'], '50'],
+                [['classe C { n: número construtor() { isto.n = 10 } }', 'var c = C()', 'c.n -= 2 + 3', 'escreva(c.n)'], '5'],
+                [['var n = 10', 'para (var i = 0; i < 4; i += 1 + 1) { n -= i + 1 }', 'escreva(n)'], '6'],
+            ])('lado direito com mais de uma operação: %j', async (codigo: string[], esperado: string) => {
+                const retornoLexador = lexador.mapear(codigo, -1);
+                const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
+                const retornoInterpretador = await interpretador.interpretar(retornoAvaliadorSintatico.declaracoes);
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual([esperado]);
             });
 
             it('Erro: -= em texto', async () => {

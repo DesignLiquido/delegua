@@ -905,6 +905,31 @@ describe('Interpretador com Depuração', () => {
                 expect(_saidas[0]).toBe('1');
             });
 
+            it.each([
+                ['-7 \\ 2', '-4'],
+                ['-7 % 2', '1'],
+                ['7 % -2', '-1'],
+                ['longo(-7) \\ longo(2)', '-4'],
+                ['longo(-7) % longo(2)', '1'],
+                // `longo` acima de 2^53 não perde precisão.
+                ['longo(9007199254740992) + longo(1)', '9007199254740993'],
+                ['longo(9007199254740992) * longo(3) - longo(1)', '27021597764222975'],
+                ['longo(3) ** longo(40)', '12157665459056928801'],
+                ['0x20000000000001 % 2', '1'],
+                ['0x20000000000001 & 1', '1'],
+                ['longo(1) << longo(40)', '1099511627776'],
+                // Coleções e lógicos.
+                ['[1] + [2]', '[1, 2]'],
+                ['verdadeiro & falso', 'falso'],
+            ])('Deve operar como o interpretador sem depuração: %s', async (expressao: string, esperado: string) => {
+                const retornoLexador = lexador.mapear([`escreva(${expressao})`], -1);
+                const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
+                interpretador.prepararParaDepuracao(retornoAvaliadorSintatico.declaracoes);
+                await interpretador.instrucaoContinuarInterpretacao();
+                expect(execucaoFinalizada).toBe(true);
+                expect(_saidas).toEqual([esperado]);
+            });
+
             it('Deve executar comparação maior', async () => {
                 const retornoLexador = lexador.mapear([
                     "var a = 5 > 3",
