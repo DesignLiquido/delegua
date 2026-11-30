@@ -97,6 +97,7 @@ import { MicroAvaliadorSintaticoBase } from '../avaliador-sintatico/micro-avalia
 import { EspacoMemoria } from './espaco-memoria';
 import { ErroEmTempoDeExecucao } from '../excecoes';
 import { encadear } from './encadear';
+import { divisaoInteira, ehDivisaoDeLongoPorZero, resto } from './aritmetica';
 import {
     ConstrutoInterface,
     InterpretadorInterface,
@@ -988,11 +989,27 @@ export class InterpretadorBase implements InterpretadorInterface {
         return typeof valor === 'bigint' ? valor : BigInt(Math.floor(Number(valor)));
     }
 
-    // Corpo original mantido com a indentação de antes da conversão (só o cabeçalho e o
-    // fechamento mudaram) para manter este diff revisável — ver `encadear` para o porquê.
     visitarExpressaoBinaria(expressao: Binario): any {
         return encadear(this.avaliar(expressao.esquerda), (esquerda: VariavelInterface | any) =>
-        encadear(this.avaliar(expressao.direita), (direita: VariavelInterface | any) => {
+            encadear(this.avaliar(expressao.direita), (direita: VariavelInterface | any) =>
+                this.operarBinario(expressao, esquerda, direita)
+            )
+        );
+    }
+
+    /**
+     * Executa a operação binária depois de os dois lados terem sido avaliados. Também usado pelo
+     * interpretador com depuração, que pode pausar entre a avaliação de um lado e do outro.
+     * @param {Binario} expressao A expressão binária.
+     * @param esquerda O lado esquerdo, já avaliado.
+     * @param direita O lado direito, já avaliado.
+     * @returns O resultado da operação.
+     */
+    operarBinario(
+        expressao: Binario,
+        esquerda: VariavelInterface | any,
+        direita: VariavelInterface | any
+    ): any {
         const valorEsquerdo: any = this.resolverValor(esquerda);
         const valorDireito: any = this.resolverValor(direita);
 
@@ -1186,7 +1203,10 @@ export class InterpretadorBase implements InterpretadorInterface {
             case tiposDeSimbolos.DIVISAO_INTEIRA_IGUAL:
                 this.verificarOperandosNumeros(expressao.operador, esquerda, direita);
 
-                if (this.lancarErroPorDivisaoPorZero && Number(valorDireito) === 0) {
+                if (
+                    (this.lancarErroPorDivisaoPorZero && Number(valorDireito) === 0) ||
+                    ehDivisaoDeLongoPorZero(valorEsquerdo, valorDireito)
+                ) {
                     throw new ErroEmTempoDeExecucao(
                         expressao.operador,
                         'Divisão por zero não é permitida.',
@@ -1194,27 +1214,7 @@ export class InterpretadorBase implements InterpretadorInterface {
                     );
                 }
 
-                // Retorna BigInt se qualquer operando for BigInt
-                if (typeof valorEsquerdo === 'bigint' || typeof valorDireito === 'bigint') {
-                    const valorResolvidoEsquerdo =
-                        typeof valorEsquerdo === 'bigint'
-                            ? valorEsquerdo
-                            : BigInt(Math.floor(Number(valorEsquerdo)));
-                    const valorResolvidoDireito =
-                        typeof valorDireito === 'bigint'
-                            ? valorDireito
-                            : BigInt(Math.floor(Number(valorDireito)));
-
-                    // A divisão de BigInt trunca: com resto e sinais diferentes, o quociente está
-                    // 1 acima do arredondamento para baixo, que vale para os demais números.
-                    const quociente = valorResolvidoEsquerdo / valorResolvidoDireito;
-                    const resto = valorResolvidoEsquerdo % valorResolvidoDireito;
-                    const zero = BigInt(0);
-                    return resto !== zero && resto < zero !== valorResolvidoDireito < zero
-                        ? quociente - BigInt(1)
-                        : quociente;
-                }
-                return Math.floor(Number(valorEsquerdo) / Number(valorDireito));
+                return divisaoInteira(valorEsquerdo, valorDireito);
 
             case tiposDeSimbolos.MULTIPLICACAO:
             case tiposDeSimbolos.MULTIPLICACAO_IGUAL:
@@ -1308,7 +1308,16 @@ export class InterpretadorBase implements InterpretadorInterface {
 
                 // Caso contrário, operação matemática normal
                 this.verificarOperandosNumeros(expressao.operador, esquerda, direita);
-                return Number(valorEsquerdo) % Number(valorDireito);
+
+                if (ehDivisaoDeLongoPorZero(valorEsquerdo, valorDireito)) {
+                    throw new ErroEmTempoDeExecucao(
+                        expressao.operador,
+                        'Divisão por zero não é permitida.',
+                        expressao.operador.linha
+                    );
+                }
+
+                return resto(valorEsquerdo, valorDireito);
 
             case tiposDeSimbolos.BIT_AND:
                 if (typeof valorEsquerdo === 'boolean' && typeof valorDireito === 'boolean') {
@@ -1391,8 +1400,6 @@ export class InterpretadorBase implements InterpretadorInterface {
             case tiposDeSimbolos.IGUAL_IGUAL:
                 return this.eIgual(valorEsquerdo, valorDireito);
         }
-        })
-        );
     }
 
     /**

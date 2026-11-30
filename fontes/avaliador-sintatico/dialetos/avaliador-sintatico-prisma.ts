@@ -612,7 +612,19 @@ export class AvaliadorSintaticoPrisma extends AvaliadorSintaticoBase {
             this.verificarSeSimboloAtualEIgualA(tiposDeSimbolos.MAIS_IGUAL)
         ) {
             const igual = this.simboloAnterior();
-            const valor = await this.atribuir();
+            let valor = await this.atribuir();
+
+            // `a += b` equivale a `a = a + b`.
+            if (igual.tipo === tiposDeSimbolos.MAIS_IGUAL) {
+                const simboloAdicao = new Simbolo(
+                    tiposDeSimbolos.ADICAO,
+                    '+',
+                    null,
+                    igual.linha,
+                    igual.hashArquivo
+                );
+                valor = new Binario(this.hashArquivo, expressao, simboloAdicao, valor);
+            }
 
             if (expressao instanceof Variavel) {
                 return new Atribuir(this.hashArquivo, expressao, valor);
