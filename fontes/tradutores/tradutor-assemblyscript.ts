@@ -67,9 +67,27 @@ import { SimboloInterface } from '../interfaces';
 import { CaminhoEscolha, ConstrutoInterface } from '../interfaces/construtos';
 import tiposDeSimbolos from '../tipos-de-simbolos/delegua';
 
+// O `%` de AssemblyScript tem o sinal do dividendo; o de Delégua, o do divisor.
+const FUNCAO_RESTO =
+    'function restoDelegua<T>(a: T, b: T): T {\n' +
+    '    const resto: T = (a % b) as T;\n' +
+    '    return resto != 0 && resto < 0 != b < 0 ? ((resto + b) as T) : resto;\n' +
+    '}\n\n';
+
+// A divisão de inteiros de AssemblyScript trunca; a divisão inteira de Delégua arredonda para baixo.
+const FUNCAO_DIVISAO_INTEIRA =
+    'function divisaoInteiraDelegua<T>(a: T, b: T): T {\n' +
+    '    if (isFloat<T>()) return Math.floor((a as f64) / (b as f64)) as T;\n' +
+    '    const quociente: T = (a / b) as T;\n' +
+    '    return a % b != 0 && a < 0 != b < 0 ? ((quociente - 1) as T) : quociente;\n' +
+    '}\n\n';
+
 export class TradutorAssemblyScript {
     indentacao: number = 0;
     declaracoesDeClasses: Classe[];
+    // Indicam que o código traduzido usa as funções auxiliares acima.
+    protected usaFuncaoResto: boolean = false;
+    protected usaFuncaoDivisaoInteira: boolean = false;
 
     traduzirSimboloOperador(operador: SimboloInterface): string {
         switch (operador.tipo) {
@@ -1285,6 +1303,18 @@ export class TradutorAssemblyScript {
         return resultado;
     }
 
+    /** Resto com o sinal do divisor. Entre literais (nunca negativos), o `%` já serve. */
+    protected traduzirResto(esquerda: string, direita: string, entreLiterais: boolean): string {
+        if (entreLiterais) return `${esquerda} % ${direita}`;
+        this.usaFuncaoResto = true;
+        return `restoDelegua(${esquerda}, ${direita})`;
+    }
+
+    protected traduzirDivisaoInteira(esquerda: string, direita: string): string {
+        this.usaFuncaoDivisaoInteira = true;
+        return `divisaoInteiraDelegua(${esquerda}, ${direita})`;
+    }
+
     traduzirConstrutoBinario(binario: Binario): string {
         // Tratamento especial para exponenciação no AssemblyScript
         if (binario.operador.tipo === tiposDeSimbolos.EXPONENCIACAO) {
@@ -1297,34 +1327,49 @@ export class TradutorAssemblyScript {
             return `Math.pow(${esquerda}, ${direita})`;
         }
 
-        let resultado = '';
-        if (binario.esquerda instanceof Agrupamento)
-            resultado +=
-                '(' +
-                this.dicionarioConstrutos[binario.esquerda.constructor.name](binario.esquerda) +
-                ')';
-        else
-            resultado += this.dicionarioConstrutos[binario.esquerda.constructor.name](
-                binario.esquerda
-            );
+        const traduzirLado = (lado: ConstrutoInterface): string => {
+            const traducao = this.dicionarioConstrutos[lado.constructor.name](lado);
+            return lado instanceof Agrupamento ? `(${traducao})` : traducao;
+        };
+        const esquerda = traduzirLado(binario.esquerda);
+        const direita = traduzirLado(binario.direita);
 
-        let operador = this.traduzirSimboloOperador(binario.operador);
-        resultado += ` ${operador} `;
-
-        if (binario.direita instanceof Agrupamento)
-            resultado +=
-                '(' +
-                this.dicionarioConstrutos[binario.direita.constructor.name](binario.direita) +
-                ')';
-        else
-            resultado += this.dicionarioConstrutos[binario.direita.constructor.name](
-                binario.direita
-            );
-
-        return resultado;
+        switch (binario.operador.tipo) {
+            case tiposDeSimbolos.DIVISAO_INTEIRA:
+                return this.traduzirDivisaoInteira(esquerda, direita);
+            case tiposDeSimbolos.MODULO:
+                return this.traduzirResto(
+                    esquerda,
+                    direita,
+                    binario.esquerda instanceof Literal && binario.direita instanceof Literal
+                );
+            default:
+                return `${esquerda} ${this.traduzirSimboloOperador(binario.operador)} ${direita}`;
+        }
     }
 
     traduzirConstrutoAtribuir(atribuir: Atribuir): string {
+        // Atribuição composta: o valor é um `Binario` cujo lado esquerdo é o alvo completo,
+        // inclusive com o índice, se houver.
+        if (atribuir.simboloOperador && atribuir.valor.constructor === Binario) {
+            const binario = atribuir.valor as Binario;
+            const alvo = this.dicionarioConstrutos[binario.esquerda.constructor.name](
+                binario.esquerda
+            );
+            const direita = this.dicionarioConstrutos[binario.direita.constructor.name](
+                binario.direita
+            );
+
+            switch (atribuir.simboloOperador.tipo) {
+                case tiposDeSimbolos.MODULO_IGUAL:
+                    return `${alvo} = ${this.traduzirResto(alvo, direita, false)}`;
+                case tiposDeSimbolos.DIVISAO_INTEIRA_IGUAL:
+                    return `${alvo} = ${this.traduzirDivisaoInteira(alvo, direita)}`;
+                default:
+                    return `${alvo} ${atribuir.simboloOperador.lexema} ${direita}`;
+            }
+        }
+
         let resultado = this.dicionarioConstrutos[atribuir.alvo.constructor.name](atribuir.alvo);
         resultado +=
             ' = ' + this.dicionarioConstrutos[atribuir.valor.constructor.name](atribuir.valor);
@@ -1538,12 +1583,20 @@ export class TradutorAssemblyScript {
             (declaracao) => declaracao instanceof Classe
         ) as Classe[];
 
-        resultado += this.detectarImportacoesNecessarias(declaracoes);
+        this.usaFuncaoResto = false;
+        this.usaFuncaoDivisaoInteira = false;
+
+        const importacoes = this.detectarImportacoesNecessarias(declaracoes);
 
         for (const declaracao of declaracoes) {
             resultado += `${this.dicionarioDeclaracoes[declaracao.constructor.name](declaracao)} \n`;
         }
 
-        return resultado;
+        return (
+            importacoes +
+            (this.usaFuncaoResto ? FUNCAO_RESTO : '') +
+            (this.usaFuncaoDivisaoInteira ? FUNCAO_DIVISAO_INTEIRA : '') +
+            resultado
+        );
     }
 }

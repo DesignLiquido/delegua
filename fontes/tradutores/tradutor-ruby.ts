@@ -362,24 +362,27 @@ export class TradutorRuby implements TradutorInterface<Declaracao> {
     }
 
     traduzirConstrutoAtribuir(atribuir: Atribuir): string {
-        let resultado = this.dicionarioConstrutos[atribuir.alvo.constructor.name](atribuir.alvo);
-        const operador = atribuir.simboloOperador?.lexema || '=';
-
         // Em Delégua, atribuições com operações embutidas devolvem um construto `Binario` no valor
         // por várias razões, sendo a mais importante delas a lógica de interpretação.
-        let valorResolvido = '';
+        // O lado esquerdo do `Binario` é o alvo completo, inclusive com o índice, se houver.
         if (atribuir.simboloOperador && atribuir.valor.constructor === Binario) {
-            valorResolvido = this.dicionarioConstrutos[
-                (atribuir.valor as Binario).direita.constructor.name
-            ]((atribuir.valor as Binario).direita);
-        } else {
-            valorResolvido = this.dicionarioConstrutos[atribuir.valor.constructor.name](
-                atribuir.valor
+            const binario = atribuir.valor as Binario;
+            const alvo = this.dicionarioConstrutos[binario.esquerda.constructor.name](
+                binario.esquerda
             );
+            const direita = this.dicionarioConstrutos[binario.direita.constructor.name](
+                binario.direita
+            );
+
+            if (atribuir.simboloOperador.tipo === tiposDeSimbolos.DIVISAO_INTEIRA_IGUAL) {
+                return `${alvo} = ${alvo}.div(${direita})`;
+            }
+            return `${alvo} ${atribuir.simboloOperador.lexema} ${direita}`;
         }
 
-        resultado += ` ${operador} ` + valorResolvido;
-        return resultado;
+        const alvo = this.dicionarioConstrutos[atribuir.alvo.constructor.name](atribuir.alvo);
+        const valor = this.dicionarioConstrutos[atribuir.valor.constructor.name](atribuir.valor);
+        return `${alvo} = ${valor}`;
     }
 
     traduzirConstrutoBinario(binario: Binario): string {
@@ -390,6 +393,18 @@ export class TradutorRuby implements TradutorInterface<Declaracao> {
         if (binario.esquerda instanceof Agrupamento)
             resultado += '(' + valorEsquerdo + ')';
         else resultado += valorEsquerdo;
+
+        // `div` arredonda para baixo, inclusive com números de ponto flutuante.
+        if (binario.operador.tipo === tiposDeSimbolos.DIVISAO_INTEIRA) {
+            const dividendo =
+                binario.esquerda instanceof Binario || binario.esquerda instanceof Unario
+                    ? `(${valorEsquerdo})`
+                    : resultado;
+            const divisor = this.dicionarioConstrutos[binario.direita.constructor.name](
+                binario.direita
+            );
+            return `${dividendo}.div(${divisor})`;
+        }
 
         let operador = this.traduzirSimboloOperador(binario.operador);
         resultado += ` ${operador} `;

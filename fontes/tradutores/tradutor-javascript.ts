@@ -56,9 +56,18 @@ import tiposDeSimbolos from '../tipos-de-simbolos/delegua';
  * instruções em Delégua como `leia()` e `importar()` não são suportadas.
  * O tradutor levantará mensagem de alerta toda vez que essas instruções são encontradas.
  */
+// O `%` de JavaScript tem o sinal do dividendo; o de Delégua, o do divisor.
+const FUNCAO_RESTO =
+    'function restoDelegua(a, b) {\n' +
+    '    const resto = a % b;\n' +
+    '    return resto && resto < 0 !== b < 0 ? resto + b : resto;\n' +
+    '}\n\n';
+
 export class TradutorJavaScript implements TradutorInterface<Declaracao> {
     indentacao: number = 0;
     declaracoesDeClasses: Classe[];
+    // Indica que o código traduzido usa a função auxiliar de resto (`FUNCAO_RESTO`).
+    protected usaFuncaoResto: boolean = false;
 
     traduzirSimboloOperador(operador: SimboloInterface): string {
         switch (operador.tipo) {
@@ -178,55 +187,61 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
         );
     }
 
-    traduzirConstrutoAtribuir(atribuir: Atribuir): string {
-        let resultado = this.dicionarioConstrutos[atribuir.alvo.constructor.name](atribuir.alvo);
-        const operador = atribuir.simboloOperador?.lexema || '=';
-
-        // Em Delégua, atribuições com operações embutidas devolvem um construto `Binario` no valor
-        // por várias razões, sendo a mais importante delas a lógica de interpretação.
-        let valorResolvido = '';
-        if (atribuir.simboloOperador && atribuir.valor.constructor === Binario) {
-            valorResolvido = this.dicionarioConstrutos[
-                (atribuir.valor as Binario).direita.constructor.name
-            ]((atribuir.valor as Binario).direita);
-        } else {
-            valorResolvido = this.dicionarioConstrutos[atribuir.valor.constructor.name](
-                atribuir.valor
-            );
-        }
-
-        resultado += ` ${operador} ` + valorResolvido;
-        return resultado;
+    /** Resto com o sinal do divisor. Entre literais (nunca negativos), o `%` já serve. */
+    protected traduzirResto(esquerda: string, direita: string, entreLiterais: boolean): string {
+        if (entreLiterais) return `${esquerda} % ${direita}`;
+        this.usaFuncaoResto = true;
+        return `restoDelegua(${esquerda}, ${direita})`;
     }
 
-    traduzirConstrutoBinario(binario: Binario): string {
-        let resultado = '';
-        if (binario.esquerda.constructor === Agrupamento) {
-            const agrupamento = binario.esquerda as Agrupamento;
-            resultado +=
-                '(' +
-                this.dicionarioConstrutos[agrupamento.constructor.name](binario.esquerda) +
-                ')';
-        } else
-            resultado += this.dicionarioConstrutos[binario.esquerda.constructor.name](
+    traduzirConstrutoAtribuir(atribuir: Atribuir): string {
+        // Em Delégua, atribuições com operações embutidas devolvem um construto `Binario` no valor
+        // por várias razões, sendo a mais importante delas a lógica de interpretação.
+        // O lado esquerdo do `Binario` é o alvo completo, inclusive com o índice, se houver.
+        if (atribuir.simboloOperador && atribuir.valor.constructor === Binario) {
+            const binario = atribuir.valor as Binario;
+            const alvo = this.dicionarioConstrutos[binario.esquerda.constructor.name](
                 binario.esquerda
             );
-
-        let operador = this.traduzirSimboloOperador(binario.operador);
-        resultado += ` ${operador} `;
-
-        if (binario.direita.constructor === Agrupamento) {
-            const agrupamentoDireita = binario.direita as Agrupamento;
-            resultado +=
-                '(' +
-                this.dicionarioConstrutos[agrupamentoDireita.constructor.name](binario.direita) +
-                ')';
-        } else
-            resultado += this.dicionarioConstrutos[binario.direita.constructor.name](
+            const direita = this.dicionarioConstrutos[binario.direita.constructor.name](
                 binario.direita
             );
 
-        return resultado;
+            switch (atribuir.simboloOperador.tipo) {
+                case tiposDeSimbolos.MODULO_IGUAL:
+                    return `${alvo} = ${this.traduzirResto(alvo, direita, false)}`;
+                case tiposDeSimbolos.DIVISAO_INTEIRA_IGUAL:
+                    return `${alvo} = Math.floor(${alvo} / (${direita}))`;
+                default:
+                    return `${alvo} ${atribuir.simboloOperador.lexema} ${direita}`;
+            }
+        }
+
+        const alvo = this.dicionarioConstrutos[atribuir.alvo.constructor.name](atribuir.alvo);
+        const valor = this.dicionarioConstrutos[atribuir.valor.constructor.name](atribuir.valor);
+        return `${alvo} = ${valor}`;
+    }
+
+    traduzirConstrutoBinario(binario: Binario): string {
+        const traduzirLado = (lado: ConstrutoInterface): string => {
+            const traducao = this.dicionarioConstrutos[lado.constructor.name](lado);
+            return lado.constructor === Agrupamento ? `(${traducao})` : traducao;
+        };
+        const esquerda = traduzirLado(binario.esquerda);
+        const direita = traduzirLado(binario.direita);
+
+        switch (binario.operador.tipo) {
+            case tiposDeSimbolos.DIVISAO_INTEIRA:
+                return `Math.floor(${esquerda} / ${direita})`;
+            case tiposDeSimbolos.MODULO:
+                return this.traduzirResto(
+                    esquerda,
+                    direita,
+                    binario.esquerda instanceof Literal && binario.direita instanceof Literal
+                );
+            default:
+                return `${esquerda} ${this.traduzirSimboloOperador(binario.operador)} ${direita}`;
+        }
     }
 
     traduzirConstrutoChamada(chamada: Chamada): string {
@@ -1091,6 +1106,7 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
 
     traduzir(declaracoes: Declaracao[]): string {
         let resultado = '';
+        this.usaFuncaoResto = false;
 
         this.declaracoesDeClasses = declaracoes.filter(
             (declaracao) => declaracao instanceof Classe
@@ -1100,6 +1116,6 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
             resultado += `${this.dicionarioDeclaracoes[declaracao.constructor.name](declaracao)} \n`;
         }
 
-        return resultado;
+        return this.usaFuncaoResto ? FUNCAO_RESTO + resultado : resultado;
     }
 }

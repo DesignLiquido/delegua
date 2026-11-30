@@ -1,6 +1,9 @@
+import * as vm from 'vm';
+
 import { Binario, Variavel, Literal } from '../../fontes/construtos';
 import { Se, Bloco, Escreva } from '../../fontes/declaracoes';
 import { Lexador, Simbolo } from '../../fontes/lexador';
+import { InterpretadorBase } from '../../fontes/interpretador';
 import { TradutorJavaScript } from '../../fontes/tradutores/tradutor-javascript';
 import { AvaliadorSintatico } from '../../fontes/avaliador-sintatico';
 
@@ -1730,5 +1733,57 @@ describe('TradutorJavaScript - escolha', () => {
         const retorno = await new AvaliadorSintatico().analisar(new Lexador().mapear(['var x = 2', 'escolha x { caso 1: caso 2: escreva("um ou dois") caso 3: escreva("tres") padrao: escreva("outro") }'], -1), -1);
         expect(retorno.erros).toHaveLength(0);
         expect(await new TradutorJavaScript().traduzir(retorno.declaracoes)).toBe('let x = 2; \nswitch (x) {\n    case 1:\n    case 2:\n            console.log(\'um ou dois\')\n        break\n    case 3:\n            console.log(\'tres\')\n        break\n    default:\n            console.log(\'outro\')\n        break\n}\n \n');
+    });
+});
+
+describe('Tradutor Delégua -> JavaScript (divisão inteira, resto e atribuição composta)', () => {
+    it.each([
+        [['var x = -7', 'escreva(x % 2)'], 'function restoDelegua(a, b)', 'console.log(restoDelegua(x, 2))'],
+        [['escreva((1 + 2) % (3 - 5))'], 'restoDelegua((1 + 2), (3 - 5))'],
+        [['var x = 7', 'escreva(x \\ 2)'], 'Math.floor(x / 2)'],
+        [['var x = 7', 'x %= 2 + 1'], 'x = restoDelegua(x, 2 + 1)'],
+        [['var x = 7', 'x \\= 2 + 1'], 'x = Math.floor(x / (2 + 1))'],
+        [['var x = 7', 'x -= 2 + 3'], 'x -= 2 + 3'],
+        [['var v = [7]', 'v[0] += 2'], 'v[0] += 2'],
+        [['var v = [7]', 'v[0] %= 2'], 'v[0] = restoDelegua(v[0], 2)'],
+    ])('Traduz %j', async (codigo: string[], ...esperados: string[]) => {
+        const retorno = await new AvaliadorSintatico().analisar(new Lexador().mapear(codigo, -1), -1);
+        expect(retorno.erros).toHaveLength(0);
+
+        const resultado = await new TradutorJavaScript().traduzir(retorno.declaracoes);
+        for (const esperado of esperados) {
+            expect(resultado).toContain(esperado);
+        }
+    });
+
+    it('Função auxiliar de resto só aparece quando é usada', async () => {
+        const retorno = await new AvaliadorSintatico().analisar(new Lexador().mapear(['escreva(7 % 2)'], -1), -1);
+        expect(new TradutorJavaScript().traduzir(retorno.declaracoes)).not.toContain('restoDelegua');
+    });
+
+    it('Código traduzido dá os mesmos resultados que o interpretador', async () => {
+        const codigo = [
+            'var a = -7', 'var b = 2', 'var v = [-7, 5]',
+            'escreva(a % b)', 'escreva(a \\ b)', 'escreva(7 % -2)', 'escreva(7 \\ -2)',
+            'escreva(-7.5 % 2)', 'escreva((a \\ b) * b + a % b)', 'escreva(a * 3 \\ b)',
+            'v[0] %= 2 + 1', 'escreva(v[0])', 'v[1] \\= -3', 'escreva(v[1])',
+            'a \\= 1 + 1', 'escreva(a)', 'a %= 3', 'escreva(a)',
+        ];
+        const analisar = async () =>
+            (await new AvaliadorSintatico().analisar(new Lexador().mapear(codigo, -1), -1)).declaracoes;
+
+        const saidasInterpretador: string[] = [];
+        const funcaoSaida = (texto: any) => saidasInterpretador.push(String(texto));
+        const interpretador = new InterpretadorBase(process.cwd(), false, funcaoSaida, funcaoSaida);
+        const retorno = await interpretador.interpretar(await analisar());
+        expect(retorno.erros).toHaveLength(0);
+
+        const saidasJavaScript: string[] = [];
+        vm.runInNewContext(new TradutorJavaScript().traduzir(await analisar()), {
+            console: { log: (valor: any) => saidasJavaScript.push(String(valor)) },
+        });
+
+        expect(saidasInterpretador).toHaveLength(11);
+        expect(saidasJavaScript).toEqual(saidasInterpretador);
     });
 });

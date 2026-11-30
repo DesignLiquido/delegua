@@ -1340,3 +1340,19 @@ describe('TradutorPython - escolha', () => {
         expect(await new TradutorPython().traduzir(retorno.declaracoes)).toBe('x = 2 \nmatch x:\n    case 1 | 2:\n        print(\'um ou dois\')\n    \n    case 3:\n        print(\'tres\')\n    \n    case _:\n        print(\'outro\')\n    \n \n');
     });
 });
+
+describe('Tradutor Delégua -> Python (divisão inteira, resto e atribuição composta)', () => {
+    it.each([
+        [['var x = 7', 'escreva(x \\ 2)'], 'x // 2'],
+        [['var x = 7', 'x \\= 2'], 'x //= 2'],
+        [['var v = [7]', 'v[0] += 2'], 'v[0] += 2'],
+    ])('Traduz %j', async (codigo: string[], ...esperados: string[]) => {
+        const retorno = await new AvaliadorSintatico().analisar(new Lexador().mapear(codigo, -1), -1);
+        expect(retorno.erros).toHaveLength(0);
+
+        const resultado = await new TradutorPython().traduzir(retorno.declaracoes);
+        for (const esperado of esperados) {
+            expect(resultado).toContain(esperado);
+        }
+    });
+});

@@ -563,7 +563,8 @@ describe('Tradutor Delégua -> Elixir', () => {
             const retornoSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
             const resultado = await tradutor.traduzir(retornoSintatico.declaracoes);
 
-            expect(resultado).toContain('rem');
+            // `rem` é função em Elixir e tem o sinal do dividendo; o resto de Delégua, o do divisor.
+            expect(resultado).toContain('Integer.mod(10, 3)');
         });
 
         it('Exponenciação', async () => {
@@ -1092,7 +1093,7 @@ describe('Tradutor Delégua -> Elixir (casos adicionais)', () => {
         [['escolha 1 { caso 1: escreva(1) caso 2: escreva(2) padrao: escreva(3) }'], ['case 1 do', '  _ ->']],
         [
             ['escreva(2 ** 3, 7 % 2, 1 << 2, 8 >> 1, 1 & 1, 1 | 2, 1 ^ 3)'],
-            ['7 rem 2', '1 &&& 1', '1 ||| 2', '1 ^^^ 3'],
+            ['Integer.mod(7, 2)', '1 &&& 1', '1 ||| 2', '1 ^^^ 3'],
         ],
         [['escreva(verdadeiro e falso ou verdadeiro)', 'var y = nulo'], ['true and false or true', 'y = nil']],
         [
@@ -1124,5 +1125,25 @@ describe('TradutorElixir - métodos não implementados', () => {
 
     it.each(metodos)('%s sinaliza que não está implementado', async (nomeMetodo: string) => {
         expect(await obterErroDeMetodo(instancia, nomeMetodo)).toContain('não implementado');
+    });
+});
+
+describe('Tradutor Delégua -> Elixir (divisão inteira, resto e atribuição composta)', () => {
+    it.each([
+        [['var x = 7', 'escreva(x % 2)'], 'Integer.mod(x, 2)'],
+        [['var x = 7', 'escreva(x \\ 2)'], 'Integer.floor_div(x, 2)'],
+        [['var x = 7', 'x += 1'], 'x = x + 1'],
+        [['var x = 7', 'x -= 2 + 3'], 'x = x - (2 + 3)'],
+        [['var x = 7', 'x %= 2'], 'x = Integer.mod(x, 2)'],
+        [['var x = 7', 'x \\= 2'], 'x = Integer.floor_div(x, 2)'],
+        [['var v = [7]', 'v[0] += 2'], 'v = List.replace_at(v, 0, Enum.at(v, 0) + 2)'],
+    ])('Traduz %j', async (codigo: string[], ...esperados: string[]) => {
+        const retorno = await new AvaliadorSintatico().analisar(new Lexador().mapear(codigo, -1), -1);
+        expect(retorno.erros).toHaveLength(0);
+
+        const resultado = await new TradutorElixir().traduzir(retorno.declaracoes);
+        for (const esperado of esperados) {
+            expect(resultado).toContain(esperado);
+        }
     });
 });
