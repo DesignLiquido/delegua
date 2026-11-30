@@ -2848,6 +2848,26 @@ describe('Interpretador', () => {
                         expect(_saidas).toEqual(['a/b', '2', 'c', '1']);
                     });
 
+                    it('para cada - vetores de longo e de lógico', async () => {
+                        const retornoLexador = lexador.mapear(
+                            [
+                                'var longos: longo[] = [5, 6000000000]',
+                                'longos.adicionar(7)',
+                                'para cada item em longos { escreva(item) }',
+                                'var logicos: lógico[] = [verdadeiro, falso]',
+                                'para cada item em logicos { escreva(item) }',
+                                'escreva(longos[1])',
+                            ],
+                            -1
+                        );
+                        const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
+
+                        const retornoInterpretador = await interpretador.interpretar(retornoAvaliadorSintatico.declaracoes);
+
+                        expect(retornoInterpretador.erros).toHaveLength(0);
+                        expect(_saidas).toEqual(['5', '6000000000', '7', 'verdadeiro', 'falso', '6000000000']);
+                    });
+
                     it('para cada - dicionário', async () => {
                         const retornoLexador = lexador.mapear(
                             [
