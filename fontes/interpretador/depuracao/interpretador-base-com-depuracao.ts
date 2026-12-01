@@ -142,8 +142,8 @@ export class InterpretadorBaseComDepuracao
      * @param declaracao A declaração.
      * @returns Sempre nulo, por convenção de visita.
      */
-    protected override deveInterromperLacoParaDepuracao(): boolean {
-        return this.pontoDeParadaAtivo || this.comando === 'pausar';
+    protected override deveInterromperLacoParaDepuracao(escoposAntes: number): boolean {
+        return comum.deveInterromperLaco(this, escoposAntes);
     }
 
     override async visitarDeclaracaoEscreva(declaracao: Escreva): Promise<any> {

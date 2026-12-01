@@ -1465,7 +1465,7 @@ describe('InterpretadorComDepuracao - continuar após ponto de parada dentro de 
     );
 });
 
-describe('Interpretador com Depuração - paradas em tente', () => {
+describe('Interpretador com Depuração - paradas em tente e em laços', () => {
     const programas: { [nome: string]: string } = {
         simples:
             'tente {|escreva("t1")|escreva("t2")|} pegue {|escreva("p")|} senão {|escreva("s1")|escreva("s2")|} finalmente {|escreva("f1")|escreva("f2")|}|escreva("fim")',
@@ -1537,10 +1537,78 @@ describe('Interpretador com Depuração - paradas em tente', () => {
             'var i = 0|tente {|enquanto (i < 2) {|i = i + 1|escreva(i)|falhar "e"|}|} pegue (erro) {|escreva(erro.mensagem)|} finalmente {|escreva("f")|}|escreva("fim")',
         semCaptura:
             'tente {|escreva("t")|falhar "x"|} finalmente {|escreva("f")|}|escreva("nunca")',
+        enq:
+            'var i = 0|enquanto (i < 3) {|i = i + 1|escreva(i)|}|escreva("fim")',
+        enqZero:
+            'var i = 5|enquanto (i < 3) {|escreva(i)|}|escreva("fim")',
+        enqUltimo:
+            'var i = 0|enquanto (i < 2) {|i = i + 1|escreva(i)|}',
+        enqSustar:
+            'var i = 0|enquanto (i < 3) {|i = i + 1|se (i == 2) {|sustar|}|escreva(i)|}|escreva("fim")',
+        enqContinua:
+            'var i = 0|enquanto (i < 3) {|i = i + 1|se (i == 2) {|continua|}|escreva(i)|}|escreva("fim")',
+        enqSustarDireto:
+            'enquanto (verdadeiro) {|escreva("a")|sustar|}|escreva("b")|escreva("fim")',
+        enqSeUltimo:
+            'var i = 0|enquanto (i < 3) {|i = i + 1|se (i == 2) {|escreva(i)|}|}|escreva("fim")',
+        para:
+            'para (var i = 0; i < 3; i = i + 1) {|escreva(i)|}|escreva("fim")',
+        paraSustar:
+            'para (var i = 0; i < 4; i = i + 1) {|se (i == 2) {|sustar|}|escreva(i)|}|escreva("fim")',
+        paraContinua:
+            'para (var i = 0; i < 4; i = i + 1) {|se (i == 2) {|continua|}|escreva(i)|}|escreva("fim")',
+        paraAninhado:
+            'para (var i = 0; i < 2; i = i + 1) {|para (var j = 0; j < 2; j = j + 1) {|escreva(i * 10 + j)|}|escreva("d")|}|escreva("fim")',
+        paraAninhadoUltimo:
+            'para (var i = 0; i < 2; i = i + 1) {|para (var j = 0; j < 2; j = j + 1) {|escreva(i * 10 + j)|}|}|escreva("fim")',
+        paraAninhadoSustar:
+            'para (var i = 0; i < 2; i = i + 1) {|para (var j = 0; j < 3; j = j + 1) {|se (j == 1) {|sustar|}|escreva(i * 10 + j)|}|escreva("d")|}|escreva("fim")',
+        fazerSimples:
+            'var i = 0|fazer {|i = i + 1|escreva(i)|} enquanto (i < 3)|escreva("fim")',
+        fazerUma:
+            'var i = 9|fazer {|escreva(i)|} enquanto (i < 3)|escreva("fim")',
+        fazerSustar:
+            'var i = 0|fazer {|i = i + 1|se (i == 2) {|sustar|}|escreva(i)|} enquanto (i < 4)|escreva("fim")',
+        fazerContinua:
+            'var i = 0|fazer {|i = i + 1|se (i == 2) {|continua|}|escreva(i)|} enquanto (i < 3)|escreva("fim")',
+        cada:
+            'para cada i em [1, 2, 3] {|escreva(i)|escreva("d")|}|escreva("fim")',
+        cadaVazio:
+            'var v = []|para cada i em v {|escreva(i)|}|escreva("fim")',
+        cadaSustar:
+            'para cada i em [1, 2, 3] {|se (i == 2) {|sustar|}|escreva(i)|}|escreva("fim")',
+        cadaContinua:
+            'para cada i em [1, 2, 3] {|se (i == 2) {|continua|}|escreva(i)|}|escreva("fim")',
+        cadaAninhado:
+            'para cada i em [1, 2] {|para cada j em [3, 4] {|escreva(i * 10 + j)|}|escreva("d")|}|escreva("fim")',
+        funcEnq:
+            'funcao f() {|var i = 0|enquanto (i < 3) {|i = i + 1|escreva(i)|}|retorna i|}|var r = f()|escreva(r)|escreva("fim")',
+        funcPara:
+            'funcao f() {|var s = 0|para (var i = 0; i < 3; i = i + 1) {|s = s + i|}|retorna s|}|var r = f()|escreva(r)|escreva("fim")',
+        funcCada:
+            'funcao f() {|var s = 0|para cada x em [1, 2, 3] {|s = s + x|}|retorna s|}|var r = f()|escreva(r)|escreva("fim")',
+        funcFazer:
+            'funcao f() {|var i = 0|fazer {|i = i + 1|} enquanto (i < 3)|retorna i|}|var r = f()|escreva(r)|escreva("fim")',
+        funcRetLaco:
+            'funcao f() {|para (var i = 0; i < 5; i = i + 1) {|se (i == 2) {|retorna i|}|}|retorna 9|}|var r = f()|escreva(r)|escreva("fim")',
+        funcRetCada:
+            'funcao f() {|para cada x em [7, 8] {|se (x == 8) {|retorna x|}|escreva(x)|}|retorna 9|}|var r = f()|escreva(r)|escreva("fim")',
+        chamadaNoLaco:
+            'funcao f(x) {|retorna x * 2|}|para (var i = 0; i < 3; i = i + 1) {|var r = f(i)|escreva(r)|}|escreva("fim")',
+        chamadaNoEnq:
+            'funcao f(x) {|escreva("f")|retorna x * 2|}|var i = 0|enquanto (i < 2) {|i = i + 1|var r = f(i)|escreva(r)|}|escreva("fim")',
+        escolha:
+            'var i = 0|enquanto (i < 3) {|i = i + 1|escolha (i) {|caso 1:|escreva("um")|caso 2:|escreva("dois")|padrao:|escreva("p")|}|escreva(i)|}|escreva("fim")',
+        escolhaSustar:
+            'var i = 0|enquanto (i < 3) {|i = i + 1|escolha (i) {|caso 2:|escreva("dois")|sustar|padrao:|escreva("p")|}|escreva(i)|}|escreva("fim")',
+        seAninhado:
+            'var a = 1|se (a == 1) {|se (a == 1) {|escreva("x")|}|}|escreva("fim")',
+        seAninhado2:
+            'var a = 1|se (a == 1) {|se (a == 1) {|escreva("x")|}|escreva("y")|}|escreva("fim")',
+        seEmFunc:
+            'funcao f(a) {|se (a == 1) {|se (a == 1) {|escreva("x")|}|}|escreva("z")|retorna 3|}|var r = f(1)|escreva(r)|escreva("fim")',
     };
     const programasSemCaptura = ['semCaptura'];
-    // A execução passo a passo destes laços tem problemas que independem de `tente`.
-    const programasSemPasso = [...programasSemCaptura, 'paraCada', 'fazer'];
     const LIMITE_PASSOS = 300;
 
     const analisar = async (codigo: string[]) => {
@@ -1591,6 +1659,11 @@ describe('Interpretador com Depuração - paradas em tente', () => {
         await interpretador.instrucaoPasso();
     };
 
+    const adentrar = async (interpretador: InterpretadorComDepuracao) => {
+        interpretador.comando = 'adentrarEscopo';
+        await interpretador.instrucaoPasso();
+    };
+
     beforeEach(() => {
         jest.spyOn(console, 'log').mockImplementation(() => {});
     });
@@ -1610,12 +1683,13 @@ describe('Interpretador com Depuração - paradas em tente', () => {
         expect(todas.resultado).toEqual(esperado);
     });
 
-    it.each(Object.keys(programas).filter((nome) => !programasSemPasso.includes(nome)))(
+    it.each(Object.keys(programas).filter((nome) => !programasSemCaptura.includes(nome)))(
         'Passo a passo em %s',
         async (nome: string) => {
             const codigo = programas[nome].split('|');
-            const { resultado } = await depurar(codigo, [], proximo);
-            expect(resultado).toEqual(await executarSemDepuracao(codigo));
+            const esperado = await executarSemDepuracao(codigo);
+            expect((await depurar(codigo, [], proximo)).resultado).toEqual(esperado);
+            expect((await depurar(codigo, [], adentrar)).resultado.finalizada).toBe(true);
         }
     );
 
@@ -1641,16 +1715,19 @@ describe('Interpretador com Depuração - paradas em tente', () => {
         expect(linhas).toEqual([2, 7, 10, 13]);
     });
 
-    it('Passo a passo depois de um ponto de parada', async () => {
-        const codigo = programas['aninhado'].split('|');
-        const esperado = await executarSemDepuracao(codigo);
-        for (let linha = 1; linha <= codigo.length; linha++) {
-            const { resultado } = await depurar(codigo, [linha], (interpretador, parada) =>
-                parada === 0 ? continuar(interpretador) : proximo(interpretador)
-            );
-            expect({ linha, ...resultado }).toEqual({ linha, ...esperado });
+    it.each(Object.keys(programas).filter((nome) => !programasSemCaptura.includes(nome)))(
+        'Passos depois de um ponto de parada em %s',
+        async (nome: string) => {
+            const codigo = programas[nome].split('|');
+            const esperado = await executarSemDepuracao(codigo);
+            for (let linha = 1; linha <= codigo.length; linha++) {
+                const { resultado } = await depurar(codigo, [linha], (interpretador, parada) =>
+                    parada >= 1 && parada <= 3 ? proximo(interpretador) : continuar(interpretador)
+                );
+                expect({ linha, ...resultado }).toEqual({ linha, ...esperado });
+            }
         }
-    });
+    );
 
     it('Passo a passo, um erro sem pegue é rejeitado', async () => {
         const codigo = programas['semCaptura'].split('|');

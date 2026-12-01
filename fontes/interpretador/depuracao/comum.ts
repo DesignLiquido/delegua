@@ -214,51 +214,44 @@ export async function visitarExpressaoDeChamada(
     return retorno;
 }
 
+/**
+ * Verifica se um laço deve ser interrompido: a execução parou dentro do seu corpo, por um ponto de
+ * parada ou por um comando de passo (que deixa o escopo do corpo na pilha), ou deve pausar.
+ * O laço é retomado depois, ao término do escopo do corpo.
+ * @param escoposAntes O número de escopos da pilha no início da execução do laço.
+ */
+export function deveInterromperLaco(
+    interpretador: InterpretadorComDepuracaoInterface,
+    escoposAntes: number
+): boolean {
+    return (
+        interpretador.pontoDeParadaAtivo ||
+        interpretador.comando === 'pausar' ||
+        interpretador.pilhaEscoposExecucao.elementos() > escoposAntes
+    );
+}
+
 export async function visitarDeclaracaoEnquanto(
     interpretador: InterpretadorComDepuracaoInterface,
     declaracao: Enquanto
 ): Promise<any> {
-    const escopoAtual = interpretador.pilhaEscoposExecucao.topoDaPilha();
-    switch (interpretador.comando) {
-        case 'proximo':
-            if (interpretador.eVerdadeiro(await interpretador.avaliar(declaracao.condicao))) {
-                escopoAtual.emLacoRepeticao = true;
-                return interpretador.executarBloco((declaracao.corpo as Bloco).declaracoes);
-            }
+    const escoposAntes = interpretador.pilhaEscoposExecucao.elementos();
+    let retornoExecucao: any;
+    let iteracoes = 0;
 
-            escopoAtual.emLacoRepeticao = false;
-            return null;
-        default:
-            let retornoExecucao: any;
-            let iteracoes = 0;
-            while (
-                !(retornoExecucao instanceof Quebra || (retornoExecucao && retornoExecucao.valorRetornado instanceof Quebra)) &&
-                !interpretador.pontoDeParadaAtivo &&
-                interpretador.comando !== 'pausar' &&
-                interpretador.eVerdadeiro(await interpretador.avaliar(declaracao.condicao))
-            ) {
-                escopoAtual.emLacoRepeticao = true;
-                try {
-                    await cederControle(++iteracoes);
-                    retornoExecucao = await interpretador.executar(declaracao.corpo);
-                    if (retornoExecucao instanceof SustarQuebra || (retornoExecucao && retornoExecucao.valorRetornado instanceof SustarQuebra)) {
-                        return null;
-                    }
-
-                    if (
-                        retornoExecucao instanceof ContinuarQuebra ||
-                        (retornoExecucao && retornoExecucao.valorRetornado instanceof ContinuarQuebra)
-                    ) {
-                        retornoExecucao = null;
-                    }
-                } catch (erro: any) {
-                    return Promise.reject(erro);
-                }
-            }
-
-            escopoAtual.emLacoRepeticao = false;
-            return retornoExecucao;
+    while (
+        !obterQuebra(retornoExecucao) &&
+        !deveInterromperLaco(interpretador, escoposAntes) &&
+        interpretador.eVerdadeiro(await interpretador.avaliar(declaracao.condicao))
+    ) {
+        await cederControle(++iteracoes);
+        retornoExecucao = await interpretador.executar(declaracao.corpo);
+        const quebra = obterQuebra(retornoExecucao);
+        if (quebra instanceof SustarQuebra) return null;
+        if (quebra instanceof ContinuarQuebra) retornoExecucao = null;
     }
+
+    return retornoExecucao;
 }
 
 /**
@@ -322,61 +315,29 @@ export async function visitarDeclaracaoPara(
     }
 
     cloneDeclaracao.inicializada = true;
-    const escopoAtual = interpretador.pilhaEscoposExecucao.topoDaPilha();
-    switch (interpretador.comando) {
-        case 'proximo':
-            if (
-                cloneDeclaracao.condicao !== null &&
-                interpretador.eVerdadeiro(await interpretador.avaliar(cloneDeclaracao.condicao))
-            ) {
-                escopoAtual.emLacoRepeticao = true;
+    const escoposAntes = interpretador.pilhaEscoposExecucao.elementos();
+    let retornoExecucao: any;
+    let iteracoes = 0;
 
-                const resultadoBloco = interpretador.executarBloco(corpoExecucao.declaracoes);
-                return resultadoBloco;
+    while (
+        !obterQuebra(retornoExecucao) &&
+        !deveInterromperLaco(interpretador, escoposAntes) &&
+        (cloneDeclaracao.condicao === null ||
+            interpretador.eVerdadeiro(await interpretador.avaliar(cloneDeclaracao.condicao)))
+    ) {
+        await cederControle(++iteracoes);
+        retornoExecucao = await interpretador.executar(corpoExecucao);
+        const quebra = obterQuebra(retornoExecucao);
+        if (quebra instanceof SustarQuebra) return null;
+        if (quebra instanceof ContinuarQuebra) {
+            retornoExecucao = null;
+            if (cloneDeclaracao.incrementar !== null) {
+                await interpretador.avaliar(cloneDeclaracao.incrementar);
             }
-
-            escopoAtual.emLacoRepeticao = false;
-            return null;
-        default:
-            let retornoExecucao: any;
-            let iteracoes = 0;
-            while (
-                !(retornoExecucao instanceof Quebra || (retornoExecucao && retornoExecucao.valorRetornado instanceof Quebra)) &&
-                !interpretador.pontoDeParadaAtivo &&
-                interpretador.comando !== 'pausar'
-            ) {
-                if (
-                    cloneDeclaracao.condicao !== null &&
-                    !interpretador.eVerdadeiro(
-                        await interpretador.avaliar(cloneDeclaracao.condicao)
-                    )
-                ) {
-                    break;
-                }
-
-                try {
-                    await cederControle(++iteracoes);
-                    retornoExecucao = await interpretador.executar(corpoExecucao);
-                    if (retornoExecucao instanceof SustarQuebra || (retornoExecucao && retornoExecucao.valorRetornado instanceof SustarQuebra)) {
-                        return null;
-                    }
-
-                    if (
-                        retornoExecucao instanceof ContinuarQuebra ||
-                        (retornoExecucao && retornoExecucao.valorRetornado instanceof ContinuarQuebra)
-                    ) {
-                        retornoExecucao = null;
-                        if (cloneDeclaracao.incrementar !== null) {
-                            await interpretador.avaliar(cloneDeclaracao.incrementar);
-                        }
-                    }
-                } catch (erro: any) {
-                    return Promise.reject(erro);
-                }
-            }
-            // escopoAtual.emLacoRepeticao = false;
-            return retornoExecucao;
+        }
     }
+
+    return retornoExecucao;
 }
 
 export async function visitarDeclaracaoFazer(
@@ -395,24 +356,16 @@ export async function visitarDeclaracaoFazer(
         }
     }
 
+    const escoposAntes = interpretador.pilhaEscoposExecucao.elementos();
     do {
-        try {
-            await cederControle(++iteracoes);
-            retornoExecucao = await interpretador.executar(declaracao.caminhoFazer);
-            if (retornoExecucao instanceof SustarQuebra || (retornoExecucao && retornoExecucao.valorRetornado instanceof SustarQuebra)) {
-                return null;
-            }
-
-            if (retornoExecucao instanceof ContinuarQuebra || (retornoExecucao && retornoExecucao.valorRetornado instanceof ContinuarQuebra)) {
-                retornoExecucao = null;
-            }
-        } catch (erro: any) {
-            return Promise.reject(erro);
-        }
+        await cederControle(++iteracoes);
+        retornoExecucao = await interpretador.executar(declaracao.caminhoFazer);
+        const quebra = obterQuebra(retornoExecucao);
+        if (quebra instanceof SustarQuebra) return null;
+        if (quebra instanceof ContinuarQuebra) retornoExecucao = null;
     } while (
-        !(retornoExecucao instanceof Quebra || (retornoExecucao && retornoExecucao.valorRetornado instanceof Quebra)) &&
-        !interpretador.pontoDeParadaAtivo &&
-        interpretador.comando !== 'pausar' &&
+        !obterQuebra(retornoExecucao) &&
+        !deveInterromperLaco(interpretador, escoposAntes) &&
         interpretador.eVerdadeiro(await interpretador.avaliar(declaracao.condicaoEnquanto))
     );
 
@@ -609,7 +562,6 @@ async function encerrarEscopos(
 ): Promise<void> {
     const pilha = interpretador.pilhaEscoposExecucao;
     let saidaAtual = saida;
-    let concluiuTente = false;
 
     while (pilha.elementos() > 1) {
         if (saidaAtual.erro && !pilha.pilha.some((escopo) => escopo.estadoTente)) {
@@ -622,7 +574,6 @@ async function encerrarEscopos(
             const saidaTente = await continuarTente(interpretador, escopo.estadoTente, saidaAtual);
             if (!saidaTente) return;
             saidaAtual = saidaTente;
-            concluiuTente = true;
         }
 
         if (saidaAtual.erro) continue;
@@ -636,13 +587,10 @@ async function encerrarEscopos(
 
         if (!quebra && paiJaTerminado) continue;
 
-        // Como acima: a chamada é reexecutada, e encontra o seu resultado.
-        if (escopo.tipo === 'funcao' && concluiuTente) return;
+        // A chamada é reexecutada, e encontra o seu resultado em `resolucoesChamadas`.
+        if (escopo.tipo === 'funcao') return;
 
         if (quebra) {
-            // A chamada é reexecutada, e encontra o valor retornado em `resolucoesChamadas`.
-            if (escopo.tipo === 'funcao') return;
-
             if (quebra instanceof RetornoQuebra || !ehLacoRepeticao(declaracaoEmAndamento)) {
                 continue;
             }
@@ -663,13 +611,8 @@ async function encerrarEscopos(
             escopoPai.declaracaoAtual++;
         }
 
-        // A instrução seguinte pode estar depois de um `tente` que termina com este escopo.
-        if (
-            escopoPai.declaracaoAtual < escopoPai.declaracoes.length ||
-            !(concluiuTente || pilha.pilha.some((e_) => e_.estadoTente))
-        ) {
-            return;
-        }
+        // Se este escopo também terminou, a próxima instrução está em outro.
+        if (escopoPai.declaracaoAtual < escopoPai.declaracoes.length) return;
         saidaAtual = {};
     }
 
@@ -692,29 +635,6 @@ async function prepararRetomadaLaco(
     if (porContinua && laco instanceof Para && laco.incrementar) {
         await interpretador.avaliar(laco.incrementar);
     }
-}
-
-/**
- * Verifica se uma quebra atravessa algum bloco de `tente` antes de chegar ao laço ou à função
- * de que sai.
- */
-function quebraAtravessaTente(
-    interpretador: InterpretadorComDepuracaoInterface,
-    quebra: Quebra
-): boolean {
-    const pilha = interpretador.pilhaEscoposExecucao.pilha;
-    for (let i = pilha.length - 1; i > 0; i--) {
-        if (pilha[i].estadoTente) return true;
-        if (pilha[i].tipo === 'funcao') return false;
-        const escopoPai = pilha[i - 1];
-        if (
-            !(quebra instanceof RetornoQuebra) &&
-            ehLacoRepeticao(escopoPai.declaracoes[escopoPai.declaracaoAtual])
-        ) {
-            return false;
-        }
-    }
-    return false;
 }
 
 /**
@@ -938,28 +858,6 @@ export async function executarBloco(
     }
 }
 
-function descartarEscopoPorRetornoFuncao(interpretador: InterpretadorComDepuracaoInterface) {
-    let ultimoEscopo = interpretador.pilhaEscoposExecucao.topoDaPilha();
-    while (ultimoEscopo.tipo !== 'funcao') {
-        interpretador.pilhaEscoposExecucao.removerUltimo();
-        const escopoAnterior = interpretador.pilhaEscoposExecucao.topoDaPilha();
-        escopoAnterior.espacoMemoria.resolucoesChamadas = Object.assign(
-            escopoAnterior.espacoMemoria.resolucoesChamadas,
-            ultimoEscopo.espacoMemoria.resolucoesChamadas
-        );
-        interpretador.escopoAtual--;
-        ultimoEscopo = interpretador.pilhaEscoposExecucao.topoDaPilha();
-    }
-
-    interpretador.pilhaEscoposExecucao.removerUltimo();
-    const escopoAnterior = interpretador.pilhaEscoposExecucao.topoDaPilha();
-    escopoAnterior.espacoMemoria.resolucoesChamadas = Object.assign(
-        escopoAnterior.espacoMemoria.resolucoesChamadas,
-        ultimoEscopo.espacoMemoria.resolucoesChamadas
-    );
-    interpretador.escopoAtual--;
-}
-
 async function executarUmPassoNoEscopo(interpretador: InterpretadorComDepuracaoInterface) {
     const ultimoEscopo = interpretador.pilhaEscoposExecucao.topoDaPilha();
     // Rastreia quantos escopos existem antes da execução para detectar entrada em novo escopo
@@ -984,11 +882,9 @@ async function executarUmPassoNoEscopo(interpretador: InterpretadorComDepuracaoI
             return undefined;
         }
 
-        const quebra = obterQuebra(retornoExecucao);
         if (
-            quebra &&
-            interpretador.pilhaEscoposExecucao.elementos() === escoposAntes &&
-            quebraAtravessaTente(interpretador, quebra)
+            obterQuebra(retornoExecucao) &&
+            interpretador.pilhaEscoposExecucao.elementos() === escoposAntes
         ) {
             await encerrarEscopos(interpretador, { resultado: retornoExecucao });
             return retornoExecucao;
@@ -1032,11 +928,7 @@ async function executarUmPassoNoEscopo(interpretador: InterpretadorComDepuracaoI
             ultimoEscopo.declaracaoAtual >= ultimoEscopo.declaracoes.length ||
             ultimoEscopo.finalizado
         ) {
-            if (retornoExecucao instanceof RetornoQuebra) {
-                descartarEscopoPorRetornoFuncao(interpretador);
-            } else {
-                await encerrarEscopos(interpretador, { resultado: undefined });
-            }
+            await encerrarEscopos(interpretador, { resultado: undefined });
         }
 
         if (interpretador.pilhaEscoposExecucao.elementos() === 1) {
@@ -1089,9 +981,7 @@ export async function executarUltimoEscopoComandoContinuar(
         ) {
             ultimoEscopo.declaracaoAtual++;
             naoVerificarPrimeiraExecucao = false;
-            if (!(declaracaoEmAndamento instanceof Escolha && quebra instanceof SustarQuebra)) {
-                quebraEscopoFilho = quebra && saidaEscopoFilho.resultado;
-            }
+            quebraEscopoFilho = quebra && saidaEscopoFilho.resultado;
         } else if (ehLacoRepeticao(declaracaoEmAndamento)) {
             if (quebra && !(quebra instanceof ContinuarQuebra)) {
                 ultimoEscopo.declaracaoAtual++;
@@ -1274,11 +1164,7 @@ export async function instrucaoPasso(
             escopoVisitado.declaracaoAtual >= escopoVisitado.declaracoes.length ||
             escopoVisitado.finalizado
         ) {
-            if (escopoVisitado.estadoTente) {
-                await encerrarEscopos(interpretador, { resultado: undefined });
-            } else {
-                interpretador.pilhaEscoposExecucao.removerUltimo();
-            }
+            await encerrarEscopos(interpretador, { resultado: undefined });
         }
 
         sincronizarEmDeclaracaoTente(interpretador);

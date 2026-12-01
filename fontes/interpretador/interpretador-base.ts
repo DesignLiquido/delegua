@@ -1957,8 +1957,9 @@ export class InterpretadorBase implements InterpretadorInterface {
      * Ponto de extensão para o depurador: indica que um laço deve ser interrompido
      * (por exemplo, quando um ponto de parada foi ativado dentro do seu corpo).
      * Fora do depurador, laços nunca são interrompidos por este motivo.
+     * @param _escoposAntes O número de escopos da pilha no início da execução do laço.
      */
-    protected deveInterromperLacoParaDepuracao(): boolean {
+    protected deveInterromperLacoParaDepuracao(_escoposAntes: number): boolean {
         return false;
     }
 
@@ -1993,10 +1994,11 @@ export class InterpretadorBase implements InterpretadorInterface {
         }
 
         let iteracoes = 0;
+        const escoposAntes = this.pilhaEscoposExecucao.elementos();
         while (
-            !(retornoExecucao && retornoExecucao.valorRetornado instanceof Quebra) &&
+            !obterQuebra(retornoExecucao) &&
             declaracao.posicaoAtual < valorVetorResolvido.length &&
-            !this.deveInterromperLacoParaDepuracao()
+            !this.deveInterromperLacoParaDepuracao(escoposAntes)
         ) {
             this.registrarRamo?.(declaracao.hashArquivo, declaracao.linha, 'iteracao');
             try {
@@ -2027,11 +2029,11 @@ export class InterpretadorBase implements InterpretadorInterface {
                 }
 
                 retornoExecucao = await this.executar(declaracao.corpo);
-                if (retornoExecucao && retornoExecucao.valorRetornado instanceof SustarQuebra) {
+                if (obterQuebra(retornoExecucao) instanceof SustarQuebra) {
                     return null;
                 }
 
-                if (retornoExecucao && retornoExecucao.valorRetornado instanceof ContinuarQuebra) {
+                if (obterQuebra(retornoExecucao) instanceof ContinuarQuebra) {
                     retornoExecucao = undefined;
                 }
 
