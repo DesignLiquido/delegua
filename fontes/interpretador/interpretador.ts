@@ -76,7 +76,7 @@ import {
     Var,
     VarMultiplo,
 } from '../declaracoes';
-import { ContinuarQuebra, Quebra, RetornoQuebra, SustarQuebra } from '../quebras';
+import { ContinuarQuebra, obterQuebra, Quebra, RetornoQuebra, SustarQuebra } from '../quebras';
 import { Montao } from './montao';
 import {
     EnquantoInterface,
@@ -877,12 +877,13 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
 
         const retornos = [];
         let iteracoes = 0;
+        const escoposAntes = this.pilhaEscoposExecucao.elementos();
 
         while (
             (acumularRetornos ||
-                !(retornoExecucao && retornoExecucao.valorRetornado instanceof Quebra)) &&
+                !obterQuebra(retornoExecucao)) &&
             paraCada.posicaoAtual < valorVetorOuDicionarioResolvido.length &&
-            !this.deveInterromperLacoParaDepuracao()
+            !this.deveInterromperLacoParaDepuracao(escoposAntes)
         ) {
             try {
                 if (this.funcaoVerificarIteracao) {
@@ -897,7 +898,7 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
                 );
 
                 retornoExecucao = await this.executar(paraCada.corpo);
-                if (retornoExecucao && retornoExecucao.valorRetornado instanceof SustarQuebra) {
+                if (obterQuebra(retornoExecucao) instanceof SustarQuebra) {
                     if (acumularRetornos) {
                         return {
                             valorRetornado: retornos,
@@ -908,7 +909,7 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
                     return null;
                 }
 
-                if (retornoExecucao && retornoExecucao.valorRetornado instanceof ContinuarQuebra) {
+                if (obterQuebra(retornoExecucao) instanceof ContinuarQuebra) {
                     retornoExecucao = undefined;
                 }
 

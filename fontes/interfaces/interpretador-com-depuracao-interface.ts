@@ -1,7 +1,7 @@
 import { Binario } from '../construtos';
 import { Declaracao } from '../declaracoes';
 import { PontoParada } from '../depuracao';
-import { TipoEscopoExecucao } from './escopo-execucao';
+import { EstadoTente, TipoEscopoExecucao } from './escopo-execucao';
 import { InterpretadorInterface } from './interpretador-interface';
 
 export type ComandoDepurador =
@@ -25,6 +25,7 @@ export interface InterpretadorComDepuracaoInterface extends InterpretadorInterfa
     passos: number;
     idChamadaAtual?: string;
     proximoEscopo?: TipoEscopoExecucao;
+    proximoEstadoTente?: EstadoTente;
 
     adentrarEscopo(): Promise<any>;
     instrucaoPasso(): Promise<any>;

@@ -1,7 +1,7 @@
 import { Declaracao, Enquanto, Escreva, Fazer, Para, Retorna, Tente } from '../../declaracoes';
 import { PontoParada } from '../../depuracao';
 import { ComandoDepurador, ConstrutoInterface, InterpretadorComDepuracaoInterface } from '../../interfaces';
-import { TipoEscopoExecucao } from '../../interfaces/escopo-execucao';
+import { EstadoTente, TipoEscopoExecucao } from '../../interfaces/escopo-execucao';
 import { RetornoQuebra } from '../../quebras';
 import { RetornoInterpretadorInterface } from '../../interfaces/retornos/retorno-interpretador-interface';
 import { AtribuicaoPorIndice, Atribuir, Binario, Chamada } from '../../construtos';
@@ -45,6 +45,7 @@ export class InterpretadorComDepuracao
 
     executandoChamada: boolean;
     proximoEscopo?: TipoEscopoExecucao;
+    proximoEstadoTente?: EstadoTente;
     idChamadaAtual?: string;
     passos: number;
 
@@ -138,8 +139,8 @@ export class InterpretadorComDepuracao
      * @param declaracao A declaração.
      * @returns Sempre nulo, por convenção de visita.
      */
-    protected override deveInterromperLacoParaDepuracao(): boolean {
-        return this.pontoDeParadaAtivo || this.comando === 'pausar';
+    protected override deveInterromperLacoParaDepuracao(escoposAntes: number): boolean {
+        return comum.deveInterromperLaco(this, escoposAntes);
     }
 
     override async visitarDeclaracaoEscreva(declaracao: Escreva): Promise<any> {
@@ -263,15 +264,12 @@ export class InterpretadorComDepuracao
      * @param escopo Indica o escopo a ser visitado. Usado para construir uma pilha de chamadas do lado JS.
      */
     async instrucaoProximoESair() {
-        await comum.executarUltimoEscopoComandoContinuar(this, false, true);
+        await comum.instrucaoProximoESair(this);
     }
 
     /**
-     * Override para corrigir a ordem de execução de try-catch-finally em modo de depuração.
-     * Em modo normal, executarBloco() executa o bloco imediatamente.
-     * Em modo de depuração, executarBloco() apenas empilha o bloco para execução posterior.
-     * Isso causa um problema onde o bloco finalmente é empilhado antes do bloco tente ser executado.
-     * @param declaracao A declaração tente-pegue-finalmente.
+     * Em modo de depuração, a execução pode parar dentro de qualquer um dos blocos de `tente`.
+     * @param declaracao A declaração `tente`.
      * @returns O valor retornado pela execução.
      */
     override async visitarDeclaracaoTente(declaracao: Tente): Promise<any> {

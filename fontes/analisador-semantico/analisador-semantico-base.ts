@@ -420,9 +420,29 @@ export abstract class AnalisadorSemanticoBase implements AnalisadorSemanticoInte
                     return true;
                 }
             }
+
+            if (declaracao instanceof Tente && this.verificarTenteRetorna(declaracao)) {
+                return true;
+            }
         }
 
         return false;
+    }
+
+    /**
+     * Um `tente` sempre retorna se `finalmente` sempre retorna, ou se todos os blocos `pegue` e o
+     * bloco `tente` (ou `senão`, que o completa quando não há exceção) sempre retornam.
+     */
+    private verificarTenteRetorna(declaracaoTente: Tente): boolean {
+        if (this.verificarBlocoRetorna(declaracaoTente.caminhoFinalmente || [])) {
+            return true;
+        }
+
+        return (
+            (this.verificarBlocoRetorna(declaracaoTente.caminhoTente) ||
+                this.verificarBlocoRetorna(declaracaoTente.caminhoSenao || [])) &&
+            declaracaoTente.caminhoPegue.every((bloco) => this.verificarBlocoRetorna(bloco.corpo))
+        );
     }
 
     protected verificarSeRetorna(declaracaoSe: Se): boolean {
