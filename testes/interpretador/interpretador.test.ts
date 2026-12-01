@@ -8101,6 +8101,208 @@ describe('Interpretador', () => {
                 expect(_saidas).toContain('finalmente');
             });
 
+            describe('saídas de tente com finalmente', () => {
+                it.each([
+                    [
+                        'retorna um literal',
+                        [
+                            'funcao f(): inteiro {',
+                            '    tente { retorna 1 } finalmente { escreva("f") }',
+                            '    retorna 2',
+                            '}',
+                            'escreva(f())',
+                        ],
+                        ['f', '1'],
+                    ],
+                    [
+                        'retorna sem valor',
+                        [
+                            'funcao f() {',
+                            '    tente { retorna } finalmente { escreva("f") }',
+                            '    escreva("nunca")',
+                            '}',
+                            'f()',
+                            'escreva("fim")',
+                        ],
+                        ['f', 'fim'],
+                    ],
+                    [
+                        'finalmente vazio',
+                        [
+                            'funcao f(): inteiro {',
+                            '    tente { retorna 1 } finalmente { }',
+                            '    retorna 2',
+                            '}',
+                            'escreva(f())',
+                        ],
+                        ['1'],
+                    ],
+                    [
+                        'finalmente reatribui a variável retornada',
+                        [
+                            'funcao f(): inteiro {',
+                            '    var x: inteiro = 1',
+                            '    tente { retorna x } finalmente { x = 2 }',
+                            '    retorna x',
+                            '}',
+                            'escreva(f())',
+                        ],
+                        ['1'],
+                    ],
+                    [
+                        'vetores e dicionários',
+                        [
+                            'funcao f(): qualquer {',
+                            '    var v = ["x"]',
+                            '    tente { retorna v } finalmente { v = ["y"] }',
+                            '}',
+                            'funcao g(): qualquer {',
+                            '    tente { retorna [1, 2] } finalmente { var w = [3, 4] }',
+                            '}',
+                            'funcao h(): qualquer {',
+                            '    tente {',
+                            '        var d = {"a": [5]}',
+                            '        retorna d',
+                            '    } finalmente { var z = {"a": [6]} }',
+                            '}',
+                            'var a = f()',
+                            'var b = g()',
+                            'var c = h()',
+                            'escreva(a[0])',
+                            'escreva(b[1])',
+                            'escreva(c["a"][0])',
+                        ],
+                        ['x', '2', '5'],
+                    ],
+                    [
+                        'objetos e propriedades',
+                        [
+                            'classe Caixa {',
+                            '    nome: texto',
+                            '    construtor(nome: texto) { isto.nome = nome }',
+                            '    trocar(): texto {',
+                            '        tente { retorna isto.nome } finalmente { isto.nome = "novo" }',
+                            '    }',
+                            '}',
+                            'funcao criar(): Caixa {',
+                            '    tente { retorna Caixa("c") } finalmente { var d = Caixa("d") }',
+                            '}',
+                            'var c = criar()',
+                            'escreva(c.trocar())',
+                            'escreva(c.nome)',
+                        ],
+                        ['c', 'novo'],
+                    ],
+                    [
+                        'tentes aninhados',
+                        [
+                            'funcao f(): inteiro {',
+                            '    tente {',
+                            '        tente { retorna 1 } finalmente { escreva("a") }',
+                            '    } finalmente { escreva("b") }',
+                            '    retorna 2',
+                            '}',
+                            'escreva(f())',
+                        ],
+                        ['a', 'b', '1'],
+                    ],
+                    [
+                        'retorna no pegue',
+                        [
+                            'funcao f(): texto {',
+                            '    tente { falhar "e1" } pegue (erro) { retorna erro.mensagem } finalmente { escreva("f") }',
+                            '    retorna "fim"',
+                            '}',
+                            'escreva(f())',
+                        ],
+                        ['f', 'e1'],
+                    ],
+                    [
+                        'retorna no senão',
+                        [
+                            'funcao f(): texto {',
+                            '    tente { escreva("t") } pegue { retorna "p" } senão { retorna "s" } finalmente { escreva("f") }',
+                            '    retorna "fim"',
+                            '}',
+                            'escreva(f())',
+                        ],
+                        ['t', 'f', 's'],
+                    ],
+                    [
+                        'retorna no tente não executa o senão',
+                        [
+                            'funcao f(): texto {',
+                            '    tente { retorna "t" } pegue { retorna "p" } senão { escreva("nunca") }',
+                            '    retorna "fim"',
+                            '}',
+                            'escreva(f())',
+                        ],
+                        ['t'],
+                    ],
+                    [
+                        'sustar e continua',
+                        [
+                            'para (var i = 0; i < 4; i = i + 1) {',
+                            '    tente {',
+                            '        se (i == 1) { continua }',
+                            '        se (i == 2) { sustar }',
+                            '        escreva(i)',
+                            '    } finalmente { escreva("f" + texto(i)) }',
+                            '    escreva("depois")',
+                            '}',
+                            'escreva("fim")',
+                        ],
+                        ['0', 'f0', 'depois', 'f1', 'f2', 'fim'],
+                    ],
+                    [
+                        'retorna no finalmente substitui o do tente',
+                        [
+                            'funcao f(): texto {',
+                            '    tente { retorna "a" } finalmente { retorna "b" }',
+                            '}',
+                            'escreva(f())',
+                        ],
+                        ['b'],
+                    ],
+                    [
+                        'retorna no finalmente substitui a exceção',
+                        [
+                            'funcao f(): texto {',
+                            '    tente { falhar "perdida" } finalmente { retorna "b" }',
+                            '}',
+                            'escreva(f())',
+                        ],
+                        ['b'],
+                    ],
+                    [
+                        'exceção no pegue executa o finalmente e propaga',
+                        [
+                            'tente {',
+                            '    tente { falhar "1" } pegue { falhar "2" } finalmente { escreva("f") }',
+                            '} pegue (erro) { escreva(erro.mensagem) }',
+                        ],
+                        ['f', '2'],
+                    ],
+                    [
+                        'exceção no finalmente substitui o retorna',
+                        [
+                            'funcao f() {',
+                            '    tente { retorna 1 } finalmente { falhar "x" }',
+                            '}',
+                            'tente { escreva(f()) } pegue (erro) { escreva(erro.mensagem) }',
+                        ],
+                        ['x'],
+                    ],
+                ])('%s', async (_descricao: string, codigo: string[], saidas: string[]) => {
+                    const retornoLexador = lexador.mapear(codigo, -1);
+                    const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
+                    expect(retornoAvaliadorSintatico.erros).toHaveLength(0);
+                    const retornoInterpretador = await interpretador.interpretar(retornoAvaliadorSintatico.declaracoes);
+                    expect(retornoInterpretador.erros).toHaveLength(0);
+                    expect(_saidas.map(String)).toEqual(saidas);
+                });
+            });
+
             it('pegue com parâmetro de erro recebe o objeto Excecao', async () => {
                 const codigo = ['tente { falhar("meu erro") } pegue (erro) { escreva(erro.mensagem) }'];
                 const retornoLexador = lexador.mapear(codigo, -1);

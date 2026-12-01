@@ -705,6 +705,42 @@ describe('Interpretador (Égua Clássico) - casos adicionais', () => {
         expect(saidas).toEqual(saidasEsperadas);
     });
 
+    // Saídas obtidas com o Égua 1.3.16 (https://github.com/eguadev/egua).
+    it.each([
+        ['retorna tente+pegue+finalmente', 'função f() { tente { retorna 1; } pegue { escreva("p"); } finalmente { escreva("f"); } retorna 9; } escreva(f());', ['p', 'f', '9']],
+        ['retorna tente+finalmente', 'função f() { tente { retorna 1; } finalmente { escreva("f"); } retorna 9; } escreva(f());', ['f', '9']],
+        ['retorna tente+senão', 'função f() { tente { retorna 1; } pegue { escreva("p"); } senão { escreva("s"); } retorna 9; } escreva(f());', ['p', '9']],
+        ['retorna no pegue', 'função f() { tente { 1 > "1"; } pegue { retorna 2; } finalmente { escreva("f"); } retorna 9; } escreva(f());', ['f', '2']],
+        ['retorna tente e pegue', 'função f() { tente { retorna 1; } pegue { retorna 2; } retorna 9; } escreva(f());', ['2']],
+        ['retorna no senão', 'função f() { tente { escreva("t"); } pegue { escreva("p"); } senão { retorna 3; } finalmente { escreva("f"); } retorna 9; } escreva(f());', ['t', 'f', '3']],
+        ['retorna no finalmente', 'função f() { tente { retorna 1; } pegue { retorna 2; } finalmente { retorna 4; } } escreva(f());', ['4']],
+        ['finalmente descarta erro', 'função f() { tente { 1 > "1"; } pegue { 1 > "1"; } finalmente { retorna 4; } } escreva(f());', ['4']],
+        ['pausa no tente', 'para (var i = 0; i < 3; i = i + 1) { tente { pausa; } pegue { escreva("p"); } finalmente { escreva(i); } } escreva("fim");', ['p', '0', 'p', '1', 'p', '2', 'fim']],
+        ['pausa no tente sem pegue', 'para (var i = 0; i < 2; i = i + 1) { tente { pausa; } finalmente { escreva(i); } } escreva("fim");', ['0', '1', 'fim']],
+        ['pausa no pegue', 'para (var i = 0; i < 3; i = i + 1) { tente { 1 > "1"; } pegue { pausa; } finalmente { escreva(i); } } escreva("fim");', ['0', 'fim']],
+        ['pausa no senão', 'para (var i = 0; i < 3; i = i + 1) { tente { escreva("t"); } pegue { } senão { pausa; } finalmente { escreva(i); } } escreva("fim");', ['t', '0', 'fim']],
+        ['pausa no finalmente', 'para (var i = 0; i < 3; i = i + 1) { tente { escreva("t"); } finalmente { pausa; } } escreva("fim");', ['t', 'fim']],
+        ['continua no tente', 'var i = 0; enquanto (i < 2) { i = i + 1; tente { continua; } pegue { escreva("p"); } escreva("d"); } escreva("fim");', ['p', 'd', 'p', 'd', 'fim']],
+        ['continua no pegue', 'var i = 0; enquanto (i < 2) { i = i + 1; tente { 1 > "1"; } pegue { continua; } finalmente { escreva("f"); } escreva("d"); } escreva("fim");', ['f', 'f', 'fim']],
+        ['laço dentro do tente', 'tente { enquanto (verdadeiro) { pausa; } escreva("d"); } pegue { escreva("p"); } escreva("fim");', ['d', 'fim']],
+        ['retorna em laço no tente', 'função f() { tente { enquanto (verdadeiro) { retorna 1; } } pegue { escreva("p"); } retorna 9; } escreva(f());', ['p', '9']],
+        ['função chamada no tente', 'função g() { retorna 5; } função f() { tente { escreva(g()); } pegue { escreva("p"); } senão { escreva("s"); } } f();', ['5', 's']],
+        ['erro sem pegue', 'tente { 1 > "1"; } finalmente { escreva("f"); } escreva("fim");', ['f', 'fim']],
+        ['erro no senão', 'tente { tente { escreva("t"); } pegue { escreva("p"); } senão { 1 > "1"; } finalmente { escreva("f"); } } pegue { escreva("P"); }', ['t', 'f', 'P']],
+        ['aninhado, erro depois', 'tente { tente { 1 > "1"; } pegue { escreva("a"); } 1 > "1"; escreva("nunca"); } pegue { escreva("b"); } escreva("fim");', ['a', 'b', 'fim']],
+        ['erro no pegue aninhado', 'tente { tente { 1 > "1"; } pegue { 1 > "1"; } finalmente { escreva("f"); } } pegue { escreva("P"); } escreva("fim");', ['f', 'P', 'fim']],
+        ['erro no finalmente aninhado', 'tente { tente { escreva("t"); } finalmente { 1 > "1"; } escreva("nunca"); } pegue { escreva("P"); } escreva("fim");', ['t', 'P', 'fim']],
+        ['retorna aninhado', 'função f() { tente { tente { retorna 1; } pegue { retorna 2; } finalmente { escreva("f"); } } pegue { escreva("P"); } finalmente { escreva("F"); } retorna 9; } escreva(f());', ['f', 'P', 'F', '9']],
+        ['retorna no pegue, chamada com erro', 'função g() { 1 > "1"; } função f() { tente { g(); } pegue { retorna 2; } finalmente { escreva("f"); } } escreva(f());', ['f', '2']],
+        ['variável global', 'var x = 1; função f() { tente { 1 > "1"; } pegue { retorna x; } finalmente { x = 2; } } escreva(f()); escreva(x);', ['1', '2']],
+        // O valor é avaliado antes do `finalmente`.
+        ['finalmente reatribui variável local', 'função f() { var x = 1; tente { 1 > "1"; } pegue { retorna x; } finalmente { x = 2; } } escreva(f());', ['1']],
+    ])('tente como no Égua: %s', async (_descricao: string, codigo: string, saidasEsperadas: string[]) => {
+        const { saidas, erros } = await executar(codigo);
+        expect(erros).toHaveLength(0);
+        expect(saidas.map(String)).toEqual(saidasEsperadas);
+    });
+
     it.each([
         ['var v = [1, 2]; escreva(v[1.5]);', 'Somente inteiros podem ser usados para indexar um vetor.'],
         ['var v = [1, 2]; escreva(v[9]);', 'Índice do vetor fora do intervalo.'],

@@ -20,7 +20,7 @@ import {
     InterpretadorComDepuracaoInterface,
     ResultadoParcialInterpretadorInterface,
 } from '../../interfaces';
-import { Quebra, SustarQuebra, ContinuarQuebra, RetornoQuebra } from '../../quebras';
+import { Quebra, SustarQuebra, ContinuarQuebra, RetornoQuebra, obterQuebra } from '../../quebras';
 import { PontoParada } from '../../depuracao';
 import { EscopoExecucaoInterface, TipoEscopoExecucao } from '../../interfaces/escopo-execucao';
 import { inferirTipoVariavel } from '../../inferenciador';
@@ -405,6 +405,7 @@ export async function visitarDeclaracaoTente(
     declaracao: Tente
 ): Promise<any> {
     let valorRetorno: any;
+    let erroPendente: { erro: any } | undefined = undefined;
     const emDeclaracaoTenteAnterior = interpretador.emDeclaracaoTente;
     interpretador.emDeclaracaoTente = true;
 
@@ -418,31 +419,53 @@ export async function visitarDeclaracaoTente(
             if (declaracao.caminhoPegue.length > 0) {
                 valorRetorno = await (interpretador as any).executarBlocoPegue(
                     declaracao.caminhoPegue,
-                    erro
+                    erro,
+                    emDeclaracaoTenteAnterior
                 );
             } else {
                 throw erro;
             }
         }
+    } catch (erro: any) {
+        erroPendente = { erro };
     } finally {
-        // Verifica se um novo escopo foi criado e ainda está ativo
-        // Se sim, NÃO executa o finally ainda (o escopo try não foi completado)
-        const escoposDepois = interpretador.pilhaEscoposExecucao.elementos();
-        const novoEscopoCriado = escoposDepois > escoposAntes;
-
-        // Só executa finally se:
-        // 1. Existe um bloco finally
-        // 2. Não há um novo escopo criado OU não estamos em modo de passo/adentrar
-        if (
-            declaracao.caminhoFinalmente !== null &&
-            (!novoEscopoCriado ||
-                (interpretador.comando !== 'proximo' && interpretador.comando !== 'adentrarEscopo'))
-        ) {
-            valorRetorno = await interpretador.executarBloco(declaracao.caminhoFinalmente);
-        }
         interpretador.emDeclaracaoTente = emDeclaracaoTenteAnterior;
     }
 
+    // Verifica se um novo escopo foi criado e ainda está ativo
+    // Se sim, NÃO executa o finally ainda (o escopo try não foi completado)
+    const escoposDepois = interpretador.pilhaEscoposExecucao.elementos();
+    const novoEscopoCriado = escoposDepois > escoposAntes;
+
+    // Só executa finally se:
+    // 1. Existe um bloco finally
+    // 2. Não há um novo escopo criado OU não estamos em modo de passo/adentrar
+    if (
+        declaracao.caminhoFinalmente !== null &&
+        (!novoEscopoCriado ||
+            (interpretador.comando !== 'proximo' && interpretador.comando !== 'adentrarEscopo'))
+    ) {
+        (interpretador as any).resolverRetornoPendente(valorRetorno);
+        const retornoFinalmente = await interpretador.executarBloco(declaracao.caminhoFinalmente);
+
+        if (obterQuebra(retornoFinalmente)) {
+            if (erroPendente) {
+                // A exceção foi descartada, mas o `pegue` em que ocorreu pode tê-la registrado.
+                const erroDescartado = erroPendente.erro;
+                interpretador.erros = interpretador.erros.filter(
+                    (e_) => e_.erroInterno !== erroDescartado
+                );
+            }
+            return retornoFinalmente;
+        }
+
+        // Se a execução parou dentro de `finalmente`, a saída ainda não aconteceu.
+        if (!obterQuebra(valorRetorno) || interpretador.pontoDeParadaAtivo) {
+            valorRetorno = retornoFinalmente;
+        }
+    }
+
+    if (erroPendente) throw erroPendente.erro;
     return valorRetorno;
 }
 
