@@ -412,9 +412,12 @@ export async function visitarDeclaracaoTente(
     // Captura o número de escopos antes de executar o bloco try
     const escoposAntes = interpretador.pilhaEscoposExecucao.elementos();
 
+    let sucessoNoTente = false;
+
     try {
         try {
             valorRetorno = await interpretador.executarBloco(declaracao.caminhoTente);
+            sucessoNoTente = true;
         } catch (erro: any) {
             if (declaracao.caminhoPegue.length > 0) {
                 valorRetorno = await (interpretador as any).executarBlocoPegue(
@@ -425,6 +428,18 @@ export async function visitarDeclaracaoTente(
             } else {
                 throw erro;
             }
+        }
+
+        // `senão` só executa se o bloco tente foi completado, isto é, sem exceção, sem
+        // `retorna`, `sustar` ou `continua`, e sem uma parada ou um escopo ainda ativo.
+        if (
+            sucessoNoTente &&
+            declaracao.caminhoSenao &&
+            !obterQuebra(valorRetorno) &&
+            !interpretador.pontoDeParadaAtivo &&
+            interpretador.pilhaEscoposExecucao.elementos() <= escoposAntes
+        ) {
+            valorRetorno = await interpretador.executarBloco(declaracao.caminhoSenao);
         }
     } catch (erro: any) {
         erroPendente = { erro };

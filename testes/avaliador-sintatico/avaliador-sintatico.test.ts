@@ -3405,3 +3405,46 @@ describe('Avaliador sintático - erros adicionais', () => {
         expect(retorno.erros.map((erro) => erro.message).some((m) => m.includes(mensagem))).toBe(true);
     });
 });
+
+describe('Avaliador sintático - tipo de retorno inferido', () => {
+    it.each([
+        ['retorna em tente', ['tente { retorna [1] } finalmente { }'], 'qualquer'],
+        ['retorna em pegue', ['tente { escreva(1) } pegue { retorna [1] }'], 'qualquer'],
+        ['retorna em senão', ['tente { escreva(1) } pegue { } senão { retorna [1] }'], 'qualquer'],
+        ['retorna em finalmente', ['tente { escreva(1) } finalmente { retorna [1] }'], 'qualquer'],
+        ['tente dentro de se', ['se (a) { tente { retorna [1] } pegue { } }'], 'qualquer'],
+        ['se dentro de se', ['se (a) { se (a) { retorna [1] } }'], 'qualquer'],
+        ['laço dentro de tente', ['tente { para cada x em [1] { retorna x } } pegue { }'], 'qualquer'],
+        ['para', ['para (var i = 0; i < 2; i++) { retorna [1] }'], 'qualquer'],
+        ['enquanto', ['enquanto (a) { retorna [1] }'], 'qualquer'],
+        ['fazer', ['fazer { retorna [1] } enquanto (a)'], 'qualquer'],
+        ['escolha', ['escolha (a) { caso 1: retorna [1] padrao: escreva(2) }'], 'qualquer'],
+        ['retorna sem valor e com valor', ['se (a) { retorna }', 'tente { retorna 1 } pegue { }'], 'qualquer'],
+        ['tipo conhecido fora do tente', ['tente { retorna nulo } pegue { }', 'retorna "x"'], 'texto'],
+        ['retorna sem valor em tente', ['tente { retorna } finalmente { }'], 'vazio'],
+        ['retorna só em função interna', ['tente { var g = funcao() { retorna 1 } } pegue { }'], 'vazio'],
+        ['sem retorna', ['escreva(1)'], 'vazio'],
+    ])('%s', async (_descricao: string, corpo: string[], tipo: string) => {
+        const codigo = ['funcao f(a) {', ...corpo, '}'];
+        const retorno = await new AvaliadorSintatico().analisar(new Lexador().mapear(codigo, -1), -1);
+        expect(retorno.erros).toHaveLength(0);
+        expect((retorno.declaracoes[0] as any).funcao.tipo).toBe(tipo);
+    });
+
+    it.each([
+        ['classe', ['classe A {', '    m(x) { tente { retorna x } pegue { } }', '}'], 'qualquer'],
+        ['classe, parâmetro sem tipo', ['classe A {', '    m(x) { retorna x }', '}'], 'qualquer'],
+        ['classe, sem retorna', ['classe A {', '    m(x) { escreva(x) }', '}'], 'vazio'],
+    ])('método de %s', async (_descricao: string, codigo: string[], tipo: string) => {
+        const retorno = await new AvaliadorSintatico().analisar(new Lexador().mapear(codigo, -1), -1);
+        expect(retorno.erros).toHaveLength(0);
+        expect((retorno.declaracoes[0] as any).metodos[0].funcao.tipo).toBe(tipo);
+    });
+
+    it('tipo explícito aceita nulo dentro de tente', async () => {
+        const codigo = ['funcao f(): texto {', '    tente { retorna nulo } pegue { }', '    retorna "x"', '}'];
+        const retorno = await new AvaliadorSintatico().analisar(new Lexador().mapear(codigo, -1), -1);
+        expect(retorno.erros).toHaveLength(0);
+        expect((retorno.declaracoes[0] as any).funcao.tipo).toBe('texto');
+    });
+});
