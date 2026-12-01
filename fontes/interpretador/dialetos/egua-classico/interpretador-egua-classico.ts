@@ -671,49 +671,61 @@ export class InterpretadorEguaClassico implements InterpretadorInterface {
         return null;
     }
 
+    /**
+     * Interpretação de uma declaração `tente`, com o comportamento do Égua original, em que
+     * `retorna`, `pausa` e `continua` são exceções:
+     * - no bloco `tente`, desviam para `pegue`, como um erro, ou são descartados se não há `pegue`;
+     * - em `pegue` e `senão`, saem do `tente` depois de executar `finalmente`;
+     * - em `finalmente`, substituem qualquer saída ou erro pendente.
+     *
+     * Um erro sem `pegue` também é descartado.
+     * Interpretador Égua: https://github.com/eguadev/egua/blob/master/src/interpreter.js
+     * @param declaracao O objeto da declaração.
+     * @returns A quebra com que o `tente` termina, ou nulo.
+     */
     async visitarDeclaracaoTente(declaracao: Tente): Promise<any> {
-        let valorRetorno: any;
+        const emDeclaracaoTenteAnterior = this.emDeclaracaoTente;
+        this.emDeclaracaoTente = true;
+
         try {
-            let sucesso = true;
-            this.emDeclaracaoTente = true;
+            let saida: any = null;
+            let erroPendente: { erro: any } | undefined = undefined;
 
             try {
-                valorRetorno = await this.executarBloco(declaracao.caminhoTente);
-            } catch (erro: any) {
-                sucesso = false;
-
-                if (declaracao.caminhoPegue.length > 0) {
-                    valorRetorno = await this.executarBloco(declaracao.caminhoPegue[0].corpo);
-                } else {
-                    this.erros.push(erro);
+                let sucesso = true;
+                try {
+                    const retornoTente = await this.executarBloco(declaracao.caminhoTente);
+                    sucesso = !(retornoTente instanceof Quebra);
+                } catch (erro: any) {
+                    sucesso = false;
                 }
+
+                if (!sucesso && declaracao.caminhoPegue.length > 0) {
+                    saida = await this.executarBloco(declaracao.caminhoPegue[0].corpo);
+                }
+
+                if (sucesso && declaracao.caminhoSenao !== null) {
+                    saida = await this.executarBloco(declaracao.caminhoSenao);
+                }
+            } catch (erro: any) {
+                erroPendente = { erro };
             }
 
-            if (
-                sucesso &&
-                declaracao.caminhoSenao !== null &&
-                !(valorRetorno instanceof Quebra)
-            ) {
-                valorRetorno = await this.executarBloco(declaracao.caminhoSenao);
-            }
-        } finally {
             if (declaracao.caminhoFinalmente !== null) {
                 // `finalmente` pode reatribuir a variável retornada.
-                if (valorRetorno instanceof RetornoQuebra) {
-                    valorRetorno.valor = this.resolverValor(valorRetorno.valor);
+                if (saida instanceof RetornoQuebra) {
+                    saida.valor = this.resolverValor(saida.valor);
                 }
 
-                // Um `retorna`, `pausa` ou `continua` pendente só é substituído por outro.
                 const retornoFinalmente = await this.executarBloco(declaracao.caminhoFinalmente);
-                if (!(valorRetorno instanceof Quebra) || retornoFinalmente instanceof Quebra) {
-                    valorRetorno = retornoFinalmente;
-                }
+                if (retornoFinalmente instanceof Quebra) return retornoFinalmente;
             }
 
-            this.emDeclaracaoTente = false;
+            if (erroPendente) throw erroPendente.erro;
+            return saida instanceof Quebra ? saida : null;
+        } finally {
+            this.emDeclaracaoTente = emDeclaracaoTenteAnterior;
         }
-
-        return valorRetorno;
     }
 
     async visitarDeclaracaoEnquanto(declaracao: Enquanto) {
