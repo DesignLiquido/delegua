@@ -84,7 +84,7 @@ import { ErroInterpretadorInterface } from '../interfaces/erros/erro-interpretad
 import { RetornoInterpretadorInterface } from '../interfaces/retornos/retorno-interpretador-interface';
 import { EscopoExecucaoInterface } from '../interfaces/escopo-execucao';
 import { PilhaEscoposExecucao } from './pilha-escopos-execucao';
-import { ContinuarQuebra, Quebra, RetornoQuebra, SustarQuebra } from '../quebras';
+import { ContinuarQuebra, obterQuebra, Quebra, RetornoQuebra, SustarQuebra } from '../quebras';
 import { PilhaEscoposExecucaoInterface } from '../interfaces/pilha-escopos-execucao-interface';
 import { inferirTipoVariavel } from '../inferenciador';
 import { MetodoPrimitiva } from './estruturas/metodo-primitiva';
@@ -2206,7 +2206,11 @@ export class InterpretadorBase implements InterpretadorInterface {
         return objetoDelegua;
     }
 
-    private async executarBlocoPegue(blocos: BlocoPegue[], erro: any): Promise<any> {
+    private async executarBlocoPegue(
+        blocos: BlocoPegue[],
+        erro: any,
+        emDeclaracaoTenteAnterior: boolean = false
+    ): Promise<any> {
         const objetoDelegua: ObjetoDeleguaClasse | null = this.obterExcecaoDelegua(erro);
         for (const bloco of blocos) {
             const corresponde =
@@ -2216,7 +2220,8 @@ export class InterpretadorBase implements InterpretadorInterface {
 
             if (!corresponde) continue;
 
-            this.emDeclaracaoTente = false;
+            // O bloco `pegue` está fora do seu `tente`, mas pode estar dentro de outro.
+            this.emDeclaracaoTente = emDeclaracaoTenteAnterior;
 
             if (bloco.parametro) {
                 const ambiente = new EspacoMemoria();
@@ -2235,12 +2240,30 @@ export class InterpretadorBase implements InterpretadorInterface {
     }
 
     /**
+     * Avalia o valor de um `retorna` pendente, antes da execução de `finalmente`, que pode
+     * reatribuir a variável retornada.
+     * @param resultado O resultado da execução de um bloco.
+     * @returns O mesmo resultado, com o valor do retorno já resolvido.
+     */
+    resolverRetornoPendente(resultado: any): any {
+        const quebra = obterQuebra(resultado);
+        if (quebra instanceof RetornoQuebra) {
+            quebra.valor = this.resolverValor(quebra.valor);
+        }
+        return resultado;
+    }
+
+    /**
      * Interpretação de uma declaração `tente`.
+     *
+     * `finalmente` executa em todas as saídas. Um `retorna`, `sustar` ou `continua` pendente só é
+     * substituído por outro, ou por uma exceção, do próprio `finalmente`.
      * @param declaracao O objeto da declaração.
      */
     async visitarDeclaracaoTente(declaracao: Tente): Promise<any> {
         let valorRetorno: any;
         let sucessoNoTente = false;
+        let erroPendente: { erro: any } | undefined = undefined;
         const emDeclaracaoTenteAnterior = this.emDeclaracaoTente;
 
         try {
@@ -2255,26 +2278,42 @@ export class InterpretadorBase implements InterpretadorInterface {
                 if (declaracao.caminhoPegue.length > 0) {
                     valorRetorno = await this.executarBlocoPegue(
                         declaracao.caminhoPegue,
-                        erro
+                        erro,
+                        emDeclaracaoTenteAnterior
                     );
                 } else throw erro;
             }
 
-            if (sucessoNoTente && declaracao.caminhoSenao) {
+            if (sucessoNoTente && declaracao.caminhoSenao && !obterQuebra(valorRetorno)) {
                 valorRetorno = await this.executarBloco(
                     declaracao.caminhoSenao
                 );
             }
+        } catch (erro: any) {
+            erroPendente = { erro };
         } finally {
-            if (declaracao.caminhoFinalmente) {
-                valorRetorno = await this.executarBloco(
-                    declaracao.caminhoFinalmente
-                );
-            }
-
             this.emDeclaracaoTente = emDeclaracaoTenteAnterior;
         }
 
+        if (declaracao.caminhoFinalmente) {
+            this.resolverRetornoPendente(valorRetorno);
+            const retornoFinalmente = await this.executarBloco(declaracao.caminhoFinalmente);
+
+            if (obterQuebra(retornoFinalmente)) {
+                if (erroPendente) {
+                    // A exceção foi descartada, mas o `pegue` em que ocorreu pode tê-la registrado.
+                    const erroDescartado = erroPendente.erro;
+                    this.erros = this.erros.filter((e_) => e_.erroInterno !== erroDescartado);
+                }
+                return retornoFinalmente;
+            }
+
+            if (!obterQuebra(valorRetorno)) {
+                valorRetorno = retornoFinalmente;
+            }
+        }
+
+        if (erroPendente) throw erroPendente.erro;
         return valorRetorno;
     }
 

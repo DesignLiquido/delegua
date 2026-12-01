@@ -689,12 +689,26 @@ export class InterpretadorEguaClassico implements InterpretadorInterface {
                 }
             }
 
-            if (sucesso && declaracao.caminhoSenao !== null) {
+            if (
+                sucesso &&
+                declaracao.caminhoSenao !== null &&
+                !(valorRetorno instanceof Quebra)
+            ) {
                 valorRetorno = await this.executarBloco(declaracao.caminhoSenao);
             }
         } finally {
-            if (declaracao.caminhoFinalmente !== null)
-                valorRetorno = await this.executarBloco(declaracao.caminhoFinalmente);
+            if (declaracao.caminhoFinalmente !== null) {
+                // `finalmente` pode reatribuir a variável retornada.
+                if (valorRetorno instanceof RetornoQuebra) {
+                    valorRetorno.valor = this.resolverValor(valorRetorno.valor);
+                }
+
+                // Um `retorna`, `pausa` ou `continua` pendente só é substituído por outro.
+                const retornoFinalmente = await this.executarBloco(declaracao.caminhoFinalmente);
+                if (!(valorRetorno instanceof Quebra) || retornoFinalmente instanceof Quebra) {
+                    valorRetorno = retornoFinalmente;
+                }
+            }
 
             this.emDeclaracaoTente = false;
         }
