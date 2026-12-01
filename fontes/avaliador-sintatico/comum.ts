@@ -1,4 +1,16 @@
-import { Bloco, Declaracao, Retorna, Se } from '../declaracoes';
+import {
+    Bloco,
+    Declaracao,
+    Enquanto,
+    Escolha,
+    Fazer,
+    Para,
+    ParaCada,
+    Retorna,
+    Se,
+    TendoComo,
+    Tente,
+} from '../declaracoes';
 import { InformacaoElementoSintatico } from '../informacao-elemento-sintatico';
 import { AvaliadorSintaticoInterface, PrimitivaInterface, SimboloInterface } from '../interfaces';
 
@@ -111,6 +123,83 @@ export function buscarRetornos(declaracao: Declaracao): Retorna[] {
     }
 
     return retornasEncontrados;
+}
+
+/**
+ * Obtém as declarações dos blocos internos de uma declaração (corpos de laços, caminhos de
+ * `se`, `escolha` e `tente`). Corpos de funções e classes internas não fazem parte.
+ */
+function declaracoesInternas(declaracao: Declaracao): Declaracao[] {
+    switch (declaracao?.constructor) {
+        case Bloco:
+            return (declaracao as Bloco).declaracoes;
+        case Se: {
+            const se = declaracao as Se;
+            return [
+                se.caminhoEntao,
+                ...(se.caminhosSeSenao || []).map((c: any) => c.caminho),
+                se.caminhoSenao as Declaracao,
+            ];
+        }
+        case Para:
+            return [(declaracao as Para).corpo];
+        case ParaCada:
+            return [(declaracao as ParaCada).corpo];
+        case Enquanto:
+            return [(declaracao as Enquanto).corpo];
+        case Fazer:
+            return [(declaracao as Fazer).caminhoFazer];
+        case TendoComo:
+            return [(declaracao as TendoComo).corpo];
+        case Escolha: {
+            const escolha = declaracao as Escolha;
+            return [...escolha.caminhos, escolha.caminhoPadrao].flatMap(
+                (caminho) => caminho?.declaracoes || []
+            );
+        }
+        case Tente: {
+            const tente = declaracao as Tente;
+            return [
+                ...tente.caminhoTente,
+                ...tente.caminhoPegue.flatMap((bloco) => bloco.corpo),
+                ...(tente.caminhoSenao || []),
+                ...(tente.caminhoFinalmente || []),
+            ];
+        }
+        default:
+            return [];
+    }
+}
+
+/**
+ * Verifica se há algum `retorna` com valor, em qualquer profundidade.
+ * @param declaracoes As declarações do corpo de uma função.
+ * @returns Verdadeiro se a função pode retornar um valor.
+ */
+export function temRetornoComValor(declaracoes: Declaracao[]): boolean {
+    return (declaracoes || []).some((declaracao) => {
+        if (declaracao?.constructor === Retorna) {
+            const valor = (declaracao as Retorna).valor;
+            return valor !== null && valor !== undefined;
+        }
+        return temRetornoComValor(declaracoesInternas(declaracao));
+    });
+}
+
+/**
+ * Infere o tipo de retorno de uma função sem tipo explícito. Se os tipos encontrados não o
+ * determinam, é `qualquer` se a função tem algum `retorna` com valor (por exemplo, dentro de
+ * `tente` ou de um laço), ou `vazio` se não tem.
+ * @param tiposRetornos Os tipos encontrados por `buscarRetornos`, sem `qualquer`.
+ * @param corpo O corpo da função.
+ * @returns O tipo inferido.
+ */
+export function inferirTipoRetorno(tiposRetornos: Set<string>, corpo: Declaracao[]): string {
+    const primeiroTipo = tiposRetornos.values().next().value;
+    if (primeiroTipo && primeiroTipo !== 'vazio') {
+        return primeiroTipo;
+    }
+    return temRetornoComValor(corpo) ? 'qualquer' : 'vazio';
 }
 
 export function logicaDescobertaRetornoFuncao(

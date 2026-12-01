@@ -107,6 +107,7 @@ import { InformacaoEscopo } from './informacao-escopo';
 import { InformacaoElementoSintatico } from '../informacao-elemento-sintatico';
 import {
     buscarRetornos,
+    inferirTipoRetorno,
     ehTipoDicionario,
     registrarPrimitiva,
     unificarGrafiasNumero,
@@ -4269,12 +4270,6 @@ export class AvaliadorSintatico
         const tiposRetornos = unificarGrafiasNumero(
             new Set(expressoesRetorna.filter((e) => e.tipo !== 'qualquer').map((e) => e.tipo))
         );
-        // Não usar `tiposRetornos.size > 0` aqui: esse conjunto já descarta
-        // retornos de tipo 'qualquer' (ex.: `retorna x * y` com parâmetros sem
-        // tipo). Um `retorna` com valor de tipo indeterminado ainda conta como
-        // retorno explícito, senão a função seria incorretamente inferida como
-        // 'vazio' em vez de 'qualquer'.
-        let retornaChamadoExplicitamente = expressoesRetorna.some((e) => e.valor !== undefined);
         if (unificarTiposNumericosDeRetorno(tiposRetornos, tipoRetorno).size > 1 && tipoRetorno !== 'qualquer') {
             let tiposEncontrados = Array.from(tiposRetornos).reduce(
                 (acumulador, valor) => (acumulador += valor + ', '),
@@ -4289,19 +4284,11 @@ export class AvaliadorSintatico
 
         tiposRetornos.delete('qualquer');
 
-        if (tipoRetorno === 'qualquer') {
-            if (tiposRetornos.size > 0 && !definicaoExplicitaDeTipo) {
-                // Se o tipo de retorno é 'qualquer' implícito (não anotado),
-                // este avaliador sintático pode restringir o tipo baseado nos construtos
-                // de retornos encontrados nos blocos internos da função.
-                // Se o tipo foi explicitamente anotado como 'qualquer', respeitamos a anotação.
-                const tipoRetornoDeduzido = tiposRetornos.values().next().value;
-                tipoRetorno = tipoRetornoDeduzido as string;
-            } else if (!retornaChamadoExplicitamente && !definicaoExplicitaDeTipo) {
-                // Ou, se esses retornos sequer existem, e o tipo explícito não é
-                // 'qualquer', o tipo inferido é 'vazio'.
-                tipoRetorno = 'vazio';
-            }
+        // Se o tipo de retorno é 'qualquer' implícito (não anotado), este avaliador sintático
+        // pode restringir o tipo baseado nos retornos encontrados. Se o tipo foi explicitamente
+        // anotado como 'qualquer', respeitamos a anotação.
+        if (tipoRetorno === 'qualquer' && !definicaoExplicitaDeTipo) {
+            tipoRetorno = inferirTipoRetorno(tiposRetornos, corpo);
         }
 
         return new FuncaoConstruto(
@@ -4502,14 +4489,9 @@ export class AvaliadorSintatico
             const tiposRetornos = unificarGrafiasNumero(
                 new Set(expressoesRetorna.filter((e) => e.tipo !== 'qualquer').map((e) => e.tipo))
             );
-            const retornaChamadoExplicitamente = tiposRetornos.size > 0;
             tiposRetornos.delete('qualquer');
-            if (tipoRetorno === 'qualquer') {
-                if (tiposRetornos.size > 0 && !definicaoExplicitaDeTipo) {
-                    tipoRetorno = tiposRetornos.values().next().value;
-                } else if (!retornaChamadoExplicitamente && !definicaoExplicitaDeTipo) {
-                    tipoRetorno = 'vazio';
-                }
+            if (tipoRetorno === 'qualquer' && !definicaoExplicitaDeTipo) {
+                tipoRetorno = inferirTipoRetorno(tiposRetornos, corpo);
             }
 
             if (tipoRetorno === 'real') {
@@ -4602,7 +4584,6 @@ export class AvaliadorSintatico
                             this.verificarSeSimboloAtualEIgualA(tiposDeSimbolos.PONTO_E_VIRGULA);
                         }
 
-                        let tipoAcessor = 'qualquer';
                         let expressoesRetornaAcessor: any[] = [];
                         for (const declaracao of corpoAcessor) {
                             expressoesRetornaAcessor = expressoesRetornaAcessor.concat(buscarRetornos(declaracao));
@@ -4610,13 +4591,8 @@ export class AvaliadorSintatico
                         const tiposRetornosAcessor = unificarGrafiasNumero(
                             new Set(expressoesRetornaAcessor.filter((e) => e.tipo !== 'qualquer').map((e) => e.tipo))
                         );
-                        const retornaExplicitamenteAcessor = tiposRetornosAcessor.size > 0;
                         tiposRetornosAcessor.delete('qualquer');
-                        if (tiposRetornosAcessor.size > 0) {
-                            tipoAcessor = tiposRetornosAcessor.values().next().value;
-                        } else if (!retornaExplicitamenteAcessor) {
-                            tipoAcessor = 'vazio';
-                        }
+                        const tipoAcessor = inferirTipoRetorno(tiposRetornosAcessor, corpoAcessor);
 
                         const corpoFuncaoAcessor = new FuncaoConstruto(
                             this.hashArquivo,
@@ -4998,14 +4974,9 @@ export class AvaliadorSintatico
             const tiposRetornos = unificarGrafiasNumero(
                 new Set(expressoesRetorna.filter((e) => e.tipo !== 'qualquer').map((e) => e.tipo))
             );
-            const retornaChamadoExplicitamente = tiposRetornos.size > 0;
             tiposRetornos.delete('qualquer');
-            if (tipoRetorno === 'qualquer') {
-                if (tiposRetornos.size > 0 && !definicaoExplicitaDeTipo) {
-                    tipoRetorno = tiposRetornos.values().next().value;
-                } else if (!retornaChamadoExplicitamente && !definicaoExplicitaDeTipo) {
-                    tipoRetorno = 'vazio';
-                }
+            if (tipoRetorno === 'qualquer' && !definicaoExplicitaDeTipo) {
+                tipoRetorno = inferirTipoRetorno(tiposRetornos, corpo);
             }
 
             if (tipoRetorno === 'real') {
