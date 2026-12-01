@@ -1,5 +1,5 @@
 import { Binario, Chamada } from '../../construtos';
-import { Declaracao, Enquanto, Escreva, Fazer, Para, Retorna } from '../../declaracoes';
+import { Declaracao, Enquanto, Escreva, Fazer, Para, Retorna, Tente } from '../../declaracoes';
 import { PontoParada } from '../../depuracao';
 import {
     ComandoDepurador,
@@ -7,7 +7,7 @@ import {
     InterpretadorComDepuracaoInterface,
     RetornoInterpretadorInterface,
 } from '../../interfaces';
-import { TipoEscopoExecucao } from '../../interfaces/escopo-execucao';
+import { EstadoTente, TipoEscopoExecucao } from '../../interfaces/escopo-execucao';
 import { RetornoQuebra } from '../../quebras';
 import { EspacoMemoria } from '../espaco-memoria';
 import { InterpretadorBase } from '../interpretador-base';
@@ -53,6 +53,7 @@ export class InterpretadorBaseComDepuracao
     passos: number;
     idChamadaAtual?: string;
     proximoEscopo?: TipoEscopoExecucao;
+    proximoEstadoTente?: EstadoTente;
 
     constructor(
         diretorioBase: string,
@@ -266,7 +267,16 @@ export class InterpretadorBaseComDepuracao
      * @param escopo Indica o escopo a ser visitado. Usado para construir uma pilha de chamadas do lado JS.
      */
     async instrucaoProximoESair() {
-        await comum.executarUltimoEscopoComandoContinuar(this, false, true);
+        await comum.instrucaoProximoESair(this);
+    }
+
+    /**
+     * Em modo de depuração, a execução pode parar dentro de qualquer um dos blocos de `tente`.
+     * @param declaracao A declaração `tente`.
+     * @returns O valor retornado pela execução.
+     */
+    override async visitarDeclaracaoTente(declaracao: Tente): Promise<any> {
+        return await comum.visitarDeclaracaoTente(this, declaracao);
     }
 
     /**

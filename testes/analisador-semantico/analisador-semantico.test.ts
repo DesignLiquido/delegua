@@ -3024,3 +3024,28 @@ describe('Analisador semântico base - métodos de visita padrão', () => {
         }
     });
 });
+
+describe('Analisador semântico - tente em todos os caminhos de execução', () => {
+    it.each([
+        ['tente e pegue', ['tente { retorna 1 } pegue { retorna 2 }'], true],
+        ['tente com falhar', ['tente { falhar "x" } pegue { retorna 2 }'], true],
+        ['sem pegue', ['tente { retorna 1 } finalmente { escreva(1) }'], true],
+        ['pegue que falha', ['tente { retorna 1 } pegue { falhar "x" }'], true],
+        ['senão e pegue', ['tente { escreva(1) } pegue { retorna 2 } senão { retorna 3 }'], true],
+        ['finalmente', ['tente { escreva(1) } pegue { escreva(2) } finalmente { retorna 3 }'], true],
+        ['tente aninhado', ['tente { tente { retorna 1 } finalmente { escreva(1) } } pegue { retorna 2 }'], true],
+        ['tente dentro de se', ['se (a) { tente { retorna 1 } pegue { retorna 2 } } senão { retorna 3 }'], true],
+        ['só tente', ['tente { retorna 1 } pegue { escreva(2) }'], false],
+        ['só pegue', ['tente { escreva(1) } pegue { retorna 2 }'], false],
+        ['um dos pegue', ['tente { retorna 1 } pegue (e1: Excecao) { retorna 2 } pegue { escreva(2) }'], false],
+        ['senão sem pegue que retorna', ['tente { escreva(1) } pegue { escreva(2) } senão { retorna 3 }'], false],
+    ])('%s', async (_descricao: string, corpo: string[], todosRetornam: boolean) => {
+        const codigo = ['funcao f(a: logico): inteiro {', ...corpo, '}', 'escreva(f(verdadeiro))'];
+        const retornoAvaliador = await new AvaliadorSintatico().analisar(new Lexador().mapear(codigo, -1), -1);
+        expect(retornoAvaliador.erros).toHaveLength(0);
+        const { diagnosticos } = await new AnalisadorSemantico().analisar(retornoAvaliador.declaracoes);
+        expect(
+            diagnosticos.some((d) => d.mensagem?.includes('em todos os caminhos de execução'))
+        ).toBe(!todosRetornam);
+    });
+});

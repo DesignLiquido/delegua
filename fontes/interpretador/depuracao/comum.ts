@@ -22,7 +22,12 @@ import {
 } from '../../interfaces';
 import { Quebra, SustarQuebra, ContinuarQuebra, RetornoQuebra, obterQuebra } from '../../quebras';
 import { PontoParada } from '../../depuracao';
-import { EscopoExecucaoInterface, TipoEscopoExecucao } from '../../interfaces/escopo-execucao';
+import {
+    EscopoExecucaoInterface,
+    EstadoTente,
+    SaidaBloco,
+    TipoEscopoExecucao,
+} from '../../interfaces/escopo-execucao';
 import { inferirTipoVariavel } from '../../inferenciador';
 import { EspacoMemoria } from '../espaco-memoria';
 import { ObjetoDeleguaClasse } from '../estruturas';
@@ -177,10 +182,33 @@ export async function visitarExpressaoDeChamada(
     // Usado na abertura do bloco de escopo da chamada.
     interpretador.idChamadaAtual = _idChamadaComArgumentos;
 
+    const executandoChamadaAnterior = interpretador.executandoChamada;
     interpretador.executandoChamada = true;
     interpretador.proximoEscopo = 'funcao';
-    const retorno = await visitarExpressaoDeChamadaAncestral(expressao);
-    interpretador.executandoChamada = false;
+    let retorno: any;
+    try {
+        retorno = await visitarExpressaoDeChamadaAncestral(expressao);
+    } finally {
+        interpretador.executandoChamada = executandoChamadaAnterior;
+    }
+
+    // Se a execução parou dentro da função, um `retorna` que espera um `finalmente` já pode
+    // ter guardado o valor da chamada.
+    const pilha = interpretador.pilhaEscoposExecucao.pilha;
+    const indiceEscopoFuncao = pilha.findIndex(
+        (escopo: EscopoExecucaoInterface) => escopo.idChamada === _idChamadaComArgumentos
+    );
+    if (
+        indiceEscopoFuncao >= 0 &&
+        pilha
+            .slice(indiceEscopoFuncao)
+            .some((escopo: EscopoExecucaoInterface) =>
+                escopo.espacoMemoria.resolucoesChamadas.hasOwnProperty(_idChamadaComArgumentos)
+            )
+    ) {
+        return retorno;
+    }
+
     const escopoAtual = interpretador.pilhaEscoposExecucao.topoDaPilha();
     escopoAtual.espacoMemoria.resolucoesChamadas[_idChamadaComArgumentos] = retorno;
     return retorno;
@@ -391,97 +419,302 @@ export async function visitarDeclaracaoFazer(
     return retornoExecucao;
 }
 
+function ehLacoRepeticao(declaracao: Declaracao): boolean {
+    return (
+        declaracao instanceof Para ||
+        declaracao instanceof ParaCada ||
+        declaracao instanceof Enquanto ||
+        declaracao instanceof Fazer
+    );
+}
+
 /**
- * Implementação de try-catch-finally para modo de depuração.
- * Garante que o bloco finally só é executado após o bloco try ser completado.
- * Em modo de passo, detecta quando um novo escopo foi criado e está incompleto,
- * evitando que o finally seja empilhado prematuramente.
+ * Remove o escopo do topo da pilha, preservando as chamadas já resolvidas nele.
+ * @returns O escopo removido.
+ */
+function descartarEscopoDoTopo(
+    interpretador: InterpretadorComDepuracaoInterface
+): EscopoExecucaoInterface {
+    const escopo = interpretador.pilhaEscoposExecucao.topoDaPilha();
+    interpretador.pilhaEscoposExecucao.removerUltimo();
+    const escopoAnterior = interpretador.pilhaEscoposExecucao.topoDaPilha();
+    escopoAnterior.espacoMemoria.resolucoesChamadas = Object.assign(
+        escopoAnterior.espacoMemoria.resolucoesChamadas,
+        escopo.espacoMemoria.resolucoesChamadas
+    );
+    interpretador.escopoAtual--;
+    return escopo;
+}
+
+/**
+ * Ao retomar a execução, a pilha de execução do lado do JS que controlava `emDeclaracaoTente` foi
+ * perdida. Seu valor é obtido novamente a partir dos escopos.
+ */
+function sincronizarEmDeclaracaoTente(interpretador: InterpretadorComDepuracaoInterface): void {
+    interpretador.emDeclaracaoTente = interpretador.pilhaEscoposExecucao.pilha.some(
+        (escopo: EscopoExecucaoInterface) =>
+            escopo.estadoTente?.fase === 'tente' || escopo.estadoTente?.fase === 'senao'
+    );
+}
+
+/**
+ * Executa um dos blocos de um `tente`.
+ * @param executar A função que executa o bloco.
+ * @returns Como o bloco terminou, ou indefinido se a execução parou dentro dele. Neste caso, o
+ *          escopo do bloco fica na pilha, e `continuarTente` deve ser chamada ao seu término.
+ */
+async function executarFaseTente(
+    interpretador: InterpretadorComDepuracaoInterface,
+    estado: EstadoTente,
+    fase: EstadoTente['fase'],
+    executar: () => Promise<any>
+): Promise<SaidaBloco | undefined> {
+    const pilha = interpretador.pilhaEscoposExecucao;
+    const escoposAntes = pilha.elementos();
+    estado.fase = fase;
+    interpretador.emDeclaracaoTente =
+        fase === 'tente' || fase === 'senao' || estado.emDeclaracaoTenteAnterior;
+    interpretador.proximoEstadoTente = estado;
+
+    try {
+        const resultado = await executar();
+        if (pilha.elementos() <= escoposAntes) {
+            return { resultado };
+        }
+
+        // Com o comando `proximo`, um bloco vazio não tem instrução em que parar.
+        if (
+            pilha.elementos() === escoposAntes + 1 &&
+            pilha.topoDaPilha().declaracoes.length === 0
+        ) {
+            descartarEscopoDoTopo(interpretador);
+            return { resultado: undefined };
+        }
+
+        return undefined;
+    } catch (erro: any) {
+        while (pilha.elementos() > escoposAntes) {
+            descartarEscopoDoTopo(interpretador);
+        }
+        return { erro: { valor: erro } };
+    } finally {
+        interpretador.proximoEstadoTente = undefined;
+        interpretador.emDeclaracaoTente = estado.emDeclaracaoTenteAnterior;
+    }
+}
+
+/**
+ * Continua um `tente` a partir do término de um dos seus blocos, executando os que faltam.
+ * @param saida Como o bloco da fase atual terminou.
+ * @returns Como o `tente` terminou, ou indefinido se a execução parou dentro de outro bloco seu.
+ */
+async function continuarTente(
+    interpretador: InterpretadorComDepuracaoInterface,
+    estado: EstadoTente,
+    saida: SaidaBloco
+): Promise<SaidaBloco | undefined> {
+    const { declaracao } = estado;
+    let saidaAtual: SaidaBloco | undefined = saida;
+
+    if (estado.fase === 'tente') {
+        if (saida.erro) {
+            if (declaracao.caminhoPegue.length > 0) {
+                const erro = saida.erro.valor;
+                saidaAtual = await executarFaseTente(interpretador, estado, 'pegue', () =>
+                    (interpretador as any).executarBlocoPegue(
+                        declaracao.caminhoPegue,
+                        erro,
+                        estado.emDeclaracaoTenteAnterior
+                    )
+                );
+            }
+        } else if (declaracao.caminhoSenao && !obterQuebra(saida.resultado)) {
+            saidaAtual = await executarFaseTente(interpretador, estado, 'senao', () =>
+                interpretador.executarBloco(declaracao.caminhoSenao)
+            );
+        }
+    }
+
+    if (!saidaAtual) return undefined;
+
+    if (estado.fase !== 'finalmente') {
+        if (!declaracao.caminhoFinalmente) return saidaAtual;
+
+        (interpretador as any).resolverRetornoPendente(saidaAtual.resultado);
+        estado.pendente = saidaAtual;
+        saidaAtual = await executarFaseTente(interpretador, estado, 'finalmente', () =>
+            interpretador.executarBloco(declaracao.caminhoFinalmente)
+        );
+        if (!saidaAtual) return undefined;
+    }
+
+    // `finalmente` terminou. A saída pendente só é substituída por outra, ou por um erro, dele.
+    const pendente = estado.pendente as SaidaBloco;
+    if (saidaAtual.erro) return saidaAtual;
+
+    if (obterQuebra(saidaAtual.resultado)) {
+        if (pendente.erro) {
+            // A exceção foi descartada, mas o `pegue` em que ocorreu pode tê-la registrado.
+            const erroDescartado = pendente.erro.valor;
+            interpretador.erros = interpretador.erros.filter(
+                (e_) => e_.erroInterno !== erroDescartado
+            );
+        }
+        return saidaAtual;
+    }
+
+    return pendente.erro || obterQuebra(pendente.resultado) ? pendente : saidaAtual;
+}
+
+/**
+ * Execução de `tente` em modo de depuração.
+ *
+ * A execução pode parar dentro de qualquer um dos blocos, por um ponto de parada ou por um comando
+ * de passo. Por isso, o estado do `tente` fica no escopo do bloco em execução, e quem conclui esse
+ * escopo (esta função, `instrucaoContinuarInterpretacao` ou `encerrarEscopos`) continua o `tente`.
  * @param interpretador O interpretador com depuração.
- * @param declaracao A declaração tente-pegue-finalmente.
- * @returns O valor retornado pela execução.
+ * @param declaracao A declaração `tente`.
+ * @returns O valor retornado pela execução, ou nulo se ela parou.
  */
 export async function visitarDeclaracaoTente(
     interpretador: InterpretadorComDepuracaoInterface,
     declaracao: Tente
 ): Promise<any> {
-    let valorRetorno: any;
-    let erroPendente: { erro: any } | undefined = undefined;
-    const emDeclaracaoTenteAnterior = interpretador.emDeclaracaoTente;
-    interpretador.emDeclaracaoTente = true;
+    const estado: EstadoTente = {
+        declaracao,
+        fase: 'tente',
+        emDeclaracaoTenteAnterior: interpretador.emDeclaracaoTente,
+    };
 
-    // Captura o número de escopos antes de executar o bloco try
-    const escoposAntes = interpretador.pilhaEscoposExecucao.elementos();
+    let saida = await executarFaseTente(interpretador, estado, 'tente', () =>
+        interpretador.executarBloco(declaracao.caminhoTente)
+    );
+    if (saida) {
+        saida = await continuarTente(interpretador, estado, saida);
+    }
 
-    let sucessoNoTente = false;
+    if (!saida) return null;
+    if (saida.erro) throw saida.erro.valor;
+    return saida.resultado;
+}
 
-    try {
-        try {
-            valorRetorno = await interpretador.executarBloco(declaracao.caminhoTente);
-            sucessoNoTente = true;
-        } catch (erro: any) {
-            if (declaracao.caminhoPegue.length > 0) {
-                valorRetorno = await (interpretador as any).executarBlocoPegue(
-                    declaracao.caminhoPegue,
-                    erro,
-                    emDeclaracaoTenteAnterior
-                );
-            } else {
-                throw erro;
-            }
+/**
+ * Nos comandos de passo, encerra o escopo do topo da pilha e os que terminam por consequência:
+ * continua `tente` e propaga quebras e erros até o laço, a função ou o `pegue` que os trata.
+ * @param saida Como o escopo do topo terminou.
+ */
+async function encerrarEscopos(
+    interpretador: InterpretadorComDepuracaoInterface,
+    saida: SaidaBloco
+): Promise<void> {
+    const pilha = interpretador.pilhaEscoposExecucao;
+    let saidaAtual = saida;
+    let concluiuTente = false;
+
+    while (pilha.elementos() > 1) {
+        if (saidaAtual.erro && !pilha.pilha.some((escopo) => escopo.estadoTente)) {
+            throw saidaAtual.erro.valor;
         }
 
-        // `senão` só executa se o bloco tente foi completado, isto é, sem exceção, sem
-        // `retorna`, `sustar` ou `continua`, e sem uma parada ou um escopo ainda ativo.
+        const escopo = descartarEscopoDoTopo(interpretador);
+        if (escopo.estadoTente) {
+            sincronizarEmDeclaracaoTente(interpretador);
+            const saidaTente = await continuarTente(interpretador, escopo.estadoTente, saidaAtual);
+            if (!saidaTente) return;
+            saidaAtual = saidaTente;
+            concluiuTente = true;
+        }
+
+        if (saidaAtual.erro) continue;
+        if (pilha.elementos() === 1) return;
+
+        const escopoPai = pilha.topoDaPilha();
+        const declaracaoEmAndamento = escopoPai.declaracoes[escopoPai.declaracaoAtual];
+        const quebra = obterQuebra(saidaAtual.resultado);
+        const paiJaTerminado =
+            escopoPai.declaracaoAtual >= escopoPai.declaracoes.length || escopoPai.finalizado;
+
+        if (!quebra && paiJaTerminado) continue;
+
+        // Como acima: a chamada é reexecutada, e encontra o seu resultado.
+        if (escopo.tipo === 'funcao' && concluiuTente) return;
+
+        if (quebra) {
+            // A chamada é reexecutada, e encontra o valor retornado em `resolucoesChamadas`.
+            if (escopo.tipo === 'funcao') return;
+
+            if (quebra instanceof RetornoQuebra || !ehLacoRepeticao(declaracaoEmAndamento)) {
+                continue;
+            }
+
+            if (quebra instanceof ContinuarQuebra) {
+                await prepararRetomadaLaco(interpretador, declaracaoEmAndamento, true);
+                return;
+            }
+
+            escopoPai.emLacoRepeticao = false;
+        } else if (ehLacoRepeticao(declaracaoEmAndamento)) {
+            // O laço é reexecutado, e gerencia a própria iteração.
+            await prepararRetomadaLaco(interpretador, declaracaoEmAndamento, false);
+            return;
+        }
+
+        if (escopoPai.declaracaoAtual < escopoPai.declaracoes.length) {
+            escopoPai.declaracaoAtual++;
+        }
+
+        // A instrução seguinte pode estar depois de um `tente` que termina com este escopo.
         if (
-            sucessoNoTente &&
-            declaracao.caminhoSenao &&
-            !obterQuebra(valorRetorno) &&
-            !interpretador.pontoDeParadaAtivo &&
-            interpretador.pilhaEscoposExecucao.elementos() <= escoposAntes
+            escopoPai.declaracaoAtual < escopoPai.declaracoes.length ||
+            !(concluiuTente || pilha.pilha.some((e_) => e_.estadoTente))
         ) {
-            valorRetorno = await interpretador.executarBloco(declaracao.caminhoSenao);
+            return;
         }
-    } catch (erro: any) {
-        erroPendente = { erro };
-    } finally {
-        interpretador.emDeclaracaoTente = emDeclaracaoTenteAnterior;
+        saidaAtual = {};
     }
 
-    // Verifica se um novo escopo foi criado e ainda está ativo
-    // Se sim, NÃO executa o finally ainda (o escopo try não foi completado)
-    const escoposDepois = interpretador.pilhaEscoposExecucao.elementos();
-    const novoEscopoCriado = escoposDepois > escoposAntes;
+    if (saidaAtual.erro) throw saidaAtual.erro.valor;
+}
 
-    // Só executa finally se:
-    // 1. Existe um bloco finally
-    // 2. Não há um novo escopo criado OU não estamos em modo de passo/adentrar
-    if (
-        declaracao.caminhoFinalmente !== null &&
-        (!novoEscopoCriado ||
-            (interpretador.comando !== 'proximo' && interpretador.comando !== 'adentrarEscopo'))
-    ) {
-        (interpretador as any).resolverRetornoPendente(valorRetorno);
-        const retornoFinalmente = await interpretador.executarBloco(declaracao.caminhoFinalmente);
+/**
+ * Prepara um laço cujo corpo terminou fora da execução original para continuar de onde estava.
+ * @param porContinua Se o corpo terminou por `continua`. Neste caso, o incremento de `para`, que
+ *                    fica no final do corpo, não foi executado.
+ */
+async function prepararRetomadaLaco(
+    interpretador: InterpretadorComDepuracaoInterface,
+    laco: Declaracao,
+    porContinua: boolean
+): Promise<void> {
+    if (laco instanceof Para || laco instanceof Fazer || laco instanceof ParaCada) {
+        (laco as any).retomarDepuracao = true;
+    }
+    if (porContinua && laco instanceof Para && laco.incrementar) {
+        await interpretador.avaliar(laco.incrementar);
+    }
+}
 
-        if (obterQuebra(retornoFinalmente)) {
-            if (erroPendente) {
-                // A exceção foi descartada, mas o `pegue` em que ocorreu pode tê-la registrado.
-                const erroDescartado = erroPendente.erro;
-                interpretador.erros = interpretador.erros.filter(
-                    (e_) => e_.erroInterno !== erroDescartado
-                );
-            }
-            return retornoFinalmente;
-        }
-
-        // Se a execução parou dentro de `finalmente`, a saída ainda não aconteceu.
-        if (!obterQuebra(valorRetorno) || interpretador.pontoDeParadaAtivo) {
-            valorRetorno = retornoFinalmente;
+/**
+ * Verifica se uma quebra atravessa algum bloco de `tente` antes de chegar ao laço ou à função
+ * de que sai.
+ */
+function quebraAtravessaTente(
+    interpretador: InterpretadorComDepuracaoInterface,
+    quebra: Quebra
+): boolean {
+    const pilha = interpretador.pilhaEscoposExecucao.pilha;
+    for (let i = pilha.length - 1; i > 0; i--) {
+        if (pilha[i].estadoTente) return true;
+        if (pilha[i].tipo === 'funcao') return false;
+        const escopoPai = pilha[i - 1];
+        if (
+            !(quebra instanceof RetornoQuebra) &&
+            ehLacoRepeticao(escopoPai.declaracoes[escopoPai.declaracaoAtual])
+        ) {
+            return false;
         }
     }
-
-    if (erroPendente) throw erroPendente.erro;
-    return valorRetorno;
+    return false;
 }
 
 /**
@@ -527,8 +760,11 @@ export async function visitarExpressaoRetornar(
     }
 
     if (escopoFuncao.idChamada !== undefined) {
+        // Resolvido aqui porque um `finalmente` pode reatribuir a variável retornada.
         escopoAtual.espacoMemoria.resolucoesChamadas[escopoFuncao.idChamada] =
-            retorno && retorno.hasOwnProperty('valor') ? retorno.valor : retorno;
+            retorno && retorno.hasOwnProperty('valor')
+                ? interpretador.resolverValor(retorno.valor)
+                : retorno;
     }
 
     return retorno;
@@ -693,6 +929,8 @@ export async function executarBloco(
             interpretador.idChamadaAtual = undefined;
         }
         interpretador.proximoEscopo = undefined;
+        ultimoEscopo.estadoTente = interpretador.proximoEstadoTente;
+        interpretador.proximoEstadoTente = undefined;
 
         if (interpretador.comando !== 'adentrarEscopo') {
             return await executarUltimoEscopo(interpretador);
@@ -722,28 +960,6 @@ function descartarEscopoPorRetornoFuncao(interpretador: InterpretadorComDepuraca
     interpretador.escopoAtual--;
 }
 
-function descartarTodosEscoposFinalizados(interpretador: InterpretadorComDepuracaoInterface) {
-    let i = interpretador.pilhaEscoposExecucao.pilha.length - 1;
-    while (i > 0) {
-        let ultimoEscopo = interpretador.pilhaEscoposExecucao.topoDaPilha();
-        if (
-            ultimoEscopo.declaracaoAtual >= ultimoEscopo.declaracoes.length ||
-            ultimoEscopo.finalizado
-        ) {
-            interpretador.pilhaEscoposExecucao.removerUltimo();
-            const escopoAnterior = interpretador.pilhaEscoposExecucao.topoDaPilha();
-            escopoAnterior.espacoMemoria.resolucoesChamadas = Object.assign(
-                escopoAnterior.espacoMemoria.resolucoesChamadas,
-                ultimoEscopo.espacoMemoria.resolucoesChamadas
-            );
-            interpretador.escopoAtual--;
-        } else {
-            break;
-        }
-        i--;
-    }
-}
-
 async function executarUmPassoNoEscopo(interpretador: InterpretadorComDepuracaoInterface) {
     const ultimoEscopo = interpretador.pilhaEscoposExecucao.topoDaPilha();
     // Rastreia quantos escopos existem antes da execução para detectar entrada em novo escopo
@@ -755,7 +971,28 @@ async function executarUmPassoNoEscopo(interpretador: InterpretadorComDepuracaoI
 
         // Executa a declaração atual
         const declaracaoAtual = ultimoEscopo.declaracoes[ultimoEscopo.declaracaoAtual];
-        retornoExecucao = await interpretador.executar(declaracaoAtual);
+        try {
+            retornoExecucao = await interpretador.executar(declaracaoAtual);
+        } catch (erro: any) {
+            while (interpretador.pilhaEscoposExecucao.elementos() > escoposAntes) {
+                descartarEscopoDoTopo(interpretador);
+            }
+            await encerrarEscopos(interpretador, { erro: { valor: erro } });
+            if (interpretador.pilhaEscoposExecucao.elementos() === 1) {
+                interpretador.finalizacaoDaExecucao();
+            }
+            return undefined;
+        }
+
+        const quebra = obterQuebra(retornoExecucao);
+        if (
+            quebra &&
+            interpretador.pilhaEscoposExecucao.elementos() === escoposAntes &&
+            quebraAtravessaTente(interpretador, quebra)
+        ) {
+            await encerrarEscopos(interpretador, { resultado: retornoExecucao });
+            return retornoExecucao;
+        }
 
         // Verifica se entramos em um novo escopo durante a execução
         const escoposDepois = interpretador.pilhaEscoposExecucao.elementos();
@@ -798,23 +1035,7 @@ async function executarUmPassoNoEscopo(interpretador: InterpretadorComDepuracaoI
             if (retornoExecucao instanceof RetornoQuebra) {
                 descartarEscopoPorRetornoFuncao(interpretador);
             } else {
-                descartarTodosEscoposFinalizados(interpretador);
-
-                // Se escopos foram descartados, precisamos incrementar o contador do escopo pai
-                // para avançar além da declaração que criou o escopo aninhado
-                const escoposAposLimpeza = interpretador.pilhaEscoposExecucao.elementos();
-                if (escoposAposLimpeza < escoposAntes && escoposAposLimpeza > 0) {
-                    // Escopos foram removidos, avançar o contador do escopo pai
-                    const escopoAtual = interpretador.pilhaEscoposExecucao.topoDaPilha();
-                    // Só incrementa se ainda há declarações para executar neste escopo
-                    // e não estamos em um laço de repetição
-                    if (
-                        !escopoAtual.emLacoRepeticao &&
-                        escopoAtual.declaracaoAtual < escopoAtual.declaracoes.length
-                    ) {
-                        escopoAtual.declaracaoAtual++;
-                    }
-                }
+                await encerrarEscopos(interpretador, { resultado: undefined });
             }
         }
 
@@ -841,14 +1062,17 @@ export async function executarUltimoEscopoComandoContinuar(
     interpretador: InterpretadorComDepuracaoInterface,
     manterEspacoMemoria = false,
     naoVerificarPrimeiraExecucao = false,
-    tipoEscopoFilhoConcluido: TipoEscopoExecucao | undefined = undefined
+    tipoEscopoFilhoConcluido: TipoEscopoExecucao | undefined = undefined,
+    saidaEscopoFilho: SaidaBloco | undefined = undefined
 ): Promise<any> {
     const ultimoEscopo = interpretador.pilhaEscoposExecucao.topoDaPilha();
+    let quebraEscopoFilho: any = undefined;
 
     // Se um bloco interno (não uma função) acabou de ser concluído, a declaração atual
     // deste escopo é a que abriu esse bloco. Ela não pode simplesmente ser executada de novo:
-    // - `se`, `escolha` e blocos já executaram o seu corpo, então são pulados;
+    // - `se`, `escolha`, `tente` e blocos já executaram o seu corpo, então são pulados;
     // - `para` e `fazer` continuam o laço sem reiniciá-lo.
+    // Se o bloco terminou por uma quebra, ela encerra o laço ou este escopo.
     // Chamadas de função são reexecutadas, já que seus resultados ficam em cache.
     if (
         tipoEscopoFilhoConcluido !== undefined &&
@@ -856,26 +1080,45 @@ export async function executarUltimoEscopoComandoContinuar(
         ultimoEscopo.declaracaoAtual < ultimoEscopo.declaracoes.length
     ) {
         const declaracaoEmAndamento = ultimoEscopo.declaracoes[ultimoEscopo.declaracaoAtual];
+        const quebra = obterQuebra(saidaEscopoFilho?.resultado);
         if (
             declaracaoEmAndamento instanceof Se ||
             declaracaoEmAndamento instanceof Escolha ||
-            declaracaoEmAndamento instanceof Bloco
+            declaracaoEmAndamento instanceof Bloco ||
+            declaracaoEmAndamento instanceof Tente
         ) {
             ultimoEscopo.declaracaoAtual++;
-        } else if (
-            declaracaoEmAndamento instanceof Para ||
-            declaracaoEmAndamento instanceof Fazer ||
-            declaracaoEmAndamento instanceof ParaCada
-        ) {
-            (declaracaoEmAndamento as any).retomarDepuracao = true;
+            naoVerificarPrimeiraExecucao = false;
+            if (!(declaracaoEmAndamento instanceof Escolha && quebra instanceof SustarQuebra)) {
+                quebraEscopoFilho = quebra && saidaEscopoFilho.resultado;
+            }
+        } else if (ehLacoRepeticao(declaracaoEmAndamento)) {
+            if (quebra && !(quebra instanceof ContinuarQuebra)) {
+                ultimoEscopo.declaracaoAtual++;
+                ultimoEscopo.emLacoRepeticao = false;
+                naoVerificarPrimeiraExecucao = false;
+                if (quebra instanceof RetornoQuebra) {
+                    quebraEscopoFilho = saidaEscopoFilho.resultado;
+                }
+            } else {
+                await prepararRetomadaLaco(
+                    interpretador,
+                    declaracaoEmAndamento,
+                    quebra instanceof ContinuarQuebra
+                );
+            }
         }
     }
 
     // O escopo de nível superior fica logo acima do escopo global.
     const ehEscopoRaiz = interpretador.pilhaEscoposExecucao.elementos() <= 2;
-    let retornoExecucao: ResultadoParcialInterpretadorInterface;
+    let retornoExecucao: ResultadoParcialInterpretadorInterface = quebraEscopoFilho;
 
     try {
+        if (saidaEscopoFilho?.erro) {
+            throw saidaEscopoFilho.erro.valor;
+        }
+
         for (
             ;
             !(retornoExecucao instanceof Quebra || (retornoExecucao && retornoExecucao.valorRetornado instanceof Quebra)) &&
@@ -967,16 +1210,40 @@ export async function instrucaoContinuarInterpretacao(
     escopo = 1
 ): Promise<any> {
     let tipoEscopoFilhoConcluido: TipoEscopoExecucao | undefined = undefined;
+    let saidaEscopoFilho: SaidaBloco | undefined = undefined;
     if (escopo < interpretador.escopoAtual) {
-        tipoEscopoFilhoConcluido = interpretador.pilhaEscoposExecucao.naPosicao(escopo + 1)?.tipo;
-        await instrucaoContinuarInterpretacao(interpretador, escopo + 1);
+        const escopoFilho = interpretador.pilhaEscoposExecucao.naPosicao(escopo + 1);
+        tipoEscopoFilhoConcluido = escopoFilho?.tipo;
+        try {
+            saidaEscopoFilho = {
+                resultado: await instrucaoContinuarInterpretacao(interpretador, escopo + 1),
+            };
+        } catch (erro: any) {
+            saidaEscopoFilho = { erro: { valor: erro } };
+        }
+
+        if (escopoFilho?.estadoTente && !interpretador.pontoDeParadaAtivo) {
+            saidaEscopoFilho = await continuarTente(
+                interpretador,
+                escopoFilho.estadoTente,
+                saidaEscopoFilho
+            );
+            if (!saidaEscopoFilho) return;
+        }
     }
 
     if (interpretador.pontoDeParadaAtivo) {
         return;
     }
 
-    await executarUltimoEscopoComandoContinuar(interpretador, false, true, tipoEscopoFilhoConcluido);
+    sincronizarEmDeclaracaoTente(interpretador);
+    return await executarUltimoEscopoComandoContinuar(
+        interpretador,
+        false,
+        true,
+        tipoEscopoFilhoConcluido,
+        saidaEscopoFilho
+    );
 }
 
 /**
@@ -1007,8 +1274,14 @@ export async function instrucaoPasso(
             escopoVisitado.declaracaoAtual >= escopoVisitado.declaracoes.length ||
             escopoVisitado.finalizado
         ) {
-            interpretador.pilhaEscoposExecucao.removerUltimo();
+            if (escopoVisitado.estadoTente) {
+                await encerrarEscopos(interpretador, { resultado: undefined });
+            } else {
+                interpretador.pilhaEscoposExecucao.removerUltimo();
+            }
         }
+
+        sincronizarEmDeclaracaoTente(interpretador);
 
         if (interpretador.pilhaEscoposExecucao.elementos() === 1) {
             return interpretador.finalizacaoDaExecucao();
@@ -1021,10 +1294,38 @@ export async function instrucaoPasso(
 /**
  * Interpreta restante do bloco de execução em que o ponto de parada está, conforme comando do depurador.
  * Se houver outros pontos de parada no mesmo escopo à frente da instrução atual, todos são ignorados.
- * @param escopo Indica o escopo a ser visitado. Usado para construir uma pilha de chamadas do lado JS.
  */
-async function instrucaoProximoESair(interpretador: InterpretadorComDepuracaoInterface) {
-    await executarUltimoEscopoComandoContinuar(interpretador, false, true);
+export async function instrucaoProximoESair(interpretador: InterpretadorComDepuracaoInterface) {
+    const escoposAntes = interpretador.pilhaEscoposExecucao.elementos();
+    const { estadoTente, tipo } = interpretador.pilhaEscoposExecucao.topoDaPilha();
+    sincronizarEmDeclaracaoTente(interpretador);
+
+    let saida: SaidaBloco;
+    try {
+        saida = { resultado: await executarUltimoEscopoComandoContinuar(interpretador, false, true) };
+    } catch (erro: any) {
+        saida = { erro: { valor: erro } };
+    }
+
+    if (
+        interpretador.pontoDeParadaAtivo ||
+        interpretador.pilhaEscoposExecucao.elementos() === 1 ||
+        // A chamada é reexecutada, e encontra o seu resultado.
+        (tipo === 'funcao' && !saida.erro)
+    ) {
+        return;
+    }
+
+    // O escopo concluído já foi removido; volta à pilha para que `encerrarEscopos` trate a saída.
+    if (interpretador.pilhaEscoposExecucao.elementos() < escoposAntes) {
+        abrirNovoBlocoEscopo(interpretador, [], undefined, tipo);
+        interpretador.pilhaEscoposExecucao.topoDaPilha().estadoTente = estadoTente;
+    }
+
+    await encerrarEscopos(interpretador, saida);
+    if (interpretador.pilhaEscoposExecucao.elementos() === 1) {
+        interpretador.finalizacaoDaExecucao();
+    }
 }
 
 export function abrirNovoBlocoEscopo(

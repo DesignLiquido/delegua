@@ -1,4 +1,5 @@
 import { AvaliadorSintatico } from "../../fontes/avaliador-sintatico";
+import { Interpretador } from "../../fontes/interpretador";
 import { InterpretadorComDepuracao } from "../../fontes/interpretador/depuracao";
 import { Lexador } from "../../fontes/lexador";
 
@@ -1462,4 +1463,197 @@ describe('InterpretadorComDepuracao - continuar após ponto de parada dentro de 
             expect(execucaoFinalizada).toBe(true);
         }
     );
+});
+
+describe('Interpretador com Depuração - paradas em tente', () => {
+    const programas: { [nome: string]: string } = {
+        simples:
+            'tente {|escreva("t1")|escreva("t2")|} pegue {|escreva("p")|} senão {|escreva("s1")|escreva("s2")|} finalmente {|escreva("f1")|escreva("f2")|}|escreva("fim")',
+        falha:
+            'tente {|escreva("t")|falhar "x"|} pegue (erro) {|escreva(erro.mensagem)|escreva("p2")|} senão {|escreva("s")|} finalmente {|escreva("f")|}|escreva("fim")',
+        semPegue:
+            'tente {|tente {|falhar "x"|} finalmente {|escreva("f1")|escreva("f2")|}|escreva("nunca")|} pegue (erro) {|escreva(erro.mensagem)|}|escreva("fim")',
+        vazio:
+            'tente {|} pegue {|} senão {|} finalmente {|}|escreva("fim")',
+        vazioFin:
+            'tente {|falhar "x"|} pegue {|} finalmente {|}|escreva("fim")',
+        ultimo:
+            'escreva("a")|tente {|escreva("t")|} finalmente {|escreva("f")|}',
+        aninhado:
+            'tente {|tente {|escreva("t")|} pegue {|escreva("p")|} senão {|falhar "s"|} finalmente {|escreva("f1")|}|escreva("nunca")|} pegue (erro) {|escreva(erro.mensagem)|} finalmente {|escreva("f2")|}|escreva("fim")',
+        aninhadoUltimo:
+            'tente {|tente {|escreva("t")|} finalmente {|escreva("f1")|}|} finalmente {|escreva("f2")|}|escreva("fim")',
+        relancar:
+            'tente {|tente {|falhar "1"|} pegue {|escreva("p")|falhar "2"|} finalmente {|escreva("f")|}|} pegue (erro) {|escreva(erro.mensagem)|}|escreva("fim")',
+        errFin:
+            'tente {|tente {|falhar "1"|} finalmente {|escreva("f")|falhar "3"|}|} pegue (erro) {|escreva(erro.mensagem)|}|escreva("fim")',
+        se:
+            'var a = 1|tente {|se (a == 1) {|escreva("s1")|escreva("s2")|}|escreva("d")|} finalmente {|escreva("f")|}|escreva("fim")',
+        seUltimo:
+            'var a = 1|tente {|escreva("t")|se (a == 1) {|escreva("s1")|falhar "e"|}|} pegue (erro) {|escreva(erro.mensagem)|} finalmente {|escreva("f")|}|escreva("fim")',
+        seFim:
+            'var a = 1|tente {|se (a == 1) {|escreva("s1")|}|} finalmente {|escreva("f")|}|escreva("fim")',
+        tenteEmSe:
+            'var a = 1|se (a == 1) {|tente {|falhar "e"|} pegue {|escreva("p")|} finalmente {|escreva("f")|}|}|escreva("fim")',
+        ret:
+            'funcao f() {|tente {|escreva("t")|retorna 1|} pegue {|escreva("p")|} senão {|escreva("s")|} finalmente {|escreva("f")|}|escreva("nunca")|}|var r = f()|escreva(r)|escreva("fim")',
+        retSe:
+            'funcao f(a) {|tente {|se (a == 1) {|escreva("t")|retorna 1|}|escreva("nunca")|} finalmente {|escreva("f")|}|retorna 9|}|var r = f(1)|escreva(r)|escreva("fim")',
+        retPegue:
+            'funcao f() {|tente {|falhar "x"|} pegue (erro) {|escreva("p")|retorna erro.mensagem|} finalmente {|escreva("f")|}|retorna 9|}|var r = f()|escreva(r)|escreva("fim")',
+        retFin:
+            'funcao f() {|tente {|retorna 1|} finalmente {|escreva("f")|retorna 4|}|}|var r = f()|escreva(r)|escreva("fim")',
+        retFinErro:
+            'funcao f() {|tente {|falhar "x"|} finalmente {|escreva("f")|retorna 4|}|}|var r = f()|escreva(r)|escreva("fim")',
+        reatribui:
+            'funcao f() {|var x = 1|tente {|retorna x|} finalmente {|x = 2|escreva("f")|}|}|var r = f()|escreva(r)|escreva("fim")',
+        retAninhado:
+            'funcao f() {|tente {|tente {|retorna 1|} finalmente {|escreva("a")|}|} finalmente {|escreva("b")|}|retorna 9|}|var r = f()|escreva(r)|escreva("fim")',
+        semRetorno:
+            'funcao f() {|tente {|escreva("t")|} finalmente {|escreva("f")|}|}|f()|escreva("fim")',
+        erroEmFuncao:
+            'funcao f() {|escreva("a")|falhar "g"|}|tente {|f()|escreva("nunca")|} pegue (erro) {|escreva(erro.mensagem)|} finalmente {|escreva("f")|}|escreva("fim")',
+        erroTenteEmFuncao:
+            'funcao f() {|tente {|escreva("a")|falhar "g"|} finalmente {|escreva("ff")|}|}|tente {|f()|escreva("nunca")|} pegue (erro) {|escreva(erro.mensagem)|}|escreva("fim")',
+        funcNoTente:
+            'funcao g() {|escreva("g")|retorna 5|}|tente {|var x = g()|escreva(x)|} pegue {|escreva("p")|} senão {|escreva("s")|} finalmente {|escreva("f")|}|escreva("fim")',
+        sustarEnq:
+            'var i = 0|enquanto (i < 3) {|i = i + 1|tente {|se (i == 2) {|sustar|}|escreva(i)|} finalmente {|escreva("f")|}|escreva("d")|}|escreva("fim")',
+        continuaEnq:
+            'var i = 0|enquanto (i < 3) {|i = i + 1|tente {|se (i == 2) {|continua|}|escreva(i)|} finalmente {|escreva("f")|}|escreva("d")|}|escreva("fim")',
+        sustarEnqDireto:
+            'var i = 0|enquanto (i < 3) {|i = i + 1|tente {|sustar|} finalmente {|escreva("f")|}|escreva("d")|}|escreva("fim")',
+        sustarPara:
+            'para (var i = 0; i < 3; i = i + 1) {|tente {|se (i == 1) {|sustar|}|escreva(i)|} finalmente {|escreva("f")|}|escreva("d")|}|escreva("fim")',
+        continuaPara:
+            'para (var i = 0; i < 3; i = i + 1) {|tente {|se (i == 1) {|continua|}|escreva(i)|} finalmente {|escreva("f")|}|escreva("d")|}|escreva("fim")',
+        paraCada:
+            'para cada i em [1, 2, 3] {|tente {|se (i == 2) {|continua|}|escreva(i)|} finalmente {|escreva("f")|}|escreva("d")|}|escreva("fim")',
+        fazer:
+            'var i = 0|fazer {|i = i + 1|tente {|se (i == 2) {|sustar|}|escreva(i)|} finalmente {|escreva("f")|}|} enquanto (i < 4)|escreva("fim")',
+        lacoNoTente:
+            'var i = 0|tente {|enquanto (i < 2) {|i = i + 1|escreva(i)|}|escreva("d")|} finalmente {|escreva("f")|}|escreva("fim")',
+        falhaNoLaco:
+            'var i = 0|tente {|enquanto (i < 2) {|i = i + 1|escreva(i)|falhar "e"|}|} pegue (erro) {|escreva(erro.mensagem)|} finalmente {|escreva("f")|}|escreva("fim")',
+        semCaptura:
+            'tente {|escreva("t")|falhar "x"|} finalmente {|escreva("f")|}|escreva("nunca")',
+    };
+    const programasSemCaptura = ['semCaptura'];
+    // A execução passo a passo destes laços tem problemas que independem de `tente`.
+    const programasSemPasso = [...programasSemCaptura, 'paraCada', 'fazer'];
+    const LIMITE_PASSOS = 300;
+
+    const analisar = async (codigo: string[]) => {
+        const retorno = await new AvaliadorSintatico().analisar(new Lexador().mapear(codigo, -1), -1);
+        expect(retorno.erros).toHaveLength(0);
+        return retorno.declaracoes;
+    };
+
+    const executarSemDepuracao = async (codigo: string[]) => {
+        const saidas: string[] = [];
+        const funcaoSaida = (texto: string) => saidas.push(texto);
+        const interpretador = new Interpretador(process.cwd(), false, funcaoSaida, funcaoSaida);
+        const retorno = await interpretador.interpretar(await analisar(codigo));
+        return { saidas, erros: retorno.erros.length, finalizada: true };
+    };
+
+    const depurar = async (
+        codigo: string[],
+        pontosParada: number[],
+        aoParar: (interpretador: InterpretadorComDepuracao, parada: number) => Promise<any>
+    ) => {
+        const saidas: string[] = [];
+        const funcaoSaida = (texto: string) => saidas.push(texto);
+        const interpretador = new InterpretadorComDepuracao(process.cwd(), funcaoSaida, funcaoSaida);
+        let finalizada = false;
+        interpretador.finalizacaoDaExecucao = () => {
+            finalizada = true;
+        };
+        interpretador.pontosParada = pontosParada.map((linha) => ({ hashArquivo: -1, linha }));
+        interpretador.prepararParaDepuracao(await analisar(codigo));
+
+        const linhas: number[] = [];
+        for (let parada = 0; !finalizada && parada < LIMITE_PASSOS; parada++) {
+            interpretador.pontoDeParadaAtivo = false;
+            await aoParar(interpretador, parada);
+            if (interpretador.pontoDeParadaAtivo) linhas.push(interpretador.linhaDeclaracaoAtual);
+        }
+        return { linhas, resultado: { saidas, erros: interpretador.erros.length, finalizada } };
+    };
+
+    const continuar = async (interpretador: InterpretadorComDepuracao) => {
+        interpretador.comando = 'continuar';
+        await interpretador.instrucaoContinuarInterpretacao();
+    };
+
+    const proximo = async (interpretador: InterpretadorComDepuracao) => {
+        interpretador.comando = 'proximo';
+        await interpretador.instrucaoPasso();
+    };
+
+    beforeEach(() => {
+        jest.spyOn(console, 'log').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+        jest.restoreAllMocks();
+    });
+
+    it.each(Object.keys(programas))('Pontos de parada em cada linha de %s', async (nome: string) => {
+        const codigo = programas[nome].split('|');
+        const esperado = await executarSemDepuracao(codigo);
+        for (let linha = 1; linha <= codigo.length; linha++) {
+            const { resultado } = await depurar(codigo, [linha], continuar);
+            expect({ linha, ...resultado }).toEqual({ linha, ...esperado });
+        }
+        const todas = await depurar(codigo, codigo.map((_, i) => i + 1), continuar);
+        expect(todas.resultado).toEqual(esperado);
+    });
+
+    it.each(Object.keys(programas).filter((nome) => !programasSemPasso.includes(nome)))(
+        'Passo a passo em %s',
+        async (nome: string) => {
+            const codigo = programas[nome].split('|');
+            const { resultado } = await depurar(codigo, [], proximo);
+            expect(resultado).toEqual(await executarSemDepuracao(codigo));
+        }
+    );
+
+    it.each(Object.keys(programas).filter((nome) => !programasSemCaptura.includes(nome)))(
+        'Sair do escopo em %s',
+        async (nome: string) => {
+            const codigo = programas[nome].split('|');
+            const esperado = await executarSemDepuracao(codigo);
+            for (let linha = 1; linha <= codigo.length; linha++) {
+                const { resultado } = await depurar(codigo, [linha], async (interpretador, parada) => {
+                    if (parada !== 1) return await continuar(interpretador);
+                    interpretador.comando = 'continuar';
+                    await interpretador.instrucaoProximoESair();
+                });
+                expect({ linha, ...resultado }).toEqual({ linha, ...esperado });
+            }
+        }
+    );
+
+    it('Para uma vez em cada ponto de parada, na ordem dos blocos', async () => {
+        const codigo = programas['simples'].split('|');
+        const { linhas } = await depurar(codigo, [2, 7, 10, 13], continuar);
+        expect(linhas).toEqual([2, 7, 10, 13]);
+    });
+
+    it('Passo a passo depois de um ponto de parada', async () => {
+        const codigo = programas['aninhado'].split('|');
+        const esperado = await executarSemDepuracao(codigo);
+        for (let linha = 1; linha <= codigo.length; linha++) {
+            const { resultado } = await depurar(codigo, [linha], (interpretador, parada) =>
+                parada === 0 ? continuar(interpretador) : proximo(interpretador)
+            );
+            expect({ linha, ...resultado }).toEqual({ linha, ...esperado });
+        }
+    });
+
+    it('Passo a passo, um erro sem pegue é rejeitado', async () => {
+        const codigo = programas['semCaptura'].split('|');
+        await expect(depurar(codigo, [], proximo)).rejects.toBeDefined();
+    });
 });
