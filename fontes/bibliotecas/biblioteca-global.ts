@@ -83,15 +83,15 @@ const mapaConstrutoresTupla: { [tamanho: number]: any } = {
     10: Deceto,
 };
 
-const mapaPropriedadesTuplas: { [nomeClasse: string]: string[] } = {
-    Dupla: ['primeiro', 'segundo'],
-    Trio: ['primeiro', 'segundo', 'terceiro'],
-    Quarteto: ['primeiro', 'segundo', 'terceiro', 'quarto'],
-    Quinteto: ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto'],
-    Sexteto: ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto', 'sexto'],
-    Septeto: ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto', 'sexto', 'setimo'],
-    Octeto: ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto', 'sexto', 'setimo', 'oitavo'],
-    Noneto: [
+const mapaPropriedadesTuplas = new Map<unknown, string[]>([
+    [Dupla, ['primeiro', 'segundo']],
+    [Trio, ['primeiro', 'segundo', 'terceiro']],
+    [Quarteto, ['primeiro', 'segundo', 'terceiro', 'quarto']],
+    [Quinteto, ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto']],
+    [Sexteto, ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto', 'sexto']],
+    [Septeto, ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto', 'sexto', 'setimo']],
+    [Octeto, ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto', 'sexto', 'setimo', 'oitavo']],
+    [Noneto, [
         'primeiro',
         'segundo',
         'terceiro',
@@ -101,8 +101,8 @@ const mapaPropriedadesTuplas: { [nomeClasse: string]: string[] } = {
         'setimo',
         'oitavo',
         'nono',
-    ],
-    Deceto: [
+    ]],
+    [Deceto, [
         'primeiro',
         'segundo',
         'terceiro',
@@ -113,8 +113,8 @@ const mapaPropriedadesTuplas: { [nomeClasse: string]: string[] } = {
         'oitavo',
         'nono',
         'decimo',
-    ],
-};
+    ]],
+]);
 
 /**
  * Compara dois valores (números ou vetores).
@@ -1688,8 +1688,7 @@ export async function vetor(
     if (objetoTupla instanceof TuplaN) {
         resultado = objetoTupla.elementos;
     } else {
-        const nomeClasse = objetoTupla.constructor.name;
-        const props = mapaPropriedadesTuplas[nomeClasse];
+        const props = mapaPropriedadesTuplas.get(objetoTupla.constructor);
         if (props) {
             resultado = props.map((prop) => (objetoTupla as any)[prop]);
         } else if (

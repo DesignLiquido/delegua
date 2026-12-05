@@ -4031,13 +4031,9 @@ export class AvaliadorSintatico
                 return tipoDeDadosDelegua.TUPLA;
 
             default:
-                // Construtos mapeados em `delegua-node`.
-                switch (inicializador.constructor.name) {
-                    case 'ImportarBiblioteca':
-                    case 'ModuloDeclaracoes':
-                        return 'módulo';
-                }
-
+                // Construtos mapeados fora do núcleo, como `ImportarBiblioteca` e
+                // `ModuloDeclaracoes` em `delegua-node`, informam o próprio tipo
+                // (`'módulo'`): nomes de classes não sobrevivem a empacotadores.
                 return inicializador.tipo as string;
         }
     }

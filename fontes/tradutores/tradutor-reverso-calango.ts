@@ -40,38 +40,38 @@ export class TradutorReversoCalango implements TradutorInterface<Declaracao | Co
     lexador!: LexadorCalango;
     avaliadorSintatico!: AvaliadorSintaticoCalango;
 
-    dicionarioConstrutos: Record<string, (construto: any) => string> = {
-        AcessoIndiceVariavel: this.traduzirConstrutoAcessoIndiceVariavel.bind(this),
-        Agrupamento: this.traduzirConstrutoAgrupamento.bind(this),
-        AtribuicaoPorIndice: this.traduzirConstrutoAtribuicaoPorIndice.bind(this),
-        Atribuir: this.traduzirConstrutoAtribuir.bind(this),
-        Binario: this.traduzirConstrutoBinario.bind(this),
-        Chamada: this.traduzirConstrutoChamada.bind(this),
-        FormatacaoEscrita: this.traduzirConstrutoFormatacaoEscrita.bind(this),
-        FuncaoConstruto: this.traduzirConstrutoFuncao.bind(this),
-        Leia: this.traduzirConstrutoLeia.bind(this),
-        Literal: this.traduzirConstrutoLiteral.bind(this),
-        Logico: this.traduzirConstrutoLogico.bind(this),
-        Unario: this.traduzirConstrutoUnario.bind(this),
-        Variavel: this.traduzirConstrutoVariavel.bind(this),
-        Vetor: this.traduzirConstrutoVetor.bind(this),
-    };
+    dicionarioConstrutos = new Map<unknown, (...argumentos: any[]) => any>([
+        [AcessoIndiceVariavel, this.traduzirConstrutoAcessoIndiceVariavel.bind(this)],
+        [Agrupamento, this.traduzirConstrutoAgrupamento.bind(this)],
+        [AtribuicaoPorIndice, this.traduzirConstrutoAtribuicaoPorIndice.bind(this)],
+        [Atribuir, this.traduzirConstrutoAtribuir.bind(this)],
+        [Binario, this.traduzirConstrutoBinario.bind(this)],
+        [Chamada, this.traduzirConstrutoChamada.bind(this)],
+        [FormatacaoEscrita, this.traduzirConstrutoFormatacaoEscrita.bind(this)],
+        [FuncaoConstruto, this.traduzirConstrutoFuncao.bind(this)],
+        [Leia, this.traduzirConstrutoLeia.bind(this)],
+        [Literal, this.traduzirConstrutoLiteral.bind(this)],
+        [Logico, this.traduzirConstrutoLogico.bind(this)],
+        [Unario, this.traduzirConstrutoUnario.bind(this)],
+        [Variavel, this.traduzirConstrutoVariavel.bind(this)],
+        [Vetor, this.traduzirConstrutoVetor.bind(this)],
+    ]);
 
-    dicionarioDeclaracoes: Record<string, (declaracao: any) => string> = {
-        Bloco: this.traduzirDeclaracaoBloco.bind(this),
-        Enquanto: this.traduzirDeclaracaoEnquanto.bind(this),
-        Escolha: this.traduzirDeclaracaoEscolha.bind(this),
-        Escreva: this.traduzirDeclaracaoEscreva.bind(this),
-        EscrevaMesmaLinha: this.traduzirDeclaracaoEscrevaMesmaLinha.bind(this),
-        Expressao: this.traduzirDeclaracaoExpressao.bind(this),
-        Fazer: this.traduzirDeclaracaoFazer.bind(this),
-        FuncaoDeclaracao: this.traduzirDeclaracaoFuncao.bind(this),
-        Para: this.traduzirDeclaracaoPara.bind(this),
-        Retorna: this.traduzirDeclaracaoRetorna.bind(this),
-        Se: this.traduzirDeclaracaoSe.bind(this),
-        Sustar: this.traduzirDeclaracaoSustar.bind(this),
-        Var: this.traduzirDeclaracaoVar.bind(this),
-    };
+    dicionarioDeclaracoes = new Map<unknown, (...argumentos: any[]) => any>([
+        [Bloco, this.traduzirDeclaracaoBloco.bind(this)],
+        [Enquanto, this.traduzirDeclaracaoEnquanto.bind(this)],
+        [Escolha, this.traduzirDeclaracaoEscolha.bind(this)],
+        [Escreva, this.traduzirDeclaracaoEscreva.bind(this)],
+        [EscrevaMesmaLinha, this.traduzirDeclaracaoEscrevaMesmaLinha.bind(this)],
+        [Expressao, this.traduzirDeclaracaoExpressao.bind(this)],
+        [Fazer, this.traduzirDeclaracaoFazer.bind(this)],
+        [FuncaoDeclaracao, this.traduzirDeclaracaoFuncao.bind(this)],
+        [Para, this.traduzirDeclaracaoPara.bind(this)],
+        [Retorna, this.traduzirDeclaracaoRetorna.bind(this)],
+        [Se, this.traduzirDeclaracaoSe.bind(this)],
+        [Sustar, this.traduzirDeclaracaoSustar.bind(this)],
+        [Var, this.traduzirDeclaracaoVar.bind(this)],
+    ]);
 
     private traduzirSimboloOperador(simbolo: SimboloInterface<string>): string {
         switch (simbolo?.tipo) {
@@ -120,16 +120,16 @@ export class TradutorReversoCalango implements TradutorInterface<Declaracao | Co
             return '';
         }
 
-        const nomeConstrutor = elemento.constructor.name;
-        if (this.dicionarioDeclaracoes.hasOwnProperty(nomeConstrutor)) {
-            return this.dicionarioDeclaracoes[nomeConstrutor](elemento as Declaracao);
+        const construtor = elemento.constructor;
+        if (this.dicionarioDeclaracoes.has(construtor)) {
+            return this.dicionarioDeclaracoes.get(construtor)(elemento as Declaracao);
         }
 
-        if (this.dicionarioConstrutos.hasOwnProperty(nomeConstrutor)) {
-            return this.dicionarioConstrutos[nomeConstrutor](elemento as ConstrutoInterface);
+        if (this.dicionarioConstrutos.has(construtor)) {
+            return this.dicionarioConstrutos.get(construtor)(elemento as ConstrutoInterface);
         }
 
-        throw new Error(`Elemento não suportado pelo tradutor Calango reverso: ${nomeConstrutor}`);
+        throw new Error(`Elemento não suportado pelo tradutor Calango reverso: ${construtor.name}`);
     }
 
     private traduzirParametro(parametro: any): string {

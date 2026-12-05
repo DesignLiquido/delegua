@@ -1,5 +1,7 @@
 import { inferirTipoVariavel } from '../fontes/inferenciador';
 import { Literal } from '../fontes/construtos/literal';
+import { Classe } from '../fontes/declaracoes/classe';
+import { DeleguaFuncao, DeleguaModulo, FuncaoPadrao } from '../fontes/interpretador/estruturas';
 import { Simbolo } from '../fontes/lexador';
 import tiposDeDadosPrimitivos from '../fontes/tipos-de-dados/primitivos';
 import tipoDeDadosDelegua from '../fontes/tipos-de-dados/delegua';
@@ -47,36 +49,35 @@ describe('inferirTipoVariavel', () => {
             expect(inferirTipoVariavel(vetor)).toBe('vetor');
         });
 
-        it('vetor de booleanos retorna lógico[]', () => {
-            const vetor = [
-                { constructor: { name: 'boolean' } },
-                { constructor: { name: 'boolean' } },
-            ];
+        it('vetor de Literal lógicos retorna lógico[]', () => {
+            const vetor = [new Literal(-1, 1, true, 'lógico'), new Literal(-1, 1, false, 'lógico')];
             expect(inferirTipoVariavel(vetor)).toBe('lógico[]');
         });
 
-        it('vetor de números retorna número[]', () => {
-            const vetor = [
-                { constructor: { name: 'number' } },
-                { constructor: { name: 'number' } },
-            ];
+        it('vetor de Literal numéricos retorna número[]', () => {
+            const vetor = [new Literal(-1, 1, 1, 'número'), new Literal(-1, 1, 2, 'número')];
             expect(inferirTipoVariavel(vetor)).toBe('número[]');
         });
 
-        it('vetor de textos retorna texto[]', () => {
+        it('não confunde objetos que apenas imitam o nome de uma classe', () => {
+            // A comparação é pela classe: `constructor.name` muda quando o código
+            // passa por empacotadores, e não deve decidir o tipo.
             const vetor = [
-                { constructor: { name: 'string' } },
-                { constructor: { name: 'string' } },
+                { constructor: { name: 'Literal' }, tipo: 'texto' },
+                { constructor: { name: 'Literal' }, tipo: 'texto' },
             ];
-            expect(inferirTipoVariavel(vetor)).toBe('texto[]');
+            expect(inferirTipoVariavel(vetor)).toBe('vetor');
         });
 
-        it('vetor de objetos com tipo uniforme retorna tipo[]', () => {
-            const vetor = [
-                { constructor: { name: 'object' }, tipo: 'registro' },
-                { constructor: { name: 'object' }, tipo: 'registro' },
-            ];
-            expect(inferirTipoVariavel(vetor)).toBe('registro[]');
+        it('vetor de Literal continua tipado quando a classe é renomeada por empacotadores', () => {
+            const nomeOriginal = Object.getOwnPropertyDescriptor(Literal, 'name');
+            Object.defineProperty(Literal, 'name', { value: 'Literal2', configurable: true });
+            try {
+                const vetor = [new Literal(-1, 1, 'a', 'texto'), new Literal(-1, 1, 'b', 'texto')];
+                expect(inferirTipoVariavel(vetor)).toBe('texto[]');
+            } finally {
+                Object.defineProperty(Literal, 'name', nomeOriginal as PropertyDescriptor);
+            }
         });
 
         it('vetor de objetos com tipo misto retorna vetor', () => {
@@ -97,26 +98,19 @@ describe('inferirTipoVariavel', () => {
         });
 
         it('deve inferir função e símbolo', () => {
-            class FuncaoPadrao {
-                chamar() {
-                    return true;
-                }
-            }
-
-            expect(inferirTipoVariavel(new FuncaoPadrao())).toBe('função');
-
-            const simboloNativo = { constructor: { name: 'symbol' } };
-            expect(inferirTipoVariavel(simboloNativo)).toBe('símbolo');
+            expect(inferirTipoVariavel(new FuncaoPadrao(0, () => true))).toBe('função');
+            expect(inferirTipoVariavel(Symbol('s'))).toBe('símbolo');
         });
 
         it('deve inferir classes nomeadas especiais', () => {
-            class DeleguaFuncao {}
-            class DeleguaModulo {}
-            class Classe {}
+            expect(inferirTipoVariavel(Object.create(DeleguaFuncao.prototype))).toBe('função');
+            expect(inferirTipoVariavel(new DeleguaModulo('modulo'))).toBe('módulo');
+            expect(inferirTipoVariavel(Object.create(Classe.prototype))).toBe('objeto');
+        });
 
-            expect(inferirTipoVariavel(new DeleguaFuncao())).toBe('função');
-            expect(inferirTipoVariavel(new DeleguaModulo())).toBe('módulo');
-            expect(inferirTipoVariavel(new Classe())).toBe('objeto');
+        it('não confunde classes que apenas têm o mesmo nome', () => {
+            class DeleguaFuncao {}
+            expect(inferirTipoVariavel(new DeleguaFuncao())).toBeUndefined();
         });
 
         it('deve inferir símbolos nativos mapeados', () => {

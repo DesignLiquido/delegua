@@ -2231,8 +2231,8 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
         // Como quebras matam o topo da pilha de escopos, precisamos dizer
         // para a finalização para copiar valores importantes para o escopo de baixo.
         if (retornoQuebra.valor) {
-            const construtorRetorno = retornoQuebra.valor.constructor.name.replaceAll('_', '');
-            if (['DeleguaFuncao', 'ReferenciaMontao'].includes(construtorRetorno)) {
+            const construtorRetorno = retornoQuebra.valor.constructor;
+            if (construtorRetorno === DeleguaFuncao || construtorRetorno === ReferenciaMontao) {
                 retornoQuebra.preservarEscopo = true; // TODO: Ver se é mesmo o caso de manter isso para referências ao montão.
             }
         }
@@ -2318,7 +2318,7 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
             case Vetor:
                 const vetor = valorTipoDe as Vetor;
                 const apenasValores = vetor.valores.filter(
-                    (v) => !['ComentarioComoConstruto', 'Separador'].includes(v.constructor.name)
+                    (v) => v.constructor !== ComentarioComoConstruto && v.constructor !== Separador
                 );
                 return inferirTipoVariavel(apenasValores);
             default:

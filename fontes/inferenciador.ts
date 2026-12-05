@@ -1,3 +1,11 @@
+import { Literal } from './construtos/literal';
+import { Vetor } from './construtos/vetor';
+import { Classe } from './declaracoes/classe';
+import { DeleguaFuncao } from './interpretador/estruturas/delegua-funcao';
+import { DescritorTipoClasse } from './interpretador/estruturas/descritor-tipo-classe';
+import { FuncaoPadrao } from './interpretador/estruturas/funcao-padrao';
+import { DeleguaModulo } from './interpretador/estruturas/modulo';
+import { ObjetoDeleguaClasse } from './interpretador/estruturas/objeto-delegua-classe';
 import { Simbolo } from './lexador';
 
 import tipoDeDadosPrimitivos from './tipos-de-dados/primitivos';
@@ -46,9 +54,11 @@ export enum TipoNativoSimbolo {
 }
 
 function inferirVetor(vetor: Array<any>): TipoInferencia {
-    const tiposEmVetor = new Set(vetor.map((elemento) => {
+    // Construtos são comparados pela classe, e não por `constructor.name`,
+    // que muda quando o código passa por empacotadores.
+    const tiposEmVetor = new Set<unknown>(vetor.map((elemento) => {
         if (elemento === null || elemento === undefined) return 'nulo';
-        return elemento.constructor.name;
+        return elemento.constructor;
     }));
     if (tiposEmVetor.size > 1) {
         return 'vetor';
@@ -71,7 +81,7 @@ function inferirVetor(vetor: Array<any>): TipoInferencia {
             }
 
             return `${tiposObjetosEmVetor.values().next().value}[]` as TipoInferencia;
-        case 'Literal':
+        case Literal:
             const tiposLiterais = new Set(vetor.map((e: any) => e.tipo));
             if (tiposLiterais.size > 1) return 'vetor';
             return `${tiposLiterais.values().next().value}[]` as TipoInferencia;
@@ -85,38 +95,40 @@ export function inferirTipoVariavel(variavel: any): TipoInferencia | TipoNativoS
         return 'nulo';
     }
 
-    const tipo = variavel && variavel.constructor ? variavel.constructor.name : typeof variavel;
+    // Com construtor, compara pela classe (nomes de classes não sobrevivem a
+    // empacotadores); sem construtor, pelo `typeof`.
+    const tipo: unknown = variavel && variavel.constructor ? variavel.constructor : typeof variavel;
     switch (tipo) {
-        case 'String':
+        case String:
         case 'string':
             return 'texto';
-        case 'Number':
+        case Number:
         case 'number':
             return 'número';
-        case 'BigInt':
+        case BigInt:
         case 'bigint':
             return 'longo';
-        case 'Boolean':
+        case Boolean:
         case 'boolean':
             return 'lógico';
         case 'undefined':
             return 'nulo';
-        case 'Object':
+        case Object:
         case 'object':
             if (variavel === null) return 'nulo';
             return 'dicionário';
-        case 'Array':
-        case 'Vetor':
+        case Array:
+        case Vetor:
             return inferirVetor(variavel as Array<any>);
-        case 'DeleguaFuncao':
+        case DeleguaFuncao:
             return 'função';
-        case 'DeleguaModulo':
+        case DeleguaModulo:
             return 'módulo';
-        case 'Classe':
-        case 'DescritorTipoClasse':
-        case 'ObjetoDeleguaClasse':
+        case Classe:
+        case DescritorTipoClasse:
+        case ObjetoDeleguaClasse:
             return 'objeto';
-        case 'Simbolo':
+        case Simbolo:
             const simbolo = variavel as Simbolo;
             switch (simbolo.tipo) {
                 case tipoDeDadosPrimitivos.BOOLEANO:
@@ -142,8 +154,9 @@ export function inferirTipoVariavel(variavel: any): TipoInferencia | TipoNativoS
                     return TipoNativoSimbolo.VAZIO;
             }
         case 'function':
-        case 'FuncaoPadrao':
+        case FuncaoPadrao:
             return 'função';
+        case Symbol:
         case 'symbol':
             return 'símbolo';
     }

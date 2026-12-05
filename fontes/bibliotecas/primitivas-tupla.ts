@@ -1,16 +1,28 @@
 import { InterpretadorInterface, PrimitivaInterface } from '../interfaces';
 import { ErroEmTempoDeExecucao } from '../excecoes';
-import { Tupla, TuplaN } from '../construtos';
+import {
+    Deceto,
+    Dupla,
+    Noneto,
+    Octeto,
+    Quarteto,
+    Quinteto,
+    Septeto,
+    Sexteto,
+    Trio,
+    Tupla,
+    TuplaN,
+} from '../construtos';
 
-const mapaPropriedadesTuplas: { [nomeClasse: string]: string[] } = {
-    Dupla: ['primeiro', 'segundo'],
-    Trio: ['primeiro', 'segundo', 'terceiro'],
-    Quarteto: ['primeiro', 'segundo', 'terceiro', 'quarto'],
-    Quinteto: ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto'],
-    Sexteto: ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto', 'sexto'],
-    Septeto: ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto', 'sexto', 'setimo'],
-    Octeto: ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto', 'sexto', 'setimo', 'oitavo'],
-    Noneto: [
+const mapaPropriedadesTuplas = new Map<unknown, string[]>([
+    [Dupla, ['primeiro', 'segundo']],
+    [Trio, ['primeiro', 'segundo', 'terceiro']],
+    [Quarteto, ['primeiro', 'segundo', 'terceiro', 'quarto']],
+    [Quinteto, ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto']],
+    [Sexteto, ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto', 'sexto']],
+    [Septeto, ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto', 'sexto', 'setimo']],
+    [Octeto, ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto', 'sexto', 'setimo', 'oitavo']],
+    [Noneto, [
         'primeiro',
         'segundo',
         'terceiro',
@@ -20,8 +32,8 @@ const mapaPropriedadesTuplas: { [nomeClasse: string]: string[] } = {
         'setimo',
         'oitavo',
         'nono',
-    ],
-    Deceto: [
+    ]],
+    [Deceto, [
         'primeiro',
         'segundo',
         'terceiro',
@@ -32,8 +44,8 @@ const mapaPropriedadesTuplas: { [nomeClasse: string]: string[] } = {
         'oitavo',
         'nono',
         'decimo',
-    ],
-};
+    ]],
+]);
 
 export default {
     paraVetor: {
@@ -60,9 +72,8 @@ export default {
             if (objetoTupla instanceof TuplaN) {
                 elementosBrutos = objetoTupla.elementos;
             } else {
-                const nomeClasse = objetoTupla.constructor.name;
-                if (mapaPropriedadesTuplas.hasOwnProperty(nomeClasse)) {
-                    const props = mapaPropriedadesTuplas[nomeClasse];
+                const props = mapaPropriedadesTuplas.get(objetoTupla.constructor);
+                if (props) {
                     elementosBrutos = props.map((prop) => objetoTupla[prop]);
                 }
             }

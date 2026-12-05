@@ -109,11 +109,11 @@ export class TradutorPortugolIpt {
     // ── Construtos ───────────────────────────────────────────────────────────────
 
     traduzirConstruto(construto: ConstrutoInterface): string {
-        const nome = construto.constructor.name;
-        if (this.dicionarioConstrutos.hasOwnProperty(nome)) {
-            return this.dicionarioConstrutos[nome](construto);
+        const construtor = construto.constructor;
+        if (this.dicionarioConstrutos.has(construtor)) {
+            return this.dicionarioConstrutos.get(construtor)(construto);
         }
-        return `/* construto ${nome} não suportado */`;
+        return `/* construto ${construto.constructor.name} não suportado */`;
     }
 
     traduzirConstrutoLiteral(literal: Literal): string {
@@ -203,11 +203,11 @@ export class TradutorPortugolIpt {
     // ── Declarações ──────────────────────────────────────────────────────────────
 
     traduzirDeclaracao(declaracao: Declaracao): string {
-        const nome = declaracao.constructor.name;
-        if (this.dicionarioDeclaracoes.hasOwnProperty(nome)) {
-            return this.dicionarioDeclaracoes[nome](declaracao);
+        const construtor = declaracao.constructor;
+        if (this.dicionarioDeclaracoes.has(construtor)) {
+            return this.dicionarioDeclaracoes.get(construtor)(declaracao);
         }
-        return `/* declaração ${nome} não suportada */`;
+        return `/* declaração ${declaracao.constructor.name} não suportada */`;
     }
 
     private tipoParaDelégua(tipo: string): string {
@@ -403,35 +403,35 @@ export class TradutorPortugolIpt {
 
     // ── Dicionários ──────────────────────────────────────────────────────────────
 
-    dicionarioConstrutos: Record<string, (c: any) => string> = {
-        AcessoIndiceVariavel: this.traduzirConstrutoAcessoIndiceVariavel.bind(this),
-        Agrupamento: this.traduzirConstrutoAgrupamento.bind(this),
-        AtribuicaoPorIndice: this.traduzirConstrutoAtribuicaoPorIndice.bind(this),
-        Atribuir: this.traduzirConstrutoAtribuir.bind(this),
-        Binario: this.traduzirConstrutoBinario.bind(this),
-        Chamada: this.traduzirConstrutoChamada.bind(this),
-        FormatacaoEscrita: this.traduzirConstrutoFormatacaoEscrita.bind(this),
-        Leia: this.traduzirConstrutoLeia.bind(this),
-        Literal: this.traduzirConstrutoLiteral.bind(this),
-        Logico: this.traduzirConstrutoLogico.bind(this),
-        Unario: this.traduzirConstrutoUnario.bind(this),
-        Variavel: this.traduzirConstrutoVariavel.bind(this),
-        Vetor: this.traduzirConstrutoVetor.bind(this),
-    };
+    dicionarioConstrutos = new Map<unknown, (...argumentos: any[]) => any>([
+        [AcessoIndiceVariavel, this.traduzirConstrutoAcessoIndiceVariavel.bind(this)],
+        [Agrupamento, this.traduzirConstrutoAgrupamento.bind(this)],
+        [AtribuicaoPorIndice, this.traduzirConstrutoAtribuicaoPorIndice.bind(this)],
+        [Atribuir, this.traduzirConstrutoAtribuir.bind(this)],
+        [Binario, this.traduzirConstrutoBinario.bind(this)],
+        [Chamada, this.traduzirConstrutoChamada.bind(this)],
+        [FormatacaoEscrita, this.traduzirConstrutoFormatacaoEscrita.bind(this)],
+        [Leia, this.traduzirConstrutoLeia.bind(this)],
+        [Literal, this.traduzirConstrutoLiteral.bind(this)],
+        [Logico, this.traduzirConstrutoLogico.bind(this)],
+        [Unario, this.traduzirConstrutoUnario.bind(this)],
+        [Variavel, this.traduzirConstrutoVariavel.bind(this)],
+        [Vetor, this.traduzirConstrutoVetor.bind(this)],
+    ]);
 
-    dicionarioDeclaracoes: Record<string, (d: any) => string> = {
-        Bloco: this.traduzirDeclaracaoBloco.bind(this),
-        Const: this.traduzirDeclaracaoConst.bind(this),
-        Enquanto: this.traduzirDeclaracaoEnquanto.bind(this),
-        Escolha: this.traduzirDeclaracaoEscolha.bind(this),
-        Escreva: this.traduzirDeclaracaoEscreva.bind(this),
-        EscrevaMesmaLinha: this.traduzirDeclaracaoEscrevaMesmaLinha.bind(this),
-        Expressao: this.traduzirDeclaracaoExpressao.bind(this),
-        Fazer: this.traduzirDeclaracaoFazer.bind(this),
-        Para: this.traduzirDeclaracaoPara.bind(this),
-        Se: this.traduzirDeclaracaoSe.bind(this),
-        Var: this.traduzirDeclaracaoVar.bind(this),
-    };
+    dicionarioDeclaracoes = new Map<unknown, (...argumentos: any[]) => any>([
+        [Bloco, this.traduzirDeclaracaoBloco.bind(this)],
+        [Const, this.traduzirDeclaracaoConst.bind(this)],
+        [Enquanto, this.traduzirDeclaracaoEnquanto.bind(this)],
+        [Escolha, this.traduzirDeclaracaoEscolha.bind(this)],
+        [Escreva, this.traduzirDeclaracaoEscreva.bind(this)],
+        [EscrevaMesmaLinha, this.traduzirDeclaracaoEscrevaMesmaLinha.bind(this)],
+        [Expressao, this.traduzirDeclaracaoExpressao.bind(this)],
+        [Fazer, this.traduzirDeclaracaoFazer.bind(this)],
+        [Para, this.traduzirDeclaracaoPara.bind(this)],
+        [Se, this.traduzirDeclaracaoSe.bind(this)],
+        [Var, this.traduzirDeclaracaoVar.bind(this)],
+    ]);
 
     // ── Ponto de entrada ─────────────────────────────────────────────────────────
 
