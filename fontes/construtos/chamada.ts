@@ -1,4 +1,4 @@
-import { VisitanteComumInterface } from '../interfaces';
+import { SimboloInterface, VisitanteComumInterface } from '../interfaces';
 import { ConstrutoInterface } from '../interfaces/construtos/construto-interface';
 import { uuidv4 } from '../geracao-identificadores';
 
@@ -13,6 +13,14 @@ export class Chamada implements ConstrutoInterface {
     entidadeChamada: ConstrutoInterface;
     argumentos: ConstrutoInterface[];
     tipo?: string;
+
+    /**
+     * Presente quando a chamada vem de um retorno estruturado
+     * (`retorna { campo: valor, ... }` em função que devolve uma classe): os
+     * campos e valores na ordem escrita, para que formatadores reproduzam a
+     * forma original.
+     */
+    literalEstruturado?: { campos: SimboloInterface[]; valores: ConstrutoInterface[] };
 
     constructor(hashArquivo: number, entidadeChamada: ConstrutoInterface, argumentos: ConstrutoInterface[]) {
         this.id = uuidv4();

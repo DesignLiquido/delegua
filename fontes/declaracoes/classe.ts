@@ -4,6 +4,27 @@ import { Declaracao } from './declaracao';
 import { FuncaoDeclaracao } from './funcao';
 import { PropriedadeClasse } from './propriedade-classe';
 
+/**
+ * Membros que toda classe estrangeira (`classe estrangeira`) oferece sem
+ * declaração, com o tipo de cada um. São definidos pela realização que
+ * compila a classe (por exemplo, `Estrutura.tamanhoEmBytes()` em Delégua LLVM
+ * devolve o `sizeof` da estrutura na plataforma alvo).
+ */
+export const MEMBROS_IMPLICITOS_CLASSE_ESTRANGEIRA: { [nomeMembro: string]: string } = {
+    tamanhoEmBytes: 'inteiro',
+};
+
+/**
+ * Tipo de um membro implícito de classe estrangeira, ou `undefined` se a
+ * classe não é estrangeira ou o membro não é implícito.
+ */
+export function tipoMembroImplicito(classe: Classe, nomeMembro: string): string | undefined {
+    if (!classe?.estrangeira || !Object.prototype.hasOwnProperty.call(MEMBROS_IMPLICITOS_CLASSE_ESTRANGEIRA, nomeMembro)) {
+        return undefined;
+    }
+    return MEMBROS_IMPLICITOS_CLASSE_ESTRANGEIRA[nomeMembro];
+}
+
 export class Classe extends Declaracao {
     simbolo: SimboloInterface;
     superClasses: any[];

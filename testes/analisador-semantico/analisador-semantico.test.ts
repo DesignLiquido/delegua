@@ -399,13 +399,51 @@ describe('Analisador semântico', () => {
                 "Atribuição inválida para 'n': é esperado um valor do tipo número. Atual: texto."
             );
             expect(retornoAnalisadorSemantico.diagnosticos[2].mensagem).toBe(
-                "Atribuição inválida para 'v1': é esperado um valor do tipo vetor de texto. Atual: número[]."
+                "Atribuição inválida para 'v1': é esperado um vetor de texto, mas o elemento 1 é do tipo número."
             );
             expect(retornoAnalisadorSemantico.diagnosticos[3].mensagem).toBe(
-                "Atribuição inválida para 'v2': é esperado um valor do tipo vetor de inteiro ou real. Atual: texto[]."
+                "Atribuição inválida para 'v2': é esperado um vetor de inteiro ou real, mas o elemento 1 é do tipo texto."
             );
             expect(retornoAnalisadorSemantico.diagnosticos[4].mensagem).toBe(
                 "Atribuição inválida para 'v3': é esperado um vetor de elementos."
+            );
+        });
+
+        it('Vetores tipados com elementos não literais de tipo compatível ou desconhecido', async () => {
+            const retornoLexador = lexador.mapear(
+                [
+                    'funcao nome(): texto { retorna "a" }',
+                    'var prefixo: texto = "-"',
+                    'var desconhecido = nome()',
+                    'var textos: texto[] = [prefixo, nome(), desconhecido, "fim"]',
+                    'var negativos: inteiro[] = [-1, -2]',
+                    'escreva(textos, negativos)',
+                ],
+                -1
+            );
+
+            const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
+            const retornoAnalisadorSemantico = await analisadorSemantico.analisar(
+                retornoAvaliadorSintatico.declaracoes
+            );
+
+            const mensagens = retornoAnalisadorSemantico.diagnosticos.map((d) => d.mensagem);
+            expect(mensagens.filter((m) => m.includes('Atribuição inválida'))).toEqual([]);
+        });
+
+        it('Vetor tipado com variável de tipo conhecido e incompatível', async () => {
+            const retornoLexador = lexador.mapear(
+                ['var numero: inteiro = 1', 'var textos: texto[] = ["a", numero]', 'escreva(textos)'],
+                -1
+            );
+
+            const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
+            const retornoAnalisadorSemantico = await analisadorSemantico.analisar(
+                retornoAvaliadorSintatico.declaracoes
+            );
+
+            expect(retornoAnalisadorSemantico.diagnosticos.map((d) => d.mensagem)).toContain(
+                "Atribuição inválida para 'textos': é esperado um vetor de texto, mas o elemento 2 é do tipo inteiro."
             );
         });
 
@@ -767,10 +805,10 @@ describe('Analisador semântico', () => {
             expect(retornoAnalisadorSemantico).toBeTruthy();
             expect(retornoAnalisadorSemantico.diagnosticos).toHaveLength(2);
             expect(retornoAnalisadorSemantico.diagnosticos[0].mensagem).toBe(
-                "O valor passado para o parâmetro 'a' (texto) é diferente do esperado pela função (número)."
+                "O parâmetro 'a' da função 'f' espera texto, mas recebeu número."
             );
             expect(retornoAnalisadorSemantico.diagnosticos[1].mensagem).toBe(
-                "O valor passado para o parâmetro 'b' (inteiro) é diferente do esperado pela função (texto)."
+                "O parâmetro 'b' da função 'f' espera inteiro, mas recebeu texto."
             );
         });
 
@@ -2077,7 +2115,7 @@ describe('Analisador semântico', () => {
                 const retornoLexador = lexador.mapear(
                     [
                         'classe Pessoa {',
-                        '    var nome: texto',
+                        '    nome: texto',
                         '    construtor(n: texto) {',
                         '        isto.nome = n',
                         '    }',
@@ -2088,6 +2126,7 @@ describe('Analisador semântico', () => {
                     -1
                 );
                 const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
+                expect(retornoAvaliadorSintatico.erros).toEqual([]);
                 const retornoAnalisadorSemantico = await analisadorSemantico.analisar(
                     retornoAvaliadorSintatico.declaracoes
                 );

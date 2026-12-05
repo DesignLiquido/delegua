@@ -2,6 +2,7 @@
     AcessoIndiceVariavel,
     AcessoMetodo,
     AcessoMetodoOuPropriedade,
+    AcessoPropriedade,
     Agrupamento,
     ArgumentoReferenciaFuncao,
     AjudaComoConstruto,
@@ -9,6 +10,8 @@
     Atribuir,
     Binario,
     Chamada,
+    DefinirValor,
+    Dicionario,
     FormatacaoEscrita,
     FuncaoConstruto,
     Leia,
@@ -17,6 +20,7 @@
     ReferenciaFuncao,
     TipoDe,
     Dupla,
+    Unario,
     Variavel,
     Vetor,
 } from '../construtos';
@@ -40,6 +44,7 @@ import {
     Se,
     Tente,
     Var,
+    tipoMembroImplicito,
 } from '../declaracoes';
 import { ParametroInterface, SimboloInterface } from '../interfaces';
 import { ConstrutoInterface } from '../interfaces/construtos/construto-interface';
@@ -50,6 +55,7 @@ import { buscarRetornos } from '../avaliador-sintatico/comum';
 import { MicroAvaliadorSintatico } from '../avaliador-sintatico/micro-avaliador-sintatico';
 import { MicroLexador } from '../lexador/micro-lexador';
 import { AnalisadorSemanticoBase, tiposNumericosPrimitivos } from './analisador-semantico-base';
+import { criarClassesNativas } from './classes-nativas';
 import { EscopoVariavel } from './escopo-variavel';
 import { FuncaoHipoteticaInterface } from './funcao-hipotetica-interface';
 import { GerenciadorEscopos } from './gerenciador-escopos';
@@ -118,9 +124,13 @@ export class AnalisadorSemantico extends AnalisadorSemanticoBase {
                 imutavel: true,
                 valor: undefined,
                 inicializada: true,
-                usada: false,
+                // Nomes importados para re-exportação são usados por quem importa este módulo.
+                usada: declaracao.paraReexportacao === true,
                 hashArquivo: declaracao.simboloTudo.hashArquivo,
                 linha: declaracao.simboloTudo.linha,
+                colunaInicio: declaracao.simboloTudo.colunaInicio,
+                colunaFim: declaracao.simboloTudo.colunaFim,
+                importada: true,
             });
             return;
         }
@@ -132,9 +142,12 @@ export class AnalisadorSemantico extends AnalisadorSemanticoBase {
                 imutavel: true,
                 valor: undefined,
                 inicializada: true,
-                usada: false,
+                usada: declaracao.paraReexportacao === true,
                 hashArquivo: simboloImportado.hashArquivo,
                 linha: simboloImportado.linha,
+                colunaInicio: simboloImportado.colunaInicio,
+                colunaFim: simboloImportado.colunaFim,
+                importada: true,
             });
         }
     }
@@ -151,35 +164,38 @@ export class AnalisadorSemantico extends AnalisadorSemanticoBase {
         }
     }
 
+    /**
+     * Verifica os elementos de um vetor literal atribuído a `inteiro[]` ou `texto[]`.
+     * Só aponta elementos cujo tipo é conhecido e incompatível: variáveis,
+     * chamadas e acessos de tipo desconhecido não são tratados como erro.
+     */
+    private verificarElementosVetor(declaracao: Var | Const, vetor: Vetor): void {
+        const esperado =
+            declaracao.tipo === 'inteiro[]'
+                ? { tipos: tiposNumericosPrimitivos, descricao: 'inteiro ou real' }
+                : declaracao.tipo === 'texto[]'
+                  ? { tipos: ['texto'], descricao: 'texto' }
+                  : null;
+        if (!esperado) return;
+
+        for (const [indice, elemento] of vetor.elementos.entries()) {
+            const tipoElemento = this.obterTipoExpressao(elemento);
+            if (!tipoElemento || tipoElemento === 'qualquer' || esperado.tipos.includes(tipoElemento)) {
+                continue;
+            }
+            this.erro(
+                declaracao.simbolo,
+                `Atribuição inválida para '${declaracao.simbolo.lexema}': é esperado um vetor de ${esperado.descricao}, mas o elemento ${indice + 1} é do tipo ${tipoElemento}.`
+            );
+            return;
+        }
+    }
+
     verificarTipoAtribuido(declaracao: Var | Const) {
         if (declaracao.tipo) {
             if (['vetor', 'qualquer[]', 'inteiro[]', 'texto[]'].includes(declaracao.tipo)) {
                 if (declaracao.inicializador instanceof Vetor) {
-                    const vetor = declaracao.inicializador as Vetor;
-                    const vetorSemSeparadores = vetor.elementos;
-
-                    if (declaracao.tipo === 'inteiro[]') {
-                        const apenasValores = vetorSemSeparadores.find(
-                            (v) => typeof v?.valor !== 'number'
-                        );
-                        if (apenasValores) {
-                            this.erro(
-                                declaracao.simbolo,
-                                `Atribuição inválida para '${declaracao.simbolo.lexema}': é esperado um valor do tipo vetor de inteiro ou real. Atual: ${vetor.tipo}.`
-                            );
-                        }
-                    }
-                    if (declaracao.tipo === 'texto[]') {
-                        const apenasValores = vetorSemSeparadores.find(
-                            (v) => typeof v?.valor !== 'string'
-                        );
-                        if (apenasValores) {
-                            this.erro(
-                                declaracao.simbolo,
-                                `Atribuição inválida para '${declaracao.simbolo.lexema}': é esperado um valor do tipo vetor de texto. Atual: ${vetor.tipo}.`
-                            );
-                        }
-                    }
+                    this.verificarElementosVetor(declaracao, declaracao.inicializador as Vetor);
                 } else if (declaracao.inicializador instanceof Chamada) {
                     // Chamadas de método/função podem retornar vetores.
                     // A validação detalhada é feita em tempo de execução.
@@ -309,14 +325,16 @@ export class AnalisadorSemantico extends AnalisadorSemanticoBase {
             if (parametro.tipoDado === 'texto' && tipoArgumento !== 'texto') {
                 this.erro(
                     simboloFuncao,
-                    `O valor passado para o parâmetro '${parametro.nome.lexema}' (${parametro.tipoDado}) é diferente do esperado pela função (${tipoArgumento}).`
+                    `O parâmetro '${parametro.nome.lexema}' da função '${simboloFuncao.lexema}' espera ${parametro.tipoDado}, mas recebeu ${tipoArgumento}.`,
+                    'SEMANTICO_FUNCAO_PARAMETROS_INVALIDOS'
                 );
             } else if (tiposNumericosPrimitivos.includes(parametro.tipoDado)) {
                 // Delégua pode trabalhar com conversões implícitas entre tipos numéricos.
                 if (!tiposNumericosPrimitivos.includes(tipoArgumento)) {
                     this.erro(
                         simboloFuncao,
-                        `O valor passado para o parâmetro '${parametro.nome.lexema}' (${parametro.tipoDado}) é diferente do esperado pela função (${tipoArgumento}).`
+                        `O parâmetro '${parametro.nome.lexema}' da função '${simboloFuncao.lexema}' espera ${parametro.tipoDado}, mas recebeu ${tipoArgumento}.`,
+                        'SEMANTICO_FUNCAO_PARAMETROS_INVALIDOS'
                     );
                 }
             }
@@ -648,6 +666,56 @@ export class AnalisadorSemantico extends AnalisadorSemanticoBase {
     override visitarExpressaoAcessoIndiceVariavel(expressao: AcessoIndiceVariavel): Promise<any> {
         this.marcarVariaveisUsadasEmExpressao(expressao.entidadeChamada);
         this.marcarVariaveisUsadasEmExpressao(expressao.indice);
+        return Promise.resolve();
+    }
+
+    /*
+     * Construtos usados como instrução (por exemplo, `isto.nome = valor`, `contador++`
+     * ou `objeto.metodo` sem chamada): as variáveis neles referenciadas contam como usadas.
+     */
+
+    override visitarExpressaoDefinirValor(expressao: DefinirValor): Promise<any> {
+        this.marcarVariaveisUsadasEmExpressao(expressao);
+        return Promise.resolve();
+    }
+
+    override visitarExpressaoUnaria(expressao: Unario): Promise<any> {
+        this.marcarVariaveisUsadasEmExpressao(expressao);
+        return Promise.resolve();
+    }
+
+    override visitarExpressaoBinaria(expressao: Binario): Promise<any> {
+        this.marcarVariaveisUsadasEmExpressao(expressao);
+        return Promise.resolve();
+    }
+
+    override visitarExpressaoLogica(expressao: Logico): Promise<any> {
+        this.marcarVariaveisUsadasEmExpressao(expressao);
+        return Promise.resolve();
+    }
+
+    override visitarExpressaoAgrupamento(expressao: Agrupamento): Promise<any> {
+        this.marcarVariaveisUsadasEmExpressao(expressao);
+        return Promise.resolve();
+    }
+
+    override visitarExpressaoVetor(expressao: Vetor): Promise<any> {
+        this.marcarVariaveisUsadasEmExpressao(expressao);
+        return Promise.resolve();
+    }
+
+    override visitarExpressaoDicionario(expressao: Dicionario): Promise<any> {
+        this.marcarVariaveisUsadasEmExpressao(expressao);
+        return Promise.resolve();
+    }
+
+    override visitarExpressaoAcessoMetodo(expressao: AcessoMetodo): Promise<any> {
+        this.marcarVariaveisUsadasEmExpressao(expressao);
+        return Promise.resolve();
+    }
+
+    override visitarExpressaoAcessoPropriedade(expressao: AcessoPropriedade): Promise<any> {
+        this.marcarVariaveisUsadasEmExpressao(expressao);
         return Promise.resolve();
     }
 
@@ -1490,8 +1558,7 @@ export class AnalisadorSemantico extends AnalisadorSemanticoBase {
         this.verificarTipoAtribuido(declaracao);
 
         if (declaracao.tipoExplicito && declaracao.tipo) {
-            const tipoBase = declaracao.tipo.replace('[]', '');
-            this.gerenciadorEscopos.marcarComoUsada(tipoBase);
+            this.marcarTipoComoUsado(declaracao.tipo);
         }
 
         if (declaracao.inicializador) {
@@ -1518,6 +1585,8 @@ export class AnalisadorSemantico extends AnalisadorSemanticoBase {
             usada: false,
             hashArquivo: declaracao.simbolo.hashArquivo,
             linha: declaracao.simbolo.linha,
+            colunaInicio: declaracao.simbolo.colunaInicio,
+            colunaFim: declaracao.simbolo.colunaFim,
         });
 
         // TODO: Verificar inicializador.
@@ -1529,8 +1598,7 @@ export class AnalisadorSemantico extends AnalisadorSemanticoBase {
         this.verificarTipoAtribuido(declaracao);
 
         if (declaracao.tipoExplicito && declaracao.tipoOriginal) {
-            const tipoBase = declaracao.tipoOriginal.replace('[]', '');
-            this.gerenciadorEscopos.marcarComoUsada(tipoBase);
+            this.marcarTipoComoUsado(declaracao.tipoOriginal);
         }
 
         if (declaracao.inicializador) {
@@ -1641,6 +1709,8 @@ export class AnalisadorSemantico extends AnalisadorSemanticoBase {
             usada: false,
             hashArquivo: declaracao.simbolo.hashArquivo,
             linha: declaracao.simbolo.linha,
+            colunaInicio: declaracao.simbolo.colunaInicio,
+            colunaFim: declaracao.simbolo.colunaFim,
         };
 
         const declaradaComSucesso = this.gerenciadorEscopos.declarar(
@@ -1743,7 +1813,11 @@ export class AnalisadorSemantico extends AnalisadorSemanticoBase {
         const classeDef = this.classesRegistradas.get(tipoObjeto);
         if (!classeDef) return;
 
-        // Busca o membro na classe e em toda a hierarquia de superclasses
+        // Busca o membro na classe e em toda a hierarquia de superclasses.
+        // Uma superclasse desconhecida (por exemplo, importada de um módulo que não
+        // pôde ser resolvido) pode conter o membro: nesse caso, não há como afirmar
+        // que ele não existe.
+        let hierarquiaIncompleta = false;
         const encontrarMembroNaHierarquia = (classe: Classe): any => {
             const encontrado =
                 classe.metodos.find((m) => m.simbolo.lexema === nomeMembro) ??
@@ -1754,12 +1828,20 @@ export class AnalisadorSemantico extends AnalisadorSemanticoBase {
                 if (pai) {
                     const membroPai = encontrarMembroNaHierarquia(pai);
                     if (membroPai) return membroPai;
+                } else {
+                    hierarquiaIncompleta = true;
                 }
             }
             return undefined;
         };
 
         const membro = encontrarMembroNaHierarquia(classeDef);
+        if (!membro && hierarquiaIncompleta) {
+            return;
+        }
+        if (!membro && tipoMembroImplicito(classeDef, nomeMembro)) {
+            return;
+        }
         if (!membro) {
             const mensagemErro = `Método não encontrado na classe '${tipoObjeto}': ${nomeMembro}.`;
             this.erro(expressao.simbolo, mensagemErro, 'SEMANTICO_METODO_NAO_ENCONTRADO');
@@ -1817,17 +1899,22 @@ export class AnalisadorSemantico extends AnalisadorSemanticoBase {
         this.classesDeclaradas.add(declaracao.simbolo.lexema);
         this.classesRegistradas.set(declaracao.simbolo.lexema, declaracao);
 
-        // Marca tipos usados em anotações de propriedades e parâmetros de métodos como usados.
+        // Superclasses, interfaces implementadas e tipos usados em anotações de
+        // propriedades e métodos contam como uso dos nomes correspondentes.
+        for (const superClasse of declaracao.superClasses) {
+            const nomeSuperclasse = superClasse?.simbolo?.lexema;
+            if (nomeSuperclasse) this.gerenciadorEscopos.marcarComoUsada(nomeSuperclasse);
+        }
+        for (const interfaceImplementada of declaracao.implementa || []) {
+            this.gerenciadorEscopos.marcarComoUsada(interfaceImplementada.lexema);
+        }
         for (const propriedade of declaracao.propriedades) {
-            const tipoBase = propriedade.tipo?.replace('[]', '');
-            if (tipoBase) this.gerenciadorEscopos.marcarComoUsada(tipoBase);
+            this.marcarTipoComoUsado(propriedade.tipo);
         }
         for (const metodo of declaracao.metodos) {
-            const tipoRetorno = metodo.funcao.tipo?.replace('[]', '');
-            if (tipoRetorno) this.gerenciadorEscopos.marcarComoUsada(tipoRetorno);
+            this.marcarTipoComoUsado(metodo.funcao.tipo);
             for (const parametro of metodo.funcao.parametros) {
-                const tipoBase = parametro.tipoDado?.replace('[]', '');
-                if (tipoBase) this.gerenciadorEscopos.marcarComoUsada(tipoBase);
+                this.marcarTipoComoUsado(parametro.tipoDado);
             }
         }
 
@@ -1884,9 +1971,13 @@ export class AnalisadorSemantico extends AnalisadorSemanticoBase {
             this.erro(declaracao.simbolo, 'Função não pode ter mais de 255 parâmetros.');
         }
 
+        for (const parametro of declaracao.funcao.parametros) {
+            this.marcarTipoComoUsado(parametro.tipoDado);
+        }
+
         let tipoRetornoFuncao = declaracao.funcao.tipo;
         if (tipoRetornoFuncao) {
-            this.gerenciadorEscopos.marcarComoUsada(tipoRetornoFuncao);
+            this.marcarTipoComoUsado(tipoRetornoFuncao);
 
             if (!['vazio', 'qualquer'].includes(tipoRetornoFuncao)) {
                 if (declaracao.funcao.corpo.length === 0) {
@@ -1998,6 +2089,17 @@ export class AnalisadorSemantico extends AnalisadorSemanticoBase {
         return Promise.resolve();
     }
 
+    /**
+     * Marca como usados os nomes que aparecem em uma anotação de tipo,
+     * inclusive em vetores (`Tipo[]`) e tipos compostos (`dicionário<texto, Tipo>`).
+     */
+    protected marcarTipoComoUsado(tipo: string | undefined | null): void {
+        if (!tipo) return;
+        for (const nome of tipo.match(/[A-Za-z_À-ÿ][\wÀ-ÿ]*/g) || []) {
+            this.gerenciadorEscopos.marcarComoUsada(nome);
+        }
+    }
+
     verificarVariaveisNaoUsadas(): void {
         const naoUsadas = this.gerenciadorEscopos.obterVariaveisNaoUsadas();
 
@@ -2020,16 +2122,35 @@ export class AnalisadorSemantico extends AnalisadorSemanticoBase {
                     linha: variavel.linha,
                     tipo: variavel.tipo,
                     hashArquivo: variavel.hashArquivo,
+                    colunaInicio: variavel.colunaInicio,
+                    colunaFim: variavel.colunaFim,
                 } as SimboloInterface,
-                `Variável '${variavel.nome}' foi declarada mas nunca usada.`
+                variavel.importada
+                    ? `Importação '${variavel.nome}' nunca é usada.`
+                    : `Variável '${variavel.nome}' foi declarada mas nunca usada.`,
+                'SEMANTICO_VARIAVEL_NAO_UTILIZADA'
             );
         }
     }
 
     async analisar(declaracoes: Declaracao[]): Promise<RetornoAnalisadorSemanticoInterface> {
         this.gerenciadorEscopos = new GerenciadorEscopos();
-        this.classesDeclaradas = new Set<string>(this.classesExternasRegistradas.keys());
-        this.classesRegistradas = new Map<string, Classe>(this.classesExternasRegistradas);
+        // Classes nativas primeiro: classes externas de mesmo nome prevalecem, exceto
+        // marcadores sem membros (ferramentas registram, por exemplo, uma classe
+        // `Excecao` vazia só para que ela seja aceita como superclasse).
+        const classesConhecidas = new Map<string, Classe>(
+            criarClassesNativas().map((classe) => [classe.simbolo.lexema, classe] as [string, Classe])
+        );
+        for (const [nome, classe] of this.classesExternasRegistradas) {
+            const ehMarcadorSemMembros =
+                !(classe.metodos?.length) && !(classe.propriedades?.length) && !classe.superClasse;
+            if (classesConhecidas.has(nome) && ehMarcadorSemMembros) {
+                continue;
+            }
+            classesConhecidas.set(nome, classe);
+        }
+        this.classesDeclaradas = new Set<string>(classesConhecidas.keys());
+        this.classesRegistradas = classesConhecidas;
         this.funcoesImportadasDeTestes = new Set<string>();
         this.classeAtualEmAnalise = null;
         this.atual = 0;

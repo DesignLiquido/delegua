@@ -563,9 +563,23 @@ export class FormatadorDelegua implements VisitanteDeleguaInterface {
     }
 
     visitarDeclaracaoImportar(declaracao: Importar) {
-        this.codigoFormatado += `${' '.repeat(this.indentacaoAtual)}importar(`;
+        const indentacao = ' '.repeat(this.indentacaoAtual);
+        const elementos = declaracao.elementosImportacao || [];
+        if (!declaracao.simboloTudo && elementos.length === 0) {
+            this.codigoFormatado += `${indentacao}importar(`;
+            this.formatarDeclaracaoOuConstruto(declaracao.caminho);
+            this.codigoFormatado += `)`;
+            return;
+        }
+
+        this.codigoFormatado += declaracao.simboloTudo
+            ? `${indentacao}importar tudo como ${declaracao.simboloTudo.lexema} de `
+            : `${indentacao}importar { ${elementos.map((e) => e.lexema).join(', ')} } de `;
         this.formatarDeclaracaoOuConstruto(declaracao.caminho);
-        this.codigoFormatado += `)`;
+        if (declaracao.paraReexportacao) {
+            this.codigoFormatado += ` para re-exportacao`;
+        }
+        this.codigoFormatado += this.quebraLinha;
     }
 
     visitarDeclaracaoPara(declaracao: Para): any {
@@ -816,6 +830,21 @@ export class FormatadorDelegua implements VisitanteDeleguaInterface {
     }
 
     visitarExpressaoDeChamada(expressao: Chamada) {
+        // `retorna { campo: valor }`: reproduz a forma escrita, não a construção.
+        if (expressao.literalEstruturado) {
+            const { campos, valores } = expressao.literalEstruturado;
+            this.codigoFormatado += `{`;
+            for (let i = 0; i < campos.length; i++) {
+                this.codigoFormatado += `${campos[i].lexema}: `;
+                this.formatarDeclaracaoOuConstruto(valores[i]);
+                if (i < campos.length - 1) {
+                    this.codigoFormatado += `, `;
+                }
+            }
+            this.codigoFormatado += `}`;
+            return;
+        }
+
         this.formatarDeclaracaoOuConstruto(expressao.entidadeChamada);
         this.codigoFormatado += '(';
         for (let argumento of expressao.argumentos) {

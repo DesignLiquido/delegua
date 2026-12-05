@@ -37,7 +37,7 @@ export const TABELA_AVISOS_SEMANTICOS: EntradaTabelaDiagnosticoSemanticoInterfac
     {
         codigoDiagnostico: 'SEMANTICO_VARIAVEL_NAO_UTILIZADA',
         descricao: 'Variavel declarada e nao utilizada.',
-        padroesMensagem: [/nao utilizada/i, /n(?:ao|\u00e3o) utilizada/i],
+        padroesMensagem: [/nao utilizada/i, /n(?:ao|\u00e3o) utilizada/i, /nunca (?:\u00e9 )?usada/i],
     },
     {
         codigoDiagnostico: 'SEMANTICO_AVISO_GENERICO',

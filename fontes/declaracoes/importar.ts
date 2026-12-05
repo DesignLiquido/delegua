@@ -11,6 +11,11 @@ export class Importar extends Declaracao {
     simboloTudo: SimboloInterface | null = null;
     elementosImportacao: SimboloInterface[] = [];
     elementosImportacaoComo: { elemento: SimboloInterface; alias: SimboloInterface }[] = [];
+    /**
+     * `importar { ... } de "caminho" para re-exportacao`: os nomes são importados
+     * para que outros módulos os importem deste, e não precisam ser usados aqui.
+     */
+    paraReexportacao: boolean = false;
 
     constructor(caminho: ConstrutoInterface) {
         super(caminho.linha, caminho.hashArquivo);
@@ -22,6 +27,6 @@ export class Importar extends Declaracao {
     }
 
     paraTexto(): string {
-        return `<importar caminho=${this.caminho.valor} />`;
+        return `<importar caminho=${this.caminho.valor}${this.paraReexportacao ? ' paraReexportacao' : ''} />`;
     }
 }

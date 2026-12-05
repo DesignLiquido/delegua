@@ -205,7 +205,8 @@ export abstract class AnalisadorSemanticoBase implements AnalisadorSemanticoInte
                     if (parametro.tipoDado === 'texto' && tipoArgumento !== 'texto') {
                         this.erro(
                             simboloFuncao,
-                            `O valor passado para o parâmetro '${parametro.nome.lexema}' (${parametro.tipoDado}) é diferente do esperado pela função (${tipoArgumento}).`
+                            `O parâmetro '${parametro.nome.lexema}' da função '${simboloFuncao.lexema}' espera ${parametro.tipoDado}, mas recebeu ${tipoArgumento}.`,
+                            'SEMANTICO_FUNCAO_PARAMETROS_INVALIDOS'
                         );
                     } else if (tiposNumericosPrimitivos.includes(parametro.tipoDado)) {
                         // Delegua suporta conversões implícitas entre tipos numéricos, mas não
@@ -213,7 +214,8 @@ export abstract class AnalisadorSemanticoBase implements AnalisadorSemanticoInte
                         if (!tiposNumericosPrimitivos.includes(tipoArgumento)) {
                             this.erro(
                                 simboloFuncao,
-                                `O valor passado para o parâmetro '${parametro.nome.lexema}' (${parametro.tipoDado}) é diferente do esperado pela função (${tipoArgumento}).`
+                                `O parâmetro '${parametro.nome.lexema}' da função '${simboloFuncao.lexema}' espera ${parametro.tipoDado}, mas recebeu ${tipoArgumento}.`,
+                                'SEMANTICO_FUNCAO_PARAMETROS_INVALIDOS'
                             );
                         }
                     }
@@ -252,6 +254,25 @@ export abstract class AnalisadorSemanticoBase implements AnalisadorSemanticoInte
         if (expressao instanceof Leia) {
             // leia() sempre retorna texto
             return 'texto';
+        }
+
+        if (expressao instanceof Unario) {
+            switch (expressao.operador?.tipo) {
+                case 'ADICAO':
+                case 'SUBTRACAO':
+                case 'INCREMENTAR':
+                case 'DECREMENTAR':
+                case 'BIT_NOT': {
+                    const tipoOperando = this.obterTipoExpressao(expressao.operando);
+                    return tipoOperando && tiposNumericosPrimitivos.includes(tipoOperando)
+                        ? tipoOperando
+                        : null;
+                }
+                case 'NEGACAO':
+                case 'NAO':
+                    return 'lógico';
+            }
+            return null;
         }
 
         return null;
@@ -380,7 +401,82 @@ export abstract class AnalisadorSemanticoBase implements AnalisadorSemanticoInte
             return;
         }
 
-        // TODO: Adicionar outros tipos de expressões conforme necessário.
+        if (expressao instanceof Vetor) {
+            for (const elemento of expressao.elementos) {
+                this.marcarVariaveisUsadasEmExpressao(elemento);
+            }
+            return;
+        }
+
+        if (expressao instanceof Dicionario) {
+            for (const chave of expressao.chaves || []) {
+                this.marcarVariaveisUsadasEmExpressao(chave);
+            }
+            for (const valor of expressao.valores || []) {
+                this.marcarVariaveisUsadasEmExpressao(valor);
+            }
+            return;
+        }
+
+        if (expressao instanceof DefinirValor) {
+            this.marcarVariaveisUsadasEmExpressao(expressao.objeto);
+            this.marcarVariaveisUsadasEmExpressao(expressao.valor);
+            return;
+        }
+
+        if (expressao instanceof AtribuicaoPorIndice) {
+            this.marcarVariaveisUsadasEmExpressao(expressao.objeto);
+            this.marcarVariaveisUsadasEmExpressao(expressao.indice);
+            this.marcarVariaveisUsadasEmExpressao(expressao.valor);
+            return;
+        }
+
+        if (expressao instanceof Atribuir) {
+            // Atribuir a uma variável não é usá-la; atribuir a um índice ou propriedade é.
+            if (!(expressao.alvo instanceof Variavel)) {
+                this.marcarVariaveisUsadasEmExpressao(expressao.alvo);
+            }
+            this.marcarVariaveisUsadasEmExpressao(expressao.valor);
+            return;
+        }
+
+        this.marcarVariaveisUsadasPorVarredura(expressao, new Set<object>());
+    }
+
+    /**
+     * Marca como usadas as variáveis referenciadas em qualquer construto ou
+     * declaração sem tratamento específico em `marcarVariaveisUsadasEmExpressao`
+     * (funções anônimas, tuplas etc.), percorrendo suas propriedades.
+     * Apenas marca uso: não verifica existência nem tipos.
+     */
+    private marcarVariaveisUsadasPorVarredura(no: unknown, visitados: Set<object>): void {
+        if (!no || typeof no !== 'object' || visitados.has(no as object)) {
+            return;
+        }
+        visitados.add(no as object);
+
+        if (Array.isArray(no)) {
+            for (const item of no) {
+                this.marcarVariaveisUsadasPorVarredura(item, visitados);
+            }
+            return;
+        }
+
+        if (no instanceof Variavel) {
+            this.gerenciadorEscopos.marcarComoUsada(no.simbolo.lexema);
+            return;
+        }
+
+        // Apenas nós da árvore (construtos e declarações) são percorridos.
+        if (typeof (no as any).aceitar !== 'function') {
+            return;
+        }
+
+        for (const valor of Object.values(no as object)) {
+            if (valor && typeof valor === 'object') {
+                this.marcarVariaveisUsadasPorVarredura(valor, visitados);
+            }
+        }
     }
 
     /**

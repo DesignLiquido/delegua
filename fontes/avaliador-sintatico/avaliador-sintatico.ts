@@ -97,6 +97,7 @@ import {
     TendoComo,
     Tente,
     Var,
+    tipoMembroImplicito,
 } from '../declaracoes';
 import { RetornoAvaliadorSintaticoInterface } from '../interfaces/retornos/retorno-avaliador-sintatico-interface';
 import { RetornoLexadorInterface } from '../interfaces/retornos/retorno-lexador-interface';
@@ -186,6 +187,11 @@ export class AvaliadorSintatico
     erros: ErroAvaliadorSintatico[] = [];
     tiposDefinidosEmCodigo: { [nomeTipo: string]: Declaracao } = {};
     interfacesDeclaradas: { [nomeInterface: string]: InterfaceDeclaracao } = {};
+    /**
+     * Tipos de retorno declarados das funções e métodos em análise, do mais
+     * externo ao mais interno. Usado por `retorna { campo: valor }`.
+     */
+    protected pilhaTiposRetorno: string[] = [];
     tiposDefinidosPorBibliotecas: {
         [nomeTipo: string]: ClasseDeModulo;
     } = {};
@@ -202,6 +208,8 @@ export class AvaliadorSintatico
     performance: boolean;
     superclasseAtual: string | undefined;
     metodosClasseAtualEmAnalise: FuncaoDeclaracao[] | undefined;
+    /** Nome da classe cujo corpo está em análise. */
+    protected nomeClasseAtualEmAnalise: string | undefined;
     propriedadesClasseAtualEmAnalise: PropriedadeClasse[] | undefined;
     intuirTipoQualquerParaIdentificadores: boolean;
     emAjuda: boolean;
@@ -456,7 +464,7 @@ export class AvaliadorSintatico
             case tiposDeSimbolos.IDENTIFICADOR:
                 const simboloIdentificador: SimboloInterface = this.avancarEDevolverAnterior();
                 let tipoOperando: string;
-                if (simboloIdentificador.lexema in this.tiposDefinidosEmCodigo) {
+                if (this.ehTipoDefinidoEmCodigo(simboloIdentificador.lexema)) {
                     tipoOperando = simboloIdentificador.lexema;
                 } else {
                     tipoOperando = this.pilhaEscopos.obterTipoVariavelPorNome(
@@ -914,7 +922,7 @@ export class AvaliadorSintatico
                         simboloIdentificador.lexema,
                         new InformacaoElementoSintatico(simboloIdentificador.lexema, 'qualquer')
                     );
-                } else if (simboloIdentificador.lexema in this.tiposDefinidosEmCodigo) {
+                } else if (this.ehTipoDefinidoEmCodigo(simboloIdentificador.lexema)) {
                     tipoOperando = simboloIdentificador.lexema;
                 } else {
                     try {
@@ -2889,6 +2897,44 @@ export class AvaliadorSintatico
     }
 
     /**
+     * Consome o sufixo `para re-exportacao` de uma importação, se presente na
+     * mesma linha do caminho do módulo (um `para` na linha seguinte é um laço).
+     * Aceita `re-exportacao`, `re-exportação`, `reexportacao` e `reexportação`.
+     * @returns Se o sufixo estava presente.
+     */
+    protected consumirSufixoReexportacao(simboloCaminho: SimboloInterface): boolean {
+        const simboloPara = this.simbolos[this.atual];
+        if (simboloPara?.tipo !== tiposDeSimbolos.PARA || simboloPara.linha !== simboloCaminho?.linha) {
+            return false;
+        }
+
+        const ehExportacao = (simbolo: SimboloInterface | undefined) =>
+            simbolo?.tipo === tiposDeSimbolos.IDENTIFICADOR && ['exportacao', 'exportação'].includes(simbolo.lexema);
+        const primeiro = this.simbolos[this.atual + 1];
+        const segundo = this.simbolos[this.atual + 2];
+        const terceiro = this.simbolos[this.atual + 3];
+
+        if (
+            primeiro?.tipo === tiposDeSimbolos.IDENTIFICADOR &&
+            ['reexportacao', 'reexportação'].includes(primeiro.lexema)
+        ) {
+            this.atual += 2;
+            return true;
+        }
+        if (
+            primeiro?.tipo === tiposDeSimbolos.IDENTIFICADOR &&
+            primeiro.lexema === 're' &&
+            segundo?.tipo === tiposDeSimbolos.SUBTRACAO &&
+            ehExportacao(terceiro)
+        ) {
+            this.atual += 4;
+            return true;
+        }
+
+        throw this.erro(simboloPara, "Esperado 're-exportacao' após 'para' em declaração de importação.");
+    }
+
+    /**
      * O símbolo é emitido aqui para fins de formatação, mas este método é
      * sobrescrito em `delegua-node`.
      * @returns {Importar} Uma declaração `Importar`.
@@ -2963,6 +3009,7 @@ export class AvaliadorSintatico
         }
 
         const importar = new Importar(construtoCaminhoModulo);
+        importar.paraReexportacao = this.consumirSufixoReexportacao(this.simbolos[this.atual - 1]);
         if (identificadorDeTudo !== null) {
             importar.simboloTudo = identificadorDeTudo;
             this.pilhaEscopos.definirInformacoesVariavel(
@@ -3222,13 +3269,176 @@ export class AvaliadorSintatico
         );
     }
 
+    /**
+     * Analisa o bloco de uma função ou método registrando o tipo de retorno
+     * declarado, para `retorna { campo: valor }`.
+     */
+    protected async blocoComTipoRetorno(tipoRetorno: string): Promise<Declaracao[]> {
+        this.pilhaTiposRetorno.push(tipoRetorno);
+        try {
+            return await this.blocoEscopo();
+        } finally {
+            this.pilhaTiposRetorno.pop();
+        }
+    }
+
+    /**
+     * Classe que a função em análise declara devolver, quando o tipo de retorno
+     * tem nome de classe (inicial maiúscula). A classe pode não ser conhecida
+     * ainda (por exemplo, importada sem resolução de módulos).
+     */
+    protected tipoRetornoClasseAtual(): string | undefined {
+        const tipo = this.pilhaTiposRetorno[this.pilhaTiposRetorno.length - 1];
+        if (!tipo || !/^[A-ZÀ-Ý]/.test(tipo) || tipo.endsWith('[]')) {
+            return undefined;
+        }
+        const declaracao = this.tiposDefinidosEmCodigo[tipo];
+        if (declaracao !== undefined && !(declaracao instanceof Classe)) {
+            return undefined;
+        }
+        return tipo;
+    }
+
+    /**
+     * `retorna {` inicia um retorno estruturado quando a função devolve uma
+     * classe e o bloco é vazio ou começa com `identificador:`. Do contrário,
+     * `{` segue sendo um dicionário.
+     */
+    protected iniciaRetornoEstruturado(): boolean {
+        if (this.simbolos[this.atual]?.tipo !== tiposDeSimbolos.CHAVE_ESQUERDA || !this.tipoRetornoClasseAtual()) {
+            return false;
+        }
+        let indice = this.atual + 1;
+        while (this.simbolos[indice]?.tipo === tiposDeSimbolos.COMENTARIO) {
+            indice++;
+        }
+        const primeiro = this.simbolos[indice];
+        if (primeiro?.tipo === tiposDeSimbolos.CHAVE_DIREITA) {
+            return true;
+        }
+        return (
+            primeiro?.tipo === tiposDeSimbolos.IDENTIFICADOR &&
+            this.simbolos[indice + 1]?.tipo === tiposDeSimbolos.DOIS_PONTOS
+        );
+    }
+
+    /**
+     * `retorna { campo: valor, ... }` em função que devolve a classe `T` é a
+     * construção `T(...)`. Os valores são passados ao construtor pelos nomes
+     * dos seus parâmetros quando a classe é conhecida; sem construtor conhecido,
+     * na ordem escrita.
+     */
+    protected async construtoRetornoEstruturado(): Promise<Chamada> {
+        const nomeClasse = this.tipoRetornoClasseAtual() as string;
+        const simboloAbertura = this.consumir(tiposDeSimbolos.CHAVE_ESQUERDA, "Esperado '{'.");
+        const campos: SimboloInterface[] = [];
+        const valores: ConstrutoInterface[] = [];
+
+        this.pularComentarios();
+        while (!this.verificarSeSimboloAtualEIgualA(tiposDeSimbolos.CHAVE_DIREITA)) {
+            const campo = this.consumir(
+                tiposDeSimbolos.IDENTIFICADOR,
+                `Esperado nome de campo de '${nomeClasse}' no retorno estruturado.`
+            );
+            if (campos.some((c) => c.lexema === campo.lexema)) {
+                throw this.erro(campo, `Campo '${campo.lexema}' repetido no retorno estruturado.`);
+            }
+            this.consumir(tiposDeSimbolos.DOIS_PONTOS, "Esperado ':' entre campo e valor.");
+            this.pularComentarios();
+            campos.push(campo);
+            valores.push(await this.atribuir());
+            this.pularComentarios();
+            if (!this.verificarTipoSimboloAtual(tiposDeSimbolos.CHAVE_DIREITA)) {
+                this.consumir(tiposDeSimbolos.VIRGULA, 'Esperado vírgula antes do próximo campo.');
+            }
+            this.pularComentarios();
+        }
+
+        const argumentos = this.ordenarArgumentosRetornoEstruturado(nomeClasse, campos, valores);
+        const simboloClasse: SimboloInterface = {
+            ...simboloAbertura,
+            tipo: tiposDeSimbolos.IDENTIFICADOR,
+            lexema: nomeClasse,
+            literal: null,
+        };
+        const chamada = new Chamada(
+            this.hashArquivo,
+            new Variavel(this.hashArquivo, simboloClasse, nomeClasse),
+            argumentos
+        );
+        chamada.tipo = nomeClasse;
+        chamada.literalEstruturado = { campos, valores };
+        return chamada;
+    }
+
+    protected ordenarArgumentosRetornoEstruturado(
+        nomeClasse: string,
+        campos: SimboloInterface[],
+        valores: ConstrutoInterface[]
+    ): ConstrutoInterface[] {
+        const classe = this.tiposDefinidosEmCodigo[nomeClasse];
+        // Um método que devolve a própria classe ainda não a tem registrada:
+        // usa os métodos já analisados (o construtor costuma vir primeiro).
+        const metodosClasse =
+            classe instanceof Classe
+                ? classe.metodos
+                : nomeClasse === this.nomeClasseAtualEmAnalise
+                  ? this.metodosClasseAtualEmAnalise
+                  : undefined;
+        const construtor = metodosClasse?.find((m) => m.simbolo.lexema === 'construtor');
+        if (!construtor) {
+            return valores;
+        }
+
+        const parametros = construtor.funcao.parametros || [];
+        const nomesParametros = parametros.map((p) => p.nome.lexema);
+        // Erros aqui são registrados, não lançados: o literal já foi consumido e
+        // a análise do restante da função segue alinhada.
+        const camposDesconhecidos = campos.filter((campo) => !nomesParametros.includes(campo.lexema));
+        for (const campo of camposDesconhecidos) {
+            this.erros.push(
+                this.erro(
+                    campo,
+                    `O construtor de '${nomeClasse}' não tem parâmetro '${campo.lexema}'. Parâmetros: ${nomesParametros.join(', ') || 'nenhum'}.`
+                )
+            );
+        }
+        if (camposDesconhecidos.length > 0) {
+            return valores;
+        }
+
+        const argumentos: ConstrutoInterface[] = [];
+        for (const parametro of parametros) {
+            const indice = campos.findIndex((c) => c.lexema === parametro.nome.lexema);
+            if (indice < 0) {
+                const informadoDepois = campos.find(
+                    (c) => nomesParametros.indexOf(c.lexema) > nomesParametros.indexOf(parametro.nome.lexema)
+                );
+                if (informadoDepois || parametro.valorPadrao === undefined) {
+                    this.erros.push(
+                        this.erro(
+                            informadoDepois ?? campos[campos.length - 1] ?? this.simbolos[this.atual - 1],
+                            `Falta o campo '${parametro.nome.lexema}' no retorno estruturado de '${nomeClasse}'.`
+                        )
+                    );
+                    return valores;
+                }
+                break;
+            }
+            argumentos.push(valores[indice]);
+        }
+        return argumentos;
+    }
+
     override async declaracaoRetorna(): Promise<Retorna> {
         const simboloChave = this.simbolos[this.atual - 1];
         const simboloAtual = this.simbolos[this.atual];
 
         let valor: ConstrutoInterface;
 
-        if (simboloAtual && simbolosInicioExpressao.has(simboloAtual.tipo)) {
+        if (simboloAtual && this.iniciaRetornoEstruturado()) {
+            valor = await this.construtoRetornoEstruturado();
+        } else if (simboloAtual && simbolosInicioExpressao.has(simboloAtual.tipo)) {
             valor = await this.expressao();
         }
 
@@ -3575,6 +3785,11 @@ export class AvaliadorSintatico
             );
             if (propriedade) {
                 return propriedade.tipo || 'qualquer';
+            }
+
+            const tipoImplicito = tipoMembroImplicito(classeDefinida, nomeMembro);
+            if (tipoImplicito) {
+                return tipoImplicito;
             }
 
             const superClasse = classeDefinida.superClasses?.[0];
@@ -4241,7 +4456,7 @@ export class AvaliadorSintatico
 
         this.consumir(tiposDeSimbolos.CHAVE_ESQUERDA, `Esperado '{' antes do escopo do ${tipo}.`);
 
-        const corpo = await this.blocoEscopo();
+        const corpo = await this.blocoComTipoRetorno(tipoRetorno);
         let expressoesRetorna: Retorna[] = [];
         for (const declaracao of corpo) {
             expressoesRetorna = expressoesRetorna.concat(buscarRetornos(declaracao));
@@ -4472,7 +4687,7 @@ export class AvaliadorSintatico
             const quantidadeErrosAntesCorpo = this.erros.length;
             let corpo: Declaracao[] = [];
             try {
-                corpo = await this.blocoEscopo();
+                corpo = await this.blocoComTipoRetorno(tipoRetorno);
             } catch (erro: any) {
                 this.erros.push(erro);
             }
@@ -4809,6 +5024,7 @@ export class AvaliadorSintatico
 
         this.metodosClasseAtualEmAnalise = metodos;
         this.propriedadesClasseAtualEmAnalise = propriedades;
+        this.nomeClasseAtualEmAnalise = simbolo.lexema;
         await this.compreenderMembros('publico', false, false, ehAbstrata, ehEstrangeira, metodos, propriedades);
 
         this.consumir(tiposDeSimbolos.CHAVE_DIREITA, "Esperado '}' após o escopo da classe.");
@@ -4893,6 +5109,7 @@ export class AvaliadorSintatico
         this.superclasseAtual = undefined;
         this.metodosClasseAtualEmAnalise = undefined;
         this.propriedadesClasseAtualEmAnalise = undefined;
+        this.nomeClasseAtualEmAnalise = undefined;
         return definicaoClasse;
     }
 
@@ -4965,7 +5182,7 @@ export class AvaliadorSintatico
             }
 
             this.consumir(tiposDeSimbolos.CHAVE_ESQUERDA, "Esperado '{' antes do corpo do método.");
-            const corpo = await this.blocoEscopo();
+            const corpo = await this.blocoComTipoRetorno(tipoRetorno);
 
             let expressoesRetorna: any[] = [];
             for (const declaracao of corpo) {
@@ -5026,6 +5243,7 @@ export class AvaliadorSintatico
      * @see resolverDecoradores
      */
     override async resolverDeclaracaoForaDeBloco(): Promise<Declaracao | Declaracao[] | undefined> {
+        const indiceInicioDeclaracao = this.atual;
         try {
             while (this.verificarTipoSimboloAtual(tiposDeSimbolos.ARROBA)) {
                 await this.resolverDecoradores();
@@ -5087,19 +5305,48 @@ export class AvaliadorSintatico
 
             return await this.resolverDeclaracao();
         } catch (erro: any) {
-            this.sincronizar();
+            this.sincronizar(indiceInicioDeclaracao);
             this.erros.push(erro);
             return undefined;
         }
     }
 
     /**
+     * Indica se o nome é um tipo definido em código (classe, interface ou classe em
+     * declaração). Ferramentas como editores podem registrar em `tiposDefinidosEmCodigo`
+     * também funções, variáveis e constantes importadas, que não são tipos: um
+     * identificador desses tem o tipo do próprio valor, não o seu nome.
+     */
+    protected ehTipoDefinidoEmCodigo(nome: string): boolean {
+        if (!(nome in this.tiposDefinidosEmCodigo)) {
+            return false;
+        }
+        const declaracao = this.tiposDefinidosEmCodigo[nome];
+        return !(
+            declaracao instanceof FuncaoDeclaracao ||
+            declaracao instanceof Var ||
+            declaracao instanceof Const
+        );
+    }
+
+    /**
      * Usado quando há erros na avaliação sintática.
      * Garante que o avaliador sintático não entre em _loop_ infinito.
+     * @param indiceInicioDeclaracao Índice do símbolo em que começou a declaração
+     *        com erro. Se a análise já passou dele e o símbolo atual inicia uma
+     *        nova declaração (ex.: `var x = (1 +` seguido de `constante ...`),
+     *        esse símbolo não é descartado. Sem o índice, ou sem progresso, ao
+     *        menos um símbolo é sempre consumido.
      * @returns Sempre retorna `void`.
      */
-    protected sincronizar(): void {
+    protected sincronizar(indiceInicioDeclaracao?: number): void {
         if (this.estaNoFinal()) {
+            return;
+        }
+
+        const houveProgresso =
+            indiceInicioDeclaracao !== undefined && this.atual > indiceInicioDeclaracao;
+        if (houveProgresso && this.iniciaDeclaracao(this.simbolos[this.atual].tipo)) {
             return;
         }
 
@@ -5111,21 +5358,40 @@ export class AvaliadorSintatico
 
             // Uma palavra-chave de início de declaração ou fecha-chave à frente:
             // retorna SEM consumir o token, para que o chamador o analise normalmente.
-            switch (this.simbolos[this.atual].tipo) {
-                case tiposDeSimbolos.CHAVE_DIREITA:
-                case tiposDeSimbolos.CLASSE:
-                case tiposDeSimbolos.FUNCAO:
-                case tiposDeSimbolos.FUNÇÃO:
-                case tiposDeSimbolos.VARIAVEL:
-                case tiposDeSimbolos.PARA:
-                case tiposDeSimbolos.SE:
-                case tiposDeSimbolos.ENQUANTO:
-                case tiposDeSimbolos.ESCREVA:
-                case tiposDeSimbolos.RETORNA:
-                    return;
+            const tipo = this.simbolos[this.atual].tipo;
+            if (tipo === tiposDeSimbolos.CHAVE_DIREITA || this.iniciaDeclaracao(tipo)) {
+                return;
             }
 
             this.avancarEDevolverAnterior();
+        }
+    }
+
+    /**
+     * Palavras reservadas que iniciam uma declaração: pontos seguros para
+     * retomar a análise após um erro.
+     */
+    protected iniciaDeclaracao(tipoSimbolo: string): boolean {
+        switch (tipoSimbolo) {
+            case tiposDeSimbolos.CLASSE:
+            case tiposDeSimbolos.FUNCAO:
+            case tiposDeSimbolos.FUNÇÃO:
+            case tiposDeSimbolos.VARIAVEL:
+            case tiposDeSimbolos.CONSTANTE:
+            case tiposDeSimbolos.INTERFACE:
+            case tiposDeSimbolos.EXTENSAO:
+            case tiposDeSimbolos.IMPORTAR:
+            case tiposDeSimbolos.PARA:
+            case tiposDeSimbolos.SE:
+            case tiposDeSimbolos.ENQUANTO:
+            case tiposDeSimbolos.FAZER:
+            case tiposDeSimbolos.ESCOLHA:
+            case tiposDeSimbolos.TENTE:
+            case tiposDeSimbolos.ESCREVA:
+            case tiposDeSimbolos.RETORNA:
+                return true;
+            default:
+                return false;
         }
     }
 
@@ -5650,6 +5916,7 @@ export class AvaliadorSintatico
         this.pilhaDecoradores = [];
         this.tiposDefinidosEmCodigo = {};
         this.interfacesDeclaradas = {};
+        this.pilhaTiposRetorno = [];
         this.montaoTipos = new MontaoTipos();
         this.inicializarPilhaEscopos();
         this.predeclararFuncoesDeNivelSuperior();
