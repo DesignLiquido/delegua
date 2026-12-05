@@ -9,10 +9,11 @@ import {
     Atribuir,
     Binario,
     Chamada,
+    ComentarioComoConstruto,
     Deceto,
+    DefinirValor,
     Dicionario,
     Dupla,
-    DefinirValor,
     Elvis,
     ExpressaoRegular,
     FuncaoConstruto,
@@ -26,9 +27,9 @@ import {
     Quinteto,
     ReferenciaFuncao,
     Separador,
-    Sexteto,
     Septeto,
     SeTernario,
+    Sexteto,
     TipoDe,
     Trio,
     TuplaN,
@@ -43,6 +44,7 @@ import {
     Comentario,
     Const,
     ConstMultiplo,
+    Continua,
     Declaracao,
     Enquanto,
     Escolha,
@@ -57,6 +59,7 @@ import {
     ParaCada,
     Retorna,
     Se,
+    Sustar,
     TendoComo,
     Tente,
     TextoDocumentacao,
@@ -292,7 +295,7 @@ export class TradutorAssemblyScript {
         const argumentosResolvidos: string[] = [];
         for (const argumento of argumentos) {
             const argumentoResolvido =
-                this.dicionarioConstrutos[argumento.constructor.name](argumento);
+                this.dicionarioConstrutos.get(argumento.constructor)(argumento);
             argumentosResolvidos.push(argumentoResolvido);
         }
 
@@ -312,7 +315,7 @@ export class TradutorAssemblyScript {
         const argumentosResolvidos: string[] = [];
         for (const argumento of argumentos) {
             const argumentoResolvido =
-                this.dicionarioConstrutos[argumento.constructor.name](argumento);
+                this.dicionarioConstrutos.get(argumento.constructor)(argumento);
             argumentosResolvidos.push(argumentoResolvido);
         }
 
@@ -332,7 +335,7 @@ export class TradutorAssemblyScript {
     traduzirDeclaracaoEscreva(declaracaoEscreva: Escreva): string {
         let resultado = 'trace(';
         for (const argumento of declaracaoEscreva.argumentos) {
-            const valor = this.dicionarioConstrutos[argumento.constructor.name](argumento);
+            const valor = this.dicionarioConstrutos.get(argumento.constructor)(argumento);
             resultado += valor + ', ';
         }
 
@@ -426,14 +429,10 @@ export class TradutorAssemblyScript {
         if (!declaracaoVar?.inicializador) resultado += ';';
         else {
             resultado += ' = ';
-            if (this.dicionarioConstrutos[declaracaoVar.inicializador.constructor.name]) {
-                resultado += this.dicionarioConstrutos[
-                    declaracaoVar.inicializador.constructor.name
-                ](declaracaoVar.inicializador);
+            if (this.dicionarioConstrutos.get(declaracaoVar.inicializador.constructor)) {
+                resultado += this.dicionarioConstrutos.get(declaracaoVar.inicializador.constructor)(declaracaoVar.inicializador);
             } else {
-                resultado += this.dicionarioDeclaracoes[
-                    declaracaoVar.inicializador.constructor.name
-                ](declaracaoVar.inicializador);
+                resultado += this.dicionarioDeclaracoes.get(declaracaoVar.inicializador.constructor)(declaracaoVar.inicializador);
             }
             resultado += ';';
         }
@@ -447,14 +446,10 @@ export class TradutorAssemblyScript {
         if (!declaracaoConst?.inicializador) resultado += ';';
         else {
             resultado += ' = ';
-            if (this.dicionarioConstrutos[declaracaoConst.inicializador.constructor.name]) {
-                resultado += this.dicionarioConstrutos[
-                    declaracaoConst.inicializador.constructor.name
-                ](declaracaoConst.inicializador);
+            if (this.dicionarioConstrutos.get(declaracaoConst.inicializador.constructor)) {
+                resultado += this.dicionarioConstrutos.get(declaracaoConst.inicializador.constructor)(declaracaoConst.inicializador);
             } else {
-                resultado += this.dicionarioDeclaracoes[
-                    declaracaoConst.inicializador.constructor.name
-                ](declaracaoConst.inicializador);
+                resultado += this.dicionarioDeclaracoes.get(declaracaoConst.inicializador.constructor)(declaracaoConst.inicializador);
             }
             resultado += ';';
         }
@@ -469,7 +464,7 @@ export class TradutorAssemblyScript {
         resultado += ' '.repeat(this.indentacao);
 
         for (let condicao of declaracaoTente.caminhoTente) {
-            resultado += this.dicionarioDeclaracoes[condicao.constructor.name](condicao) + '\n';
+            resultado += this.dicionarioDeclaracoes.get(condicao.constructor)(condicao) + '\n';
             resultado += ' '.repeat(this.indentacao);
         }
         resultado += '}';
@@ -480,7 +475,7 @@ export class TradutorAssemblyScript {
             for (const bloco of declaracaoTente.caminhoPegue) {
                 for (let declaracao of bloco.corpo) {
                     resultado +=
-                        this.dicionarioDeclaracoes[declaracao.constructor.name](declaracao) + '\n';
+                        this.dicionarioDeclaracoes.get(declaracao.constructor)(declaracao) + '\n';
                 }
             }
 
@@ -491,7 +486,7 @@ export class TradutorAssemblyScript {
             resultado += '\nfinally {\n';
             for (let finalmente of declaracaoTente.caminhoFinalmente) {
                 resultado +=
-                    this.dicionarioDeclaracoes[finalmente.constructor.name](finalmente) + '\n';
+                    this.dicionarioDeclaracoes.get(finalmente.constructor)(finalmente) + '\n';
             }
             resultado += ' '.repeat(this.indentacao);
             resultado += '}';
@@ -508,14 +503,10 @@ export class TradutorAssemblyScript {
         if (!declaracaoVarMultiplo?.inicializador) resultado += ';';
         else {
             resultado += ' = ';
-            if (this.dicionarioConstrutos[declaracaoVarMultiplo.inicializador.constructor.name]) {
-                resultado += this.dicionarioConstrutos[
-                    declaracaoVarMultiplo.inicializador.constructor.name
-                ](declaracaoVarMultiplo.inicializador);
+            if (this.dicionarioConstrutos.get(declaracaoVarMultiplo.inicializador.constructor)) {
+                resultado += this.dicionarioConstrutos.get(declaracaoVarMultiplo.inicializador.constructor)(declaracaoVarMultiplo.inicializador);
             } else {
-                resultado += this.dicionarioDeclaracoes[
-                    declaracaoVarMultiplo.inicializador.constructor.name
-                ](declaracaoVarMultiplo.inicializador);
+                resultado += this.dicionarioDeclaracoes.get(declaracaoVarMultiplo.inicializador.constructor)(declaracaoVarMultiplo.inicializador);
             }
             resultado += ';';
         }
@@ -530,14 +521,10 @@ export class TradutorAssemblyScript {
         if (!declaracaoConstMultiplo?.inicializador) resultado += ';';
         else {
             resultado += ' = ';
-            if (this.dicionarioConstrutos[declaracaoConstMultiplo.inicializador.constructor.name]) {
-                resultado += this.dicionarioConstrutos[
-                    declaracaoConstMultiplo.inicializador.constructor.name
-                ](declaracaoConstMultiplo.inicializador);
+            if (this.dicionarioConstrutos.get(declaracaoConstMultiplo.inicializador.constructor)) {
+                resultado += this.dicionarioConstrutos.get(declaracaoConstMultiplo.inicializador.constructor)(declaracaoConstMultiplo.inicializador);
             } else {
-                resultado += this.dicionarioDeclaracoes[
-                    declaracaoConstMultiplo.inicializador.constructor.name
-                ](declaracaoConstMultiplo.inicializador);
+                resultado += this.dicionarioDeclaracoes.get(declaracaoConstMultiplo.inicializador.constructor)(declaracaoConstMultiplo.inicializador);
             }
             resultado += ';';
         }
@@ -547,7 +534,7 @@ export class TradutorAssemblyScript {
     traduzirDeclaracaoEscrevaMesmaLinha(declaracaoEscrevaMesmaLinha: EscrevaMesmaLinha): string {
         let resultado = 'trace(';
         for (const argumento of declaracaoEscrevaMesmaLinha.argumentos) {
-            const valor = this.dicionarioConstrutos[argumento.constructor.name](argumento);
+            const valor = this.dicionarioConstrutos.get(argumento.constructor)(argumento);
             resultado += valor + ', ';
         }
 
@@ -563,19 +550,15 @@ export class TradutorAssemblyScript {
         resultado += ' '.repeat(this.indentacao);
         resultado += `let ${declaracaoTendoComo.simboloVariavel.lexema} = `;
 
-        if (this.dicionarioConstrutos[declaracaoTendoComo.inicializacaoVariavel.constructor.name]) {
-            resultado += this.dicionarioConstrutos[
-                declaracaoTendoComo.inicializacaoVariavel.constructor.name
-            ](declaracaoTendoComo.inicializacaoVariavel);
+        if (this.dicionarioConstrutos.get(declaracaoTendoComo.inicializacaoVariavel.constructor)) {
+            resultado += this.dicionarioConstrutos.get(declaracaoTendoComo.inicializacaoVariavel.constructor)(declaracaoTendoComo.inicializacaoVariavel);
         } else {
-            resultado += this.dicionarioDeclaracoes[
-                declaracaoTendoComo.inicializacaoVariavel.constructor.name
-            ](declaracaoTendoComo.inicializacaoVariavel);
+            resultado += this.dicionarioDeclaracoes.get(declaracaoTendoComo.inicializacaoVariavel.constructor)(declaracaoTendoComo.inicializacaoVariavel);
         }
 
         resultado += ';\n';
         resultado += ' '.repeat(this.indentacao);
-        resultado += this.dicionarioDeclaracoes[declaracaoTendoComo.corpo.constructor.name](
+        resultado += this.dicionarioDeclaracoes.get(declaracaoTendoComo.corpo.constructor)(
             declaracaoTendoComo.corpo
         );
 
@@ -601,11 +584,11 @@ export class TradutorAssemblyScript {
         if (typeof declaracoes[Symbol.iterator] === 'function') {
             for (const declaracaoOuConstruto of declaracoes) {
                 resultado += ' '.repeat(this.indentacao);
-                const nomeConstrutor = declaracaoOuConstruto.constructor.name;
-                if (this.dicionarioConstrutos.hasOwnProperty(nomeConstrutor)) {
-                    resultado += this.dicionarioConstrutos[nomeConstrutor](declaracaoOuConstruto);
+                const construtor = declaracaoOuConstruto.constructor;
+                if (this.dicionarioConstrutos.has(construtor)) {
+                    resultado += this.dicionarioConstrutos.get(construtor)(declaracaoOuConstruto);
                 } else {
-                    resultado += this.dicionarioDeclaracoes[nomeConstrutor](declaracaoOuConstruto);
+                    resultado += this.dicionarioDeclaracoes.get(construtor)(declaracaoOuConstruto);
                 }
 
                 resultado += '\n';
@@ -658,14 +641,14 @@ export class TradutorAssemblyScript {
     traduzirDeclaracaoSe(declaracaoSe: Se): string {
         let resultado = 'if (';
 
-        const condicao = this.dicionarioConstrutos[declaracaoSe.condicao.constructor.name](
+        const condicao = this.dicionarioConstrutos.get(declaracaoSe.condicao.constructor)(
             declaracaoSe.condicao
         );
 
         resultado += condicao;
 
         resultado += ')';
-        resultado += this.dicionarioDeclaracoes[declaracaoSe.caminhoEntao.constructor.name](
+        resultado += this.dicionarioDeclaracoes.get(declaracaoSe.caminhoEntao.constructor)(
             declaracaoSe.caminhoEntao
         );
 
@@ -673,7 +656,7 @@ export class TradutorAssemblyScript {
             // Se o caminho senão for outro `Se`, a tradução recursiva produz `else if (...)`.
             resultado += ' '.repeat(this.indentacao);
             resultado += 'else ';
-            resultado += this.dicionarioDeclaracoes[declaracaoSe.caminhoSenao.constructor.name](
+            resultado += this.dicionarioDeclaracoes.get(declaracaoSe.caminhoSenao.constructor)(
                 declaracaoSe.caminhoSenao
             );
         }
@@ -683,13 +666,13 @@ export class TradutorAssemblyScript {
 
     traduzirDeclaracaoRetorna(declaracaoRetorna: Retorna): string {
         let resultado = 'return ';
-        const nomeConstrutor = declaracaoRetorna.valor.constructor.name;
-        return (resultado += this.dicionarioConstrutos[nomeConstrutor](declaracaoRetorna?.valor));
+        const construtor = declaracaoRetorna.valor.constructor;
+        return (resultado += this.dicionarioConstrutos.get(construtor)(declaracaoRetorna?.valor));
     }
 
     traduzirDeclaracaoParaCada(declaracaoParaCada: ParaCada): string {
         // AssemblyScript não suporta for...of. Convertendo para loop baseado em índice.
-        if (declaracaoParaCada.variavelIteracao.constructor.name !== 'Variavel') {
+        if (declaracaoParaCada.variavelIteracao.constructor !== Variavel) {
             throw new Error(
                 'Desestruturação em paraCada não é suportada no AssemblyScript. Use uma variável simples.'
             );
@@ -699,7 +682,7 @@ export class TradutorAssemblyScript {
         const nomeVetor = `__arr_${nomeVariavel}`;
         let resultado = `const ${nomeVetor} = `;
         resultado +=
-            this.dicionarioConstrutos[declaracaoParaCada.vetorOuDicionario.constructor.name](
+            this.dicionarioConstrutos.get(declaracaoParaCada.vetorOuDicionario.constructor)(
                 declaracaoParaCada.vetorOuDicionario
             ) + ';';
         resultado += '\n';
@@ -716,11 +699,11 @@ export class TradutorAssemblyScript {
             `const ${nomeVariavel} = ${nomeVetor}[__i_${nomeVariavel}];\n`;
         for (const declaracaoOuConstruto of declaracoesCorpo) {
             resultadoCorpo += ' '.repeat(this.indentacao);
-            const nomeConstrutor = declaracaoOuConstruto.constructor.name;
-            if (this.dicionarioConstrutos.hasOwnProperty(nomeConstrutor)) {
-                resultadoCorpo += this.dicionarioConstrutos[nomeConstrutor](declaracaoOuConstruto);
+            const construtor = declaracaoOuConstruto.constructor;
+            if (this.dicionarioConstrutos.has(construtor)) {
+                resultadoCorpo += this.dicionarioConstrutos.get(construtor)(declaracaoOuConstruto);
             } else {
-                resultadoCorpo += this.dicionarioDeclaracoes[nomeConstrutor](declaracaoOuConstruto);
+                resultadoCorpo += this.dicionarioDeclaracoes.get(construtor)(declaracaoOuConstruto);
             }
             resultadoCorpo += '\n';
         }
@@ -735,12 +718,12 @@ export class TradutorAssemblyScript {
         let resultado = 'for (';
         if (Array.isArray(declaracaoPara.inicializador)) {
             resultado +=
-                this.dicionarioDeclaracoes[declaracaoPara.inicializador[0].constructor.name](
+                this.dicionarioDeclaracoes.get(declaracaoPara.inicializador[0].constructor)(
                     declaracaoPara.inicializador[0]
                 ) + ' ';
         } else {
             resultado +=
-                this.dicionarioDeclaracoes[declaracaoPara.inicializador.constructor.name](
+                this.dicionarioDeclaracoes.get(declaracaoPara.inicializador.constructor)(
                     declaracaoPara.inicializador
                 ) + ' ';
         }
@@ -748,15 +731,15 @@ export class TradutorAssemblyScript {
         resultado += !resultado.includes(';') ? ';' : '';
 
         resultado +=
-            this.dicionarioConstrutos[declaracaoPara.condicao.constructor.name](
+            this.dicionarioConstrutos.get(declaracaoPara.condicao.constructor)(
                 declaracaoPara.condicao
             ) + '; ';
         resultado +=
-            this.dicionarioConstrutos[declaracaoPara.incrementar.constructor.name](
+            this.dicionarioConstrutos.get(declaracaoPara.incrementar.constructor)(
                 declaracaoPara.incrementar
             ) + ') ';
 
-        resultado += this.dicionarioDeclaracoes[declaracaoPara.corpo.constructor.name](
+        resultado += this.dicionarioDeclaracoes.get(declaracaoPara.corpo.constructor)(
             declaracaoPara.corpo
         );
         return resultado;
@@ -870,12 +853,12 @@ export class TradutorAssemblyScript {
 
     traduzirDeclaracaoFazer(declaracaoFazer: Fazer): string {
         let resultado = 'do ';
-        resultado += this.dicionarioDeclaracoes[declaracaoFazer.caminhoFazer.constructor.name](
+        resultado += this.dicionarioDeclaracoes.get(declaracaoFazer.caminhoFazer.constructor)(
             declaracaoFazer.caminhoFazer
         );
         resultado +=
             'while (' +
-            this.dicionarioConstrutos[declaracaoFazer.condicaoEnquanto.constructor.name](
+            this.dicionarioConstrutos.get(declaracaoFazer.condicaoEnquanto.constructor)(
                 declaracaoFazer.condicaoEnquanto
             ) +
             ') ';
@@ -883,7 +866,7 @@ export class TradutorAssemblyScript {
     }
 
     traduzirDeclaracaoExpressao(declaracaoExpressao: Expressao): string {
-        return this.dicionarioConstrutos[declaracaoExpressao.expressao.constructor.name](
+        return this.dicionarioConstrutos.get(declaracaoExpressao.expressao.constructor)(
             declaracaoExpressao.expressao
         );
     }
@@ -895,24 +878,24 @@ export class TradutorAssemblyScript {
 
         for (let condicao of caminho.condicoes || []) {
             resultado +=
-                'case ' + this.dicionarioConstrutos[condicao.constructor.name](condicao) + ':\n';
+                'case ' + this.dicionarioConstrutos.get(condicao.constructor)(condicao) + ':\n';
             resultado += ' '.repeat(this.indentacao);
         }
 
         for (let declaracao of caminho.declaracoes) {
             resultado += ' '.repeat(this.indentacao + 4);
-            switch (declaracao.constructor.name) {
-                case 'Retorna':
+            switch (declaracao.constructor) {
+                case Retorna:
                     const declaracaoRetorna = declaracao as Retorna;
                     resultado +=
                         'return ' +
-                        this.dicionarioConstrutos[declaracaoRetorna.valor.constructor.name](
+                        this.dicionarioConstrutos.get(declaracaoRetorna.valor.constructor)(
                             declaracaoRetorna.valor
                         );
                     break;
                 default:
                     resultado +=
-                        this.dicionarioDeclaracoes[declaracao.constructor.name](declaracao) + '\n';
+                        this.dicionarioDeclaracoes.get(declaracao.constructor)(declaracao) + '\n';
                     break;
             }
 
@@ -927,7 +910,7 @@ export class TradutorAssemblyScript {
     traduzirDeclaracaoEscolha(declaracaoEscolha: Escolha): string {
         let resultado = 'switch (';
         resultado +=
-            this.dicionarioConstrutos[declaracaoEscolha.identificadorOuLiteral.constructor.name](
+            this.dicionarioConstrutos.get(declaracaoEscolha.identificadorOuLiteral.constructor)(
                 declaracaoEscolha.identificadorOuLiteral
             ) + ') {\n';
 
@@ -948,10 +931,10 @@ export class TradutorAssemblyScript {
     traduzirDeclaracaoEnquanto(declaracaoEnquanto: Enquanto): string {
         let resultado = 'while (';
         resultado +=
-            this.dicionarioConstrutos[declaracaoEnquanto.condicao.constructor.name](
+            this.dicionarioConstrutos.get(declaracaoEnquanto.condicao.constructor)(
                 declaracaoEnquanto.condicao
             ) + ') ';
-        resultado += this.dicionarioDeclaracoes[declaracaoEnquanto.corpo.constructor.name](
+        resultado += this.dicionarioDeclaracoes.get(declaracaoEnquanto.corpo.constructor)(
             declaracaoEnquanto.corpo
         );
         return resultado;
@@ -969,7 +952,7 @@ export class TradutorAssemblyScript {
         let resultado = '[';
 
         for (let valor of vetor.valores) {
-            resultado += `${this.dicionarioConstrutos[valor.constructor.name](valor)}`;
+            resultado += `${this.dicionarioConstrutos.get(valor.constructor)(valor)}`;
         }
 
         resultado += ']';
@@ -999,16 +982,16 @@ export class TradutorAssemblyScript {
             } else if (
                 chave &&
                 chave.constructor &&
-                this.dicionarioConstrutos[chave.constructor.name]
+                this.dicionarioConstrutos.get(chave.constructor)
             ) {
                 // Se for um Construto, traduzi-lo
-                chaveStr = this.dicionarioConstrutos[chave.constructor.name](chave);
+                chaveStr = this.dicionarioConstrutos.get(chave.constructor)(chave);
             } else {
                 // Fallback: converter para string
                 chaveStr = `"${String(chave)}"`;
             }
 
-            resultado += `m.set(${chaveStr}, ${this.dicionarioConstrutos[valor.constructor.name](valor)}); `;
+            resultado += `m.set(${chaveStr}, ${this.dicionarioConstrutos.get(valor.constructor)(valor)}); `;
         }
 
         resultado += 'return m; })()';
@@ -1016,160 +999,158 @@ export class TradutorAssemblyScript {
     }
 
     traduzirConstrutoDupla(dupla: Dupla): string {
-        const primeiro = this.dicionarioConstrutos[dupla.primeiro.constructor.name](dupla.primeiro);
-        const segundo = this.dicionarioConstrutos[dupla.segundo.constructor.name](dupla.segundo);
+        const primeiro = this.dicionarioConstrutos.get(dupla.primeiro.constructor)(dupla.primeiro);
+        const segundo = this.dicionarioConstrutos.get(dupla.segundo.constructor)(dupla.segundo);
         return `[${primeiro}, ${segundo}]`;
     }
 
     traduzirConstrutoTrio(trio: Trio): string {
-        const primeiro = this.dicionarioConstrutos[trio.primeiro.constructor.name](trio.primeiro);
-        const segundo = this.dicionarioConstrutos[trio.segundo.constructor.name](trio.segundo);
-        const terceiro = this.dicionarioConstrutos[trio.terceiro.constructor.name](trio.terceiro);
+        const primeiro = this.dicionarioConstrutos.get(trio.primeiro.constructor)(trio.primeiro);
+        const segundo = this.dicionarioConstrutos.get(trio.segundo.constructor)(trio.segundo);
+        const terceiro = this.dicionarioConstrutos.get(trio.terceiro.constructor)(trio.terceiro);
         return `[${primeiro}, ${segundo}, ${terceiro}]`;
     }
 
     traduzirConstrutoQuarteto(quarteto: Quarteto): string {
-        const primeiro = this.dicionarioConstrutos[quarteto.primeiro.constructor.name](
+        const primeiro = this.dicionarioConstrutos.get(quarteto.primeiro.constructor)(
             quarteto.primeiro
         );
-        const segundo = this.dicionarioConstrutos[quarteto.segundo.constructor.name](
+        const segundo = this.dicionarioConstrutos.get(quarteto.segundo.constructor)(
             quarteto.segundo
         );
-        const terceiro = this.dicionarioConstrutos[quarteto.terceiro.constructor.name](
+        const terceiro = this.dicionarioConstrutos.get(quarteto.terceiro.constructor)(
             quarteto.terceiro
         );
-        const quarto = this.dicionarioConstrutos[quarteto.quarto.constructor.name](quarteto.quarto);
+        const quarto = this.dicionarioConstrutos.get(quarteto.quarto.constructor)(quarteto.quarto);
         return `[${primeiro}, ${segundo}, ${terceiro}, ${quarto}]`;
     }
 
     traduzirConstrutoQuinteto(quinteto: Quinteto): string {
-        const primeiro = this.dicionarioConstrutos[quinteto.primeiro.constructor.name](
+        const primeiro = this.dicionarioConstrutos.get(quinteto.primeiro.constructor)(
             quinteto.primeiro
         );
-        const segundo = this.dicionarioConstrutos[quinteto.segundo.constructor.name](
+        const segundo = this.dicionarioConstrutos.get(quinteto.segundo.constructor)(
             quinteto.segundo
         );
-        const terceiro = this.dicionarioConstrutos[quinteto.terceiro.constructor.name](
+        const terceiro = this.dicionarioConstrutos.get(quinteto.terceiro.constructor)(
             quinteto.terceiro
         );
-        const quarto = this.dicionarioConstrutos[quinteto.quarto.constructor.name](quinteto.quarto);
-        const quinto = this.dicionarioConstrutos[quinteto.quinto.constructor.name](quinteto.quinto);
+        const quarto = this.dicionarioConstrutos.get(quinteto.quarto.constructor)(quinteto.quarto);
+        const quinto = this.dicionarioConstrutos.get(quinteto.quinto.constructor)(quinteto.quinto);
         return `[${primeiro}, ${segundo}, ${terceiro}, ${quarto}, ${quinto}]`;
     }
 
     traduzirConstrutoSexteto(sexteto: Sexteto): string {
-        const primeiro = this.dicionarioConstrutos[sexteto.primeiro.constructor.name](
+        const primeiro = this.dicionarioConstrutos.get(sexteto.primeiro.constructor)(
             sexteto.primeiro
         );
-        const segundo = this.dicionarioConstrutos[sexteto.segundo.constructor.name](
+        const segundo = this.dicionarioConstrutos.get(sexteto.segundo.constructor)(
             sexteto.segundo
         );
-        const terceiro = this.dicionarioConstrutos[sexteto.terceiro.constructor.name](
+        const terceiro = this.dicionarioConstrutos.get(sexteto.terceiro.constructor)(
             sexteto.terceiro
         );
-        const quarto = this.dicionarioConstrutos[sexteto.quarto.constructor.name](sexteto.quarto);
-        const quinto = this.dicionarioConstrutos[sexteto.quinto.constructor.name](sexteto.quinto);
-        const sexto = this.dicionarioConstrutos[sexteto.sexto.constructor.name](sexteto.sexto);
+        const quarto = this.dicionarioConstrutos.get(sexteto.quarto.constructor)(sexteto.quarto);
+        const quinto = this.dicionarioConstrutos.get(sexteto.quinto.constructor)(sexteto.quinto);
+        const sexto = this.dicionarioConstrutos.get(sexteto.sexto.constructor)(sexteto.sexto);
         return `[${primeiro}, ${segundo}, ${terceiro}, ${quarto}, ${quinto}, ${sexto}]`;
     }
 
     traduzirConstrutoSepteto(septeto: Septeto): string {
-        const primeiro = this.dicionarioConstrutos[septeto.primeiro.constructor.name](
+        const primeiro = this.dicionarioConstrutos.get(septeto.primeiro.constructor)(
             septeto.primeiro
         );
-        const segundo = this.dicionarioConstrutos[septeto.segundo.constructor.name](
+        const segundo = this.dicionarioConstrutos.get(septeto.segundo.constructor)(
             septeto.segundo
         );
-        const terceiro = this.dicionarioConstrutos[septeto.terceiro.constructor.name](
+        const terceiro = this.dicionarioConstrutos.get(septeto.terceiro.constructor)(
             septeto.terceiro
         );
-        const quarto = this.dicionarioConstrutos[septeto.quarto.constructor.name](septeto.quarto);
-        const quinto = this.dicionarioConstrutos[septeto.quinto.constructor.name](septeto.quinto);
-        const sexto = this.dicionarioConstrutos[septeto.sexto.constructor.name](septeto.sexto);
-        const setimo = this.dicionarioConstrutos[septeto.setimo.constructor.name](septeto.setimo);
+        const quarto = this.dicionarioConstrutos.get(septeto.quarto.constructor)(septeto.quarto);
+        const quinto = this.dicionarioConstrutos.get(septeto.quinto.constructor)(septeto.quinto);
+        const sexto = this.dicionarioConstrutos.get(septeto.sexto.constructor)(septeto.sexto);
+        const setimo = this.dicionarioConstrutos.get(septeto.setimo.constructor)(septeto.setimo);
         return `[${primeiro}, ${segundo}, ${terceiro}, ${quarto}, ${quinto}, ${sexto}, ${setimo}]`;
     }
 
     traduzirConstrutoOcteto(octeto: Octeto): string {
-        const primeiro = this.dicionarioConstrutos[octeto.primeiro.constructor.name](
+        const primeiro = this.dicionarioConstrutos.get(octeto.primeiro.constructor)(
             octeto.primeiro
         );
-        const segundo = this.dicionarioConstrutos[octeto.segundo.constructor.name](octeto.segundo);
-        const terceiro = this.dicionarioConstrutos[octeto.terceiro.constructor.name](
+        const segundo = this.dicionarioConstrutos.get(octeto.segundo.constructor)(octeto.segundo);
+        const terceiro = this.dicionarioConstrutos.get(octeto.terceiro.constructor)(
             octeto.terceiro
         );
-        const quarto = this.dicionarioConstrutos[octeto.quarto.constructor.name](octeto.quarto);
-        const quinto = this.dicionarioConstrutos[octeto.quinto.constructor.name](octeto.quinto);
-        const sexto = this.dicionarioConstrutos[octeto.sexto.constructor.name](octeto.sexto);
-        const setimo = this.dicionarioConstrutos[octeto.setimo.constructor.name](octeto.setimo);
-        const oitavo = this.dicionarioConstrutos[octeto.oitavo.constructor.name](octeto.oitavo);
+        const quarto = this.dicionarioConstrutos.get(octeto.quarto.constructor)(octeto.quarto);
+        const quinto = this.dicionarioConstrutos.get(octeto.quinto.constructor)(octeto.quinto);
+        const sexto = this.dicionarioConstrutos.get(octeto.sexto.constructor)(octeto.sexto);
+        const setimo = this.dicionarioConstrutos.get(octeto.setimo.constructor)(octeto.setimo);
+        const oitavo = this.dicionarioConstrutos.get(octeto.oitavo.constructor)(octeto.oitavo);
         return `[${primeiro}, ${segundo}, ${terceiro}, ${quarto}, ${quinto}, ${sexto}, ${setimo}, ${oitavo}]`;
     }
 
     traduzirConstrutoNoneto(noneto: Noneto): string {
-        const primeiro = this.dicionarioConstrutos[noneto.primeiro.constructor.name](
+        const primeiro = this.dicionarioConstrutos.get(noneto.primeiro.constructor)(
             noneto.primeiro
         );
-        const segundo = this.dicionarioConstrutos[noneto.segundo.constructor.name](noneto.segundo);
-        const terceiro = this.dicionarioConstrutos[noneto.terceiro.constructor.name](
+        const segundo = this.dicionarioConstrutos.get(noneto.segundo.constructor)(noneto.segundo);
+        const terceiro = this.dicionarioConstrutos.get(noneto.terceiro.constructor)(
             noneto.terceiro
         );
-        const quarto = this.dicionarioConstrutos[noneto.quarto.constructor.name](noneto.quarto);
-        const quinto = this.dicionarioConstrutos[noneto.quinto.constructor.name](noneto.quinto);
-        const sexto = this.dicionarioConstrutos[noneto.sexto.constructor.name](noneto.sexto);
-        const setimo = this.dicionarioConstrutos[noneto.setimo.constructor.name](noneto.setimo);
-        const oitavo = this.dicionarioConstrutos[noneto.oitavo.constructor.name](noneto.oitavo);
-        const nono = this.dicionarioConstrutos[noneto.nono.constructor.name](noneto.nono);
+        const quarto = this.dicionarioConstrutos.get(noneto.quarto.constructor)(noneto.quarto);
+        const quinto = this.dicionarioConstrutos.get(noneto.quinto.constructor)(noneto.quinto);
+        const sexto = this.dicionarioConstrutos.get(noneto.sexto.constructor)(noneto.sexto);
+        const setimo = this.dicionarioConstrutos.get(noneto.setimo.constructor)(noneto.setimo);
+        const oitavo = this.dicionarioConstrutos.get(noneto.oitavo.constructor)(noneto.oitavo);
+        const nono = this.dicionarioConstrutos.get(noneto.nono.constructor)(noneto.nono);
         return `[${primeiro}, ${segundo}, ${terceiro}, ${quarto}, ${quinto}, ${sexto}, ${setimo}, ${oitavo}, ${nono}]`;
     }
 
     traduzirConstrutoDeceto(deceto: Deceto): string {
-        const primeiro = this.dicionarioConstrutos[deceto.primeiro.constructor.name](
+        const primeiro = this.dicionarioConstrutos.get(deceto.primeiro.constructor)(
             deceto.primeiro
         );
-        const segundo = this.dicionarioConstrutos[deceto.segundo.constructor.name](deceto.segundo);
-        const terceiro = this.dicionarioConstrutos[deceto.terceiro.constructor.name](
+        const segundo = this.dicionarioConstrutos.get(deceto.segundo.constructor)(deceto.segundo);
+        const terceiro = this.dicionarioConstrutos.get(deceto.terceiro.constructor)(
             deceto.terceiro
         );
-        const quarto = this.dicionarioConstrutos[deceto.quarto.constructor.name](deceto.quarto);
-        const quinto = this.dicionarioConstrutos[deceto.quinto.constructor.name](deceto.quinto);
-        const sexto = this.dicionarioConstrutos[deceto.sexto.constructor.name](deceto.sexto);
-        const setimo = this.dicionarioConstrutos[deceto.setimo.constructor.name](deceto.setimo);
-        const oitavo = this.dicionarioConstrutos[deceto.oitavo.constructor.name](deceto.oitavo);
-        const nono = this.dicionarioConstrutos[deceto.nono.constructor.name](deceto.nono);
-        const decimo = this.dicionarioConstrutos[deceto.decimo.constructor.name](deceto.decimo);
+        const quarto = this.dicionarioConstrutos.get(deceto.quarto.constructor)(deceto.quarto);
+        const quinto = this.dicionarioConstrutos.get(deceto.quinto.constructor)(deceto.quinto);
+        const sexto = this.dicionarioConstrutos.get(deceto.sexto.constructor)(deceto.sexto);
+        const setimo = this.dicionarioConstrutos.get(deceto.setimo.constructor)(deceto.setimo);
+        const oitavo = this.dicionarioConstrutos.get(deceto.oitavo.constructor)(deceto.oitavo);
+        const nono = this.dicionarioConstrutos.get(deceto.nono.constructor)(deceto.nono);
+        const decimo = this.dicionarioConstrutos.get(deceto.decimo.constructor)(deceto.decimo);
         return `[${primeiro}, ${segundo}, ${terceiro}, ${quarto}, ${quinto}, ${sexto}, ${setimo}, ${oitavo}, ${nono}, ${decimo}]`;
     }
 
     traduzirConstrutoTuplaN(tuplaN: TuplaN): string {
         const elementos = tuplaN.elementos.map((elemento) =>
-            this.dicionarioConstrutos[elemento.constructor.name](elemento)
+            this.dicionarioConstrutos.get(elemento.constructor)(elemento)
         );
         return `[${elementos.join(', ')}]`;
     }
 
     traduzirConstrutoSeTernario(seTernario: SeTernario): string {
-        const condicao = this.dicionarioConstrutos[seTernario.condicao.constructor.name](
+        const condicao = this.dicionarioConstrutos.get(seTernario.condicao.constructor)(
             seTernario.condicao
         );
-        const expressaoSe = this.dicionarioConstrutos[seTernario.expressaoSe.constructor.name](
+        const expressaoSe = this.dicionarioConstrutos.get(seTernario.expressaoSe.constructor)(
             seTernario.expressaoSe
         );
-        const expressaoSenao = this.dicionarioConstrutos[
-            seTernario.expressaoSenao.constructor.name
-        ](seTernario.expressaoSenao);
+        const expressaoSenao = this.dicionarioConstrutos.get(seTernario.expressaoSenao.constructor)(seTernario.expressaoSenao);
         return `${condicao} ? ${expressaoSe} : ${expressaoSenao}`;
     }
 
     traduzirConstrutoElvis(elvis: Elvis): string {
-        const esquerda = this.dicionarioConstrutos[elvis.esquerda.constructor.name](elvis.esquerda);
-        const direita = this.dicionarioConstrutos[elvis.direita.constructor.name](elvis.direita);
+        const esquerda = this.dicionarioConstrutos.get(elvis.esquerda.constructor)(elvis.esquerda);
+        const direita = this.dicionarioConstrutos.get(elvis.direita.constructor)(elvis.direita);
         // Elvis operator (?:) is equivalent to || in JavaScript for null-coalescing
         return `${esquerda} || ${direita}`;
     }
 
     traduzirConstrutoAcessoPropriedade(acessoPropriedade: AcessoPropriedade): string {
-        const objeto = this.dicionarioConstrutos[acessoPropriedade.objeto.constructor.name](
+        const objeto = this.dicionarioConstrutos.get(acessoPropriedade.objeto.constructor)(
             acessoPropriedade.objeto
         );
         return `${objeto}.${acessoPropriedade.nomePropriedade}`;
@@ -1212,9 +1193,9 @@ export class TradutorAssemblyScript {
     }
 
     traduzirConstrutoLogico(logico: Logico): string {
-        let esquerda = this.dicionarioConstrutos[logico.esquerda.constructor.name](logico.esquerda);
+        let esquerda = this.dicionarioConstrutos.get(logico.esquerda.constructor)(logico.esquerda);
         let operador = this.traduzirSimboloOperador(logico.operador);
-        let direita = this.dicionarioConstrutos[logico.direita.constructor.name](logico.direita);
+        let direita = this.dicionarioConstrutos.get(logico.direita.constructor)(logico.direita);
 
         return `${esquerda} ${operador} ${direita}`;
     }
@@ -1240,8 +1221,8 @@ export class TradutorAssemblyScript {
         const objeto =
             definirValor.objeto instanceof Isto
                 ? 'this'
-                : this.dicionarioConstrutos[definirValor.objeto.constructor.name](definirValor.objeto);
-        const valor = this.dicionarioConstrutos[definirValor.valor.constructor.name](definirValor.valor);
+                : this.dicionarioConstrutos.get(definirValor.objeto.constructor)(definirValor.objeto);
+        const valor = this.dicionarioConstrutos.get(definirValor.valor.constructor)(definirValor.valor);
         return `${objeto}.${definirValor.nome.lexema} = ${valor}`;
     }
 
@@ -1252,7 +1233,7 @@ export class TradutorAssemblyScript {
         if (chamada.entidadeChamada instanceof Variavel) {
             const nomeVariavel = (chamada.entidadeChamada as Variavel).simbolo.lexema;
             const argumentosTexto = chamada.argumentos.map((arg) =>
-                this.dicionarioConstrutos[arg.constructor.name](arg)
+                this.dicionarioConstrutos.get(arg.constructor)(arg)
             );
 
             const funcaoNativa = this.traduzirFuncaoNativaGlobal(nomeVariavel, argumentosTexto);
@@ -1261,7 +1242,7 @@ export class TradutorAssemblyScript {
             }
         }
 
-        const retorno = `${this.dicionarioConstrutos[chamada.entidadeChamada.constructor.name](
+        const retorno = `${this.dicionarioConstrutos.get(chamada.entidadeChamada.constructor)(
             chamada.entidadeChamada,
             chamada.argumentos
         )}`;
@@ -1279,7 +1260,7 @@ export class TradutorAssemblyScript {
         }
         resultado += '(';
         for (let parametro of chamada.argumentos) {
-            resultado += this.dicionarioConstrutos[parametro.constructor.name](parametro) + ', ';
+            resultado += this.dicionarioConstrutos.get(parametro.constructor)(parametro) + ', ';
         }
         if (chamada.argumentos.length > 0) {
             resultado = resultado.slice(0, -2);
@@ -1318,17 +1299,17 @@ export class TradutorAssemblyScript {
     traduzirConstrutoBinario(binario: Binario): string {
         // Tratamento especial para exponenciação no AssemblyScript
         if (binario.operador.tipo === tiposDeSimbolos.EXPONENCIACAO) {
-            const esquerda = this.dicionarioConstrutos[binario.esquerda.constructor.name](
+            const esquerda = this.dicionarioConstrutos.get(binario.esquerda.constructor)(
                 binario.esquerda
             );
-            const direita = this.dicionarioConstrutos[binario.direita.constructor.name](
+            const direita = this.dicionarioConstrutos.get(binario.direita.constructor)(
                 binario.direita
             );
             return `Math.pow(${esquerda}, ${direita})`;
         }
 
         const traduzirLado = (lado: ConstrutoInterface): string => {
-            const traducao = this.dicionarioConstrutos[lado.constructor.name](lado);
+            const traducao = this.dicionarioConstrutos.get(lado.constructor)(lado);
             return lado instanceof Agrupamento ? `(${traducao})` : traducao;
         };
         const esquerda = traduzirLado(binario.esquerda);
@@ -1353,10 +1334,10 @@ export class TradutorAssemblyScript {
         // inclusive com o índice, se houver.
         if (atribuir.simboloOperador && atribuir.valor.constructor === Binario) {
             const binario = atribuir.valor as Binario;
-            const alvo = this.dicionarioConstrutos[binario.esquerda.constructor.name](
+            const alvo = this.dicionarioConstrutos.get(binario.esquerda.constructor)(
                 binario.esquerda
             );
-            const direita = this.dicionarioConstrutos[binario.direita.constructor.name](
+            const direita = this.dicionarioConstrutos.get(binario.direita.constructor)(
                 binario.direita
             );
 
@@ -1370,9 +1351,9 @@ export class TradutorAssemblyScript {
             }
         }
 
-        let resultado = this.dicionarioConstrutos[atribuir.alvo.constructor.name](atribuir.alvo);
+        let resultado = this.dicionarioConstrutos.get(atribuir.alvo.constructor)(atribuir.alvo);
         resultado +=
-            ' = ' + this.dicionarioConstrutos[atribuir.valor.constructor.name](atribuir.valor);
+            ' = ' + this.dicionarioConstrutos.get(atribuir.valor.constructor)(atribuir.valor);
         return resultado;
     }
 
@@ -1383,7 +1364,7 @@ export class TradutorAssemblyScript {
         if (AtribuicaoPorIndice.objeto instanceof Variavel) {
             resultado += (AtribuicaoPorIndice.objeto as Variavel).simbolo.lexema;
         } else {
-            resultado += this.dicionarioConstrutos[AtribuicaoPorIndice.objeto.constructor.name](
+            resultado += this.dicionarioConstrutos.get(AtribuicaoPorIndice.objeto.constructor)(
                 AtribuicaoPorIndice.objeto
             );
         }
@@ -1391,7 +1372,7 @@ export class TradutorAssemblyScript {
         // Adiciona o índice
         resultado += '[';
         resultado +=
-            this.dicionarioConstrutos[AtribuicaoPorIndice.indice.constructor.name](
+            this.dicionarioConstrutos.get(AtribuicaoPorIndice.indice.constructor)(
                 AtribuicaoPorIndice.indice
             ) + ']';
         resultado += ' = ';
@@ -1400,7 +1381,7 @@ export class TradutorAssemblyScript {
         if (AtribuicaoPorIndice.valor instanceof Variavel) {
             resultado += (AtribuicaoPorIndice.valor as Variavel).simbolo.lexema;
         } else {
-            resultado += this.dicionarioConstrutos[AtribuicaoPorIndice.valor.constructor.name](
+            resultado += this.dicionarioConstrutos.get(AtribuicaoPorIndice.valor.constructor)(
                 AtribuicaoPorIndice.valor
             );
         }
@@ -1431,10 +1412,8 @@ export class TradutorAssemblyScript {
     traduzirConstrutoAcessoIndiceVariavel(acessoIndiceVariavel: AcessoIndiceVariavel): string {
         let resultado = '';
 
-        resultado += this.dicionarioConstrutos[
-            acessoIndiceVariavel.entidadeChamada.constructor.name
-        ](acessoIndiceVariavel.entidadeChamada);
-        resultado += `[${this.dicionarioConstrutos[acessoIndiceVariavel.indice.constructor.name](
+        resultado += this.dicionarioConstrutos.get(acessoIndiceVariavel.entidadeChamada.constructor)(acessoIndiceVariavel.entidadeChamada);
+        resultado += `[${this.dicionarioConstrutos.get(acessoIndiceVariavel.indice.constructor)(
             acessoIndiceVariavel.indice
         )}]`;
 
@@ -1442,79 +1421,79 @@ export class TradutorAssemblyScript {
     }
 
     traduzirConstrutoAgrupamento(agrupamento: Agrupamento): string {
-        return this.dicionarioConstrutos[agrupamento.constructor.name](
+        return this.dicionarioConstrutos.get(agrupamento.constructor)(
             agrupamento.expressao || agrupamento
         );
     }
 
-    dicionarioConstrutos = {
-        AcessoIndiceVariavel: this.traduzirConstrutoAcessoIndiceVariavel.bind(this),
-        AcessoMetodo: this.traduzirConstrutoAcessoMetodo.bind(this),
-        AcessoMetodoOuPropriedade: this.traduzirConstrutoAcessoMetodoOuPropriedade.bind(this),
-        AcessoPropriedade: this.traduzirConstrutoAcessoPropriedade.bind(this),
-        Agrupamento: this.traduzirConstrutoAgrupamento.bind(this),
-        ArgumentoReferenciaFuncao: this.traduzirConstrutoArgumentoReferenciaFuncao.bind(this),
-        AtribuicaoPorIndice: this.traduzirConstrutoAtribuicaoPorIndice.bind(this),
-        Atribuir: this.traduzirConstrutoAtribuir.bind(this),
-        Binario: this.traduzirConstrutoBinario.bind(this),
-        Chamada: this.traduzirConstrutoChamada.bind(this),
-        ComentarioComoConstruto: this.traduzirConstrutoComentario.bind(this),
-        Deceto: this.traduzirConstrutoDeceto.bind(this),
-        DefinirValor: this.traduzirConstrutoDefinirValor.bind(this),
-        Dicionario: this.traduzirConstrutoDicionario.bind(this),
-        Dupla: this.traduzirConstrutoDupla.bind(this),
-        Elvis: this.traduzirConstrutoElvis.bind(this),
-        ExpressaoRegular: this.traduzirConstrutoExpressaoRegular.bind(this),
-        FuncaoConstruto: this.traduzirFuncaoConstruto.bind(this),
-        Isto: () => 'this',
-        Literal: this.traduzirConstrutoLiteral.bind(this),
-        Logico: this.traduzirConstrutoLogico.bind(this),
-        Noneto: this.traduzirConstrutoNoneto.bind(this),
-        Octeto: this.traduzirConstrutoOcteto.bind(this),
-        Quarteto: this.traduzirConstrutoQuarteto.bind(this),
-        Quinteto: this.traduzirConstrutoQuinteto.bind(this),
-        ReferenciaFuncao: this.traduzirConstrutoReferenciaFuncao.bind(this),
-        Separador: this.traduzirConstrutoSeparador.bind(this),
-        SeTernario: this.traduzirConstrutoSeTernario.bind(this),
-        Sexteto: this.traduzirConstrutoSexteto.bind(this),
-        Septeto: this.traduzirConstrutoSepteto.bind(this),
-        TipoDe: this.traduzirConstrutoTipoDe.bind(this),
-        Trio: this.traduzirConstrutoTrio.bind(this),
-        TuplaN: this.traduzirConstrutoTuplaN.bind(this),
-        Unario: this.traduzirConstrutoUnario.bind(this),
-        Variavel: this.traduzirConstrutoVariavel.bind(this),
-        Vetor: this.traduzirConstrutoVetor.bind(this),
-    };
+    dicionarioConstrutos = new Map<unknown, (...argumentos: any[]) => any>([
+        [AcessoIndiceVariavel, this.traduzirConstrutoAcessoIndiceVariavel.bind(this)],
+        [AcessoMetodo, this.traduzirConstrutoAcessoMetodo.bind(this)],
+        [AcessoMetodoOuPropriedade, this.traduzirConstrutoAcessoMetodoOuPropriedade.bind(this)],
+        [AcessoPropriedade, this.traduzirConstrutoAcessoPropriedade.bind(this)],
+        [Agrupamento, this.traduzirConstrutoAgrupamento.bind(this)],
+        [ArgumentoReferenciaFuncao, this.traduzirConstrutoArgumentoReferenciaFuncao.bind(this)],
+        [AtribuicaoPorIndice, this.traduzirConstrutoAtribuicaoPorIndice.bind(this)],
+        [Atribuir, this.traduzirConstrutoAtribuir.bind(this)],
+        [Binario, this.traduzirConstrutoBinario.bind(this)],
+        [Chamada, this.traduzirConstrutoChamada.bind(this)],
+        [ComentarioComoConstruto, this.traduzirConstrutoComentario.bind(this)],
+        [Deceto, this.traduzirConstrutoDeceto.bind(this)],
+        [DefinirValor, this.traduzirConstrutoDefinirValor.bind(this)],
+        [Dicionario, this.traduzirConstrutoDicionario.bind(this)],
+        [Dupla, this.traduzirConstrutoDupla.bind(this)],
+        [Elvis, this.traduzirConstrutoElvis.bind(this)],
+        [ExpressaoRegular, this.traduzirConstrutoExpressaoRegular.bind(this)],
+        [FuncaoConstruto, this.traduzirFuncaoConstruto.bind(this)],
+        [Isto, () => 'this'],
+        [Literal, this.traduzirConstrutoLiteral.bind(this)],
+        [Logico, this.traduzirConstrutoLogico.bind(this)],
+        [Noneto, this.traduzirConstrutoNoneto.bind(this)],
+        [Octeto, this.traduzirConstrutoOcteto.bind(this)],
+        [Quarteto, this.traduzirConstrutoQuarteto.bind(this)],
+        [Quinteto, this.traduzirConstrutoQuinteto.bind(this)],
+        [ReferenciaFuncao, this.traduzirConstrutoReferenciaFuncao.bind(this)],
+        [Separador, this.traduzirConstrutoSeparador.bind(this)],
+        [SeTernario, this.traduzirConstrutoSeTernario.bind(this)],
+        [Sexteto, this.traduzirConstrutoSexteto.bind(this)],
+        [Septeto, this.traduzirConstrutoSepteto.bind(this)],
+        [TipoDe, this.traduzirConstrutoTipoDe.bind(this)],
+        [Trio, this.traduzirConstrutoTrio.bind(this)],
+        [TuplaN, this.traduzirConstrutoTuplaN.bind(this)],
+        [Unario, this.traduzirConstrutoUnario.bind(this)],
+        [Variavel, this.traduzirConstrutoVariavel.bind(this)],
+        [Vetor, this.traduzirConstrutoVetor.bind(this)],
+    ]);
 
-    dicionarioDeclaracoes = {
-        Ajuda: this.traduzirDeclaracaoAjuda.bind(this),
-        Bloco: this.traduzirDeclaracaoBloco.bind(this),
-        Enquanto: this.traduzirDeclaracaoEnquanto.bind(this),
-        Comentario: this.traduzirConstrutoComentario.bind(this),
-        Continua: () => 'continue',
-        Escolha: this.traduzirDeclaracaoEscolha.bind(this),
-        Expressao: this.traduzirDeclaracaoExpressao.bind(this),
-        Fazer: this.traduzirDeclaracaoFazer.bind(this),
-        Falhar: this.traduzirDeclaracaoFalhar.bind(this),
-        FuncaoDeclaracao: this.traduzirDeclaracaoFuncao.bind(this),
-        Importar: this.traduzirDeclaracaoImportar.bind(this),
-        Leia: this.traduzirDeclaracaoLeia.bind(this),
-        Para: this.traduzirDeclaracaoPara.bind(this),
-        ParaCada: this.traduzirDeclaracaoParaCada.bind(this),
-        Retorna: this.traduzirDeclaracaoRetorna.bind(this),
-        Se: this.traduzirDeclaracaoSe.bind(this),
-        Sustar: () => 'break',
-        Classe: this.traduzirDeclaracaoClasse.bind(this),
-        Tente: this.traduzirDeclaracaoTente.bind(this),
-        Const: this.traduzirDeclaracaoConst.bind(this),
-        ConstMultiplo: this.traduzirDeclaracaoConstMultiplo.bind(this),
-        Var: this.traduzirDeclaracaoVar.bind(this),
-        VarMultiplo: this.traduzirDeclaracaoVarMultiplo.bind(this),
-        Escreva: this.traduzirDeclaracaoEscreva.bind(this),
-        EscrevaMesmaLinha: this.traduzirDeclaracaoEscrevaMesmaLinha.bind(this),
-        TendoComo: this.traduzirDeclaracaoTendoComo.bind(this),
-        TextoDocumentacao: this.traduzirDeclaracaoTextoDocumentacao.bind(this),
-    };
+    dicionarioDeclaracoes = new Map<unknown, (...argumentos: any[]) => any>([
+        [Ajuda, this.traduzirDeclaracaoAjuda.bind(this)],
+        [Bloco, this.traduzirDeclaracaoBloco.bind(this)],
+        [Enquanto, this.traduzirDeclaracaoEnquanto.bind(this)],
+        [Comentario, this.traduzirConstrutoComentario.bind(this)],
+        [Continua, () => 'continue'],
+        [Escolha, this.traduzirDeclaracaoEscolha.bind(this)],
+        [Expressao, this.traduzirDeclaracaoExpressao.bind(this)],
+        [Fazer, this.traduzirDeclaracaoFazer.bind(this)],
+        [Falhar, this.traduzirDeclaracaoFalhar.bind(this)],
+        [FuncaoDeclaracao, this.traduzirDeclaracaoFuncao.bind(this)],
+        [Importar, this.traduzirDeclaracaoImportar.bind(this)],
+        [Leia, this.traduzirDeclaracaoLeia.bind(this)],
+        [Para, this.traduzirDeclaracaoPara.bind(this)],
+        [ParaCada, this.traduzirDeclaracaoParaCada.bind(this)],
+        [Retorna, this.traduzirDeclaracaoRetorna.bind(this)],
+        [Se, this.traduzirDeclaracaoSe.bind(this)],
+        [Sustar, () => 'break'],
+        [Classe, this.traduzirDeclaracaoClasse.bind(this)],
+        [Tente, this.traduzirDeclaracaoTente.bind(this)],
+        [Const, this.traduzirDeclaracaoConst.bind(this)],
+        [ConstMultiplo, this.traduzirDeclaracaoConstMultiplo.bind(this)],
+        [Var, this.traduzirDeclaracaoVar.bind(this)],
+        [VarMultiplo, this.traduzirDeclaracaoVarMultiplo.bind(this)],
+        [Escreva, this.traduzirDeclaracaoEscreva.bind(this)],
+        [EscrevaMesmaLinha, this.traduzirDeclaracaoEscrevaMesmaLinha.bind(this)],
+        [TendoComo, this.traduzirDeclaracaoTendoComo.bind(this)],
+        [TextoDocumentacao, this.traduzirDeclaracaoTextoDocumentacao.bind(this)],
+    ]);
 
     detectarImportacoesNecessarias(declaracoes: Declaracao[]): string {
         const importsNecessarios = new Set<string>();
@@ -1529,13 +1508,13 @@ export class TradutorAssemblyScript {
 
     private varrerDeclaracoesParaImports(declaracoes: Declaracao[], imports: Set<string>): void {
         for (const declaracao of declaracoes) {
-            const nome = declaracao.constructor.name;
+            const construtor = declaracao.constructor;
 
-            if (nome === 'Escreva' || nome === 'EscrevaMesmaLinha') {
+            if (construtor === Escreva || construtor === EscrevaMesmaLinha) {
                 imports.add('import "wasi";');
-            } else if (nome === 'Bloco') {
+            } else if (construtor === Bloco) {
                 this.varrerDeclaracoesParaImports((declaracao as Bloco).declaracoes, imports);
-            } else if (nome === 'Se') {
+            } else if (construtor === Se) {
                 const se = declaracao as Se;
                 if (se.caminhoEntao) {
                     this.varrerDeclaracoesParaImports([se.caminhoEntao], imports);
@@ -1543,25 +1522,25 @@ export class TradutorAssemblyScript {
                 if (se.caminhoSenao) {
                     this.varrerDeclaracoesParaImports([se.caminhoSenao], imports);
                 }
-            } else if (nome === 'Enquanto') {
+            } else if (construtor === Enquanto) {
                 const enquanto = declaracao as Enquanto;
                 this.varrerDeclaracoesParaImports([enquanto.corpo], imports);
-            } else if (nome === 'Para') {
+            } else if (construtor === Para) {
                 const para = declaracao as Para;
                 this.varrerDeclaracoesParaImports([para.corpo], imports);
-            } else if (nome === 'ParaCada') {
+            } else if (construtor === ParaCada) {
                 const paraCada = declaracao as ParaCada;
                 this.varrerDeclaracoesParaImports([paraCada.corpo], imports);
-            } else if (nome === 'Fazer') {
+            } else if (construtor === Fazer) {
                 const fazer = declaracao as Fazer;
                 this.varrerDeclaracoesParaImports([fazer.caminhoFazer], imports);
-            } else if (nome === 'FuncaoDeclaracao') {
+            } else if (construtor === FuncaoDeclaracao) {
                 const funcao = declaracao as FuncaoDeclaracao;
                 this.varrerDeclaracoesParaImports(funcao.funcao.corpo, imports);
-            } else if (nome === 'Classe') {
+            } else if (construtor === Classe) {
                 const classe = declaracao as Classe;
                 this.varrerDeclaracoesParaImports(classe.metodos, imports);
-            } else if (nome === 'Tente') {
+            } else if (construtor === Tente) {
                 const tente = declaracao as Tente;
                 this.varrerDeclaracoesParaImports(tente.caminhoTente, imports);
                 if (tente.caminhoPegue.length > 0) {
@@ -1589,7 +1568,7 @@ export class TradutorAssemblyScript {
         const importacoes = this.detectarImportacoesNecessarias(declaracoes);
 
         for (const declaracao of declaracoes) {
-            resultado += `${this.dicionarioDeclaracoes[declaracao.constructor.name](declaracao)} \n`;
+            resultado += `${this.dicionarioDeclaracoes.get(declaracao.constructor)(declaracao)} \n`;
         }
 
         return (

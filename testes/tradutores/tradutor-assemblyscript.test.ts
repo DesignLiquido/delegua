@@ -888,7 +888,7 @@ describe('Tradutor Delégua -> AssemblyScript', () => {
                     new Variavel(-1, new Simbolo(tiposDeSimbolos.IDENTIFICADOR, 'a', null, 1, -1)),
                     new Literal(-1, 1, 10)
                 );
-                const resultado = tradutor.dicionarioConstrutos['Elvis'](elvis);
+                const resultado = tradutor.dicionarioConstrutos.get(Elvis)(elvis);
                 expect(resultado).toBe('a || 10');
             });
 
@@ -898,7 +898,7 @@ describe('Tradutor Delégua -> AssemblyScript', () => {
                     new Simbolo(tiposDeSimbolos.IDENTIFICADOR, 'r', null, 1, -1),
                     '[a-z]+'
                 );
-                const resultado = tradutor.dicionarioConstrutos['ExpressaoRegular'](regex);
+                const resultado = tradutor.dicionarioConstrutos.get(ExpressaoRegular)(regex);
                 expect(resultado).toBe('"[a-z]+"');
             });
 
@@ -908,7 +908,7 @@ describe('Tradutor Delégua -> AssemblyScript', () => {
                     new Simbolo(tiposDeSimbolos.IDENTIFICADOR, 'r', null, 1, -1),
                     42
                 );
-                const resultado = tradutor.dicionarioConstrutos['ExpressaoRegular'](regex);
+                const resultado = tradutor.dicionarioConstrutos.get(ExpressaoRegular)(regex);
                 expect(resultado).toBe('42');
             });
         });
@@ -958,7 +958,7 @@ describe('Tradutor Delégua -> AssemblyScript', () => {
                     new Simbolo(tiposDeSimbolos.IDENTIFICADOR, 'leia', null, 1, -1),
                     []
                 );
-                const resultado = tradutor.dicionarioDeclaracoes['Leia'](decl);
+                const resultado = tradutor.dicionarioDeclaracoes.get(Leia)(decl);
                 expect(resultado).toContain('leia() não é suportado');
             });
         });

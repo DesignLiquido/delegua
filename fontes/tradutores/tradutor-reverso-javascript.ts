@@ -102,7 +102,7 @@ export class TradutorReversoJavaScript implements TradutorInterface<
         let resultado = '[';
 
         for (let elemento of vetor.elements) {
-            resultado += this.dicionarioConstrutos[elemento.constructor.name](elemento) + ', ';
+            resultado += this.dicionarioConstrutos[elemento.type](elemento) + ', ';
         }
         if (vetor.elements.length > 0) {
             resultado = resultado.slice(0, -2);
@@ -152,7 +152,7 @@ export class TradutorReversoJavaScript implements TradutorInterface<
 
     traduzirAtualizacaoVariavel(atualizarVariavel: UpdateExpression): string {
         let resultado = '';
-        resultado += this.dicionarioConstrutos[atualizarVariavel.argument.constructor.name](
+        resultado += this.dicionarioConstrutos[atualizarVariavel.argument.type](
             atualizarVariavel.argument
         );
         resultado += this.traduzirSimboloOperador(atualizarVariavel.operator);
@@ -191,7 +191,9 @@ export class TradutorReversoJavaScript implements TradutorInterface<
     }
 
     traduzirConstrutoLogico(logico: any): string {
-        return this.dicionarioConstrutos[logico.constructor.name](logico);
+        // O esprima representa `&&` e `||` com a mesma classe de `BinaryExpression`,
+        // mudando apenas `type` para `LogicalExpression`: a tradução é a de um binário.
+        return this.traduzirConstrutoBinario(logico);
     }
 
     dicionarioConstrutos = {
@@ -277,7 +279,7 @@ export class TradutorReversoJavaScript implements TradutorInterface<
         const corpo = declaracoes.body.body || declaracoes.body;
         for (const declaracaoOuConstruto of corpo) {
             resultado += ' '.repeat(this.indentacao);
-            const nomeConstrutor = declaracaoOuConstruto.constructor.name;
+            const nomeConstrutor = declaracaoOuConstruto.type;
             if (this.dicionarioConstrutos.hasOwnProperty(nomeConstrutor)) {
                 resultado += this.dicionarioConstrutos[nomeConstrutor](declaracaoOuConstruto);
             } else {
@@ -308,7 +310,7 @@ export class TradutorReversoJavaScript implements TradutorInterface<
         let emOuDe = declaracao.type === 'ForInStatement' ? 'em' : 'de';
         resultado += `para (${this.traduzirDeclaracao(declaracao.left)} ${emOuDe} `;
         resultado +=
-            this.dicionarioConstrutos[declaracao.right.constructor.name](declaracao.right) + ') ';
+            this.dicionarioConstrutos[declaracao.right.type](declaracao.right) + ') ';
         resultado += this.logicaComumBlocoEscopo(declaracao.body);
 
         return resultado;

@@ -9,6 +9,7 @@ import {
     Atribuir,
     Binario,
     Chamada,
+    ComentarioComoConstruto,
     DefinirValor,
     Dicionario,
     FuncaoConstruto,
@@ -30,6 +31,7 @@ import {
     Classe,
     Comentario,
     Const,
+    Continua,
     Declaracao,
     Enquanto,
     Escolha,
@@ -43,6 +45,7 @@ import {
     ParaCada,
     Retorna,
     Se,
+    Sustar,
     Tente,
     Var,
 } from '../declaracoes';
@@ -126,7 +129,7 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
         const argumentosResolvidos: string[] = [];
         for (const argumento of argumentos) {
             const argumentoResolvido =
-                this.dicionarioConstrutos[argumento.constructor.name](argumento);
+                this.dicionarioConstrutos.get(argumento.constructor)(argumento);
             argumentosResolvidos.push(argumentoResolvido);
         }
 
@@ -182,7 +185,7 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
     }
 
     traduzirConstrutoAgrupamento(agrupamento: Agrupamento): string {
-        return this.dicionarioConstrutos[agrupamento.constructor.name](
+        return this.dicionarioConstrutos.get(agrupamento.constructor)(
             agrupamento.expressao || agrupamento
         );
     }
@@ -200,10 +203,10 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
         // O lado esquerdo do `Binario` é o alvo completo, inclusive com o índice, se houver.
         if (atribuir.simboloOperador && atribuir.valor.constructor === Binario) {
             const binario = atribuir.valor as Binario;
-            const alvo = this.dicionarioConstrutos[binario.esquerda.constructor.name](
+            const alvo = this.dicionarioConstrutos.get(binario.esquerda.constructor)(
                 binario.esquerda
             );
-            const direita = this.dicionarioConstrutos[binario.direita.constructor.name](
+            const direita = this.dicionarioConstrutos.get(binario.direita.constructor)(
                 binario.direita
             );
 
@@ -217,14 +220,14 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
             }
         }
 
-        const alvo = this.dicionarioConstrutos[atribuir.alvo.constructor.name](atribuir.alvo);
-        const valor = this.dicionarioConstrutos[atribuir.valor.constructor.name](atribuir.valor);
+        const alvo = this.dicionarioConstrutos.get(atribuir.alvo.constructor)(atribuir.alvo);
+        const valor = this.dicionarioConstrutos.get(atribuir.valor.constructor)(atribuir.valor);
         return `${alvo} = ${valor}`;
     }
 
     traduzirConstrutoBinario(binario: Binario): string {
         const traduzirLado = (lado: ConstrutoInterface): string => {
-            const traducao = this.dicionarioConstrutos[lado.constructor.name](lado);
+            const traducao = this.dicionarioConstrutos.get(lado.constructor)(lado);
             return lado.constructor === Agrupamento ? `(${traducao})` : traducao;
         };
         const esquerda = traduzirLado(binario.esquerda);
@@ -247,7 +250,7 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
     traduzirConstrutoChamada(chamada: Chamada): string {
         let resultado = '';
 
-        const retorno = `${this.dicionarioConstrutos[chamada.entidadeChamada.constructor.name](
+        const retorno = `${this.dicionarioConstrutos.get(chamada.entidadeChamada.constructor)(
             chamada.entidadeChamada,
             chamada.argumentos
         )}`;
@@ -275,8 +278,8 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
         const objeto =
             definirValor.objeto instanceof Isto
                 ? 'this'
-                : this.dicionarioConstrutos[definirValor.objeto.constructor.name](definirValor.objeto);
-        const valor = this.dicionarioConstrutos[definirValor.valor.constructor.name](definirValor.valor);
+                : this.dicionarioConstrutos.get(definirValor.objeto.constructor)(definirValor.objeto);
+        const valor = this.dicionarioConstrutos.get(definirValor.valor.constructor)(definirValor.valor);
         return `${objeto}.${definirValor.nome.lexema} = ${valor}`;
     }
 
@@ -287,16 +290,16 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
             if (dicionario.esSpread && dicionario.esSpread[i]) {
                 resultado += '...';
                 resultado +=
-                    this.dicionarioConstrutos[dicionario.valores[i].constructor.name](
+                    this.dicionarioConstrutos.get(dicionario.valores[i].constructor)(
                         dicionario.valores[i]
                     ) + ',';
             } else {
-                resultado += this.dicionarioConstrutos[dicionario.chaves[i].constructor.name](
+                resultado += this.dicionarioConstrutos.get(dicionario.chaves[i].constructor)(
                     dicionario.chaves[i]
                 );
                 resultado += ':';
                 resultado +=
-                    this.dicionarioConstrutos[dicionario.valores[i].constructor.name](
+                    this.dicionarioConstrutos.get(dicionario.valores[i].constructor)(
                         dicionario.valores[i]
                     ) + ',';
             }
@@ -338,7 +341,7 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
         const argumentosValidados = argumentos || [];
         for (const argumento of argumentosValidados) {
             const argumentoResolvido =
-                this.dicionarioConstrutos[argumento.constructor.name](argumento);
+                this.dicionarioConstrutos.get(argumento.constructor)(argumento);
             argumentosResolvidos.push(argumentoResolvido);
         }
 
@@ -377,11 +380,11 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
         if (typeof declaracoes[Symbol.iterator] === 'function') {
             for (const declaracaoOuConstruto of declaracoes) {
                 resultado += ' '.repeat(this.indentacao);
-                const nomeConstrutor = declaracaoOuConstruto.constructor.name;
-                if (this.dicionarioConstrutos.hasOwnProperty(nomeConstrutor)) {
-                    resultado += this.dicionarioConstrutos[nomeConstrutor](declaracaoOuConstruto);
+                const construtor = declaracaoOuConstruto.constructor;
+                if (this.dicionarioConstrutos.has(construtor)) {
+                    resultado += this.dicionarioConstrutos.get(construtor)(declaracaoOuConstruto);
                 } else {
-                    resultado += this.dicionarioDeclaracoes[nomeConstrutor](declaracaoOuConstruto);
+                    resultado += this.dicionarioDeclaracoes.get(construtor)(declaracaoOuConstruto);
                 }
 
                 resultado += '\n';
@@ -438,10 +441,10 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
     traduzirDeclaracaoEnquanto(declaracaoEnquanto: Enquanto): string {
         let resultado = 'while (';
         resultado +=
-            this.dicionarioConstrutos[declaracaoEnquanto.condicao.constructor.name](
+            this.dicionarioConstrutos.get(declaracaoEnquanto.condicao.constructor)(
                 declaracaoEnquanto.condicao
             ) + ') ';
-        resultado += this.dicionarioDeclaracoes[declaracaoEnquanto.corpo.constructor.name](
+        resultado += this.dicionarioDeclaracoes.get(declaracaoEnquanto.corpo.constructor)(
             declaracaoEnquanto.corpo
         );
         return resultado;
@@ -456,7 +459,7 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
             for (let condicao of caminho.condicoes) {
                 resultado +=
                     'case ' +
-                    this.dicionarioConstrutos[condicao.constructor.name](condicao) +
+                    this.dicionarioConstrutos.get(condicao.constructor)(condicao) +
                     ':\n';
                 resultado += ' '.repeat(this.indentacao);
             }
@@ -467,12 +470,12 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
 
         for (let declaracao of caminho.declaracoes) {
             resultado += ' '.repeat(this.indentacao + 4);
-            switch (declaracao.constructor.name) {
-                case 'Retorna':
+            switch (declaracao.constructor) {
+                case Retorna:
                     const declaracaoRetorna = declaracao as Retorna;
                     resultado += declaracaoRetorna.valor
                         ? 'return ' +
-                          this.dicionarioConstrutos[declaracaoRetorna.valor.constructor.name](
+                          this.dicionarioConstrutos.get(declaracaoRetorna.valor.constructor)(
                               declaracaoRetorna.valor
                           ) +
                           '\n'
@@ -480,7 +483,7 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
                     break;
                 default:
                     resultado +=
-                        this.dicionarioDeclaracoes[declaracao.constructor.name](declaracao) + '\n';
+                        this.dicionarioDeclaracoes.get(declaracao.constructor)(declaracao) + '\n';
                     break;
             }
         }
@@ -495,7 +498,7 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
     traduzirDeclaracaoEscolha(declaracaoEscolha: Escolha): string {
         let resultado = 'switch (';
         resultado +=
-            this.dicionarioConstrutos[declaracaoEscolha.identificadorOuLiteral.constructor.name](
+            this.dicionarioConstrutos.get(declaracaoEscolha.identificadorOuLiteral.constructor)(
                 declaracaoEscolha.identificadorOuLiteral
             ) + ') {\n';
 
@@ -515,7 +518,7 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
     traduzirDeclaracaoEscreva(declaracaoEscreva: Escreva): string {
         let resultado = 'console.log(';
         for (const argumento of declaracaoEscreva.argumentos) {
-            const valor = this.dicionarioConstrutos[argumento.constructor.name](argumento);
+            const valor = this.dicionarioConstrutos.get(argumento.constructor)(argumento);
             resultado += valor + ', ';
         }
 
@@ -525,19 +528,19 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
     }
 
     traduzirDeclaracaoExpressao(declaracaoExpressao: Expressao): string {
-        return this.dicionarioConstrutos[declaracaoExpressao.expressao.constructor.name](
+        return this.dicionarioConstrutos.get(declaracaoExpressao.expressao.constructor)(
             declaracaoExpressao.expressao
         );
     }
 
     traduzirDeclaracaoFazer(declaracaoFazer: Fazer): string {
         let resultado = 'do ';
-        resultado += this.dicionarioDeclaracoes[declaracaoFazer.caminhoFazer.constructor.name](
+        resultado += this.dicionarioDeclaracoes.get(declaracaoFazer.caminhoFazer.constructor)(
             declaracaoFazer.caminhoFazer
         );
         resultado +=
             'while (' +
-            this.dicionarioConstrutos[declaracaoFazer.condicaoEnquanto.constructor.name](
+            this.dicionarioConstrutos.get(declaracaoFazer.condicaoEnquanto.constructor)(
                 declaracaoFazer.condicaoEnquanto
             ) +
             ') ';
@@ -571,16 +574,14 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
     }
 
     traduzirDeclaracaoParaCada(declaracaoParaCada: ParaCada): string {
-        const variavelIteracao = this.dicionarioConstrutos[
-            declaracaoParaCada.variavelIteracao.constructor.name
-        ](declaracaoParaCada.variavelIteracao);
+        const variavelIteracao = this.dicionarioConstrutos.get(declaracaoParaCada.variavelIteracao.constructor)(declaracaoParaCada.variavelIteracao);
         let resultado = `for (let ${variavelIteracao} of `;
         resultado +=
-            this.dicionarioConstrutos[declaracaoParaCada.vetorOuDicionario.constructor.name](
+            this.dicionarioConstrutos.get(declaracaoParaCada.vetorOuDicionario.constructor)(
                 declaracaoParaCada.vetorOuDicionario
             ) + ') ';
 
-        resultado += this.dicionarioDeclaracoes[declaracaoParaCada.corpo.constructor.name](
+        resultado += this.dicionarioDeclaracoes.get(declaracaoParaCada.corpo.constructor)(
             declaracaoParaCada.corpo
         );
         return resultado;
@@ -590,28 +591,28 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
         let resultado = 'for (';
         if (Array.isArray(declaracaoPara.inicializador)) {
             resultado +=
-                this.dicionarioDeclaracoes[declaracaoPara.inicializador[0].constructor.name](
+                this.dicionarioDeclaracoes.get(declaracaoPara.inicializador[0].constructor)(
                     declaracaoPara.inicializador[0],
                     false
                 ) + '; ';
         } else {
             resultado +=
-                this.dicionarioDeclaracoes[declaracaoPara.inicializador.constructor.name](
+                this.dicionarioDeclaracoes.get(declaracaoPara.inicializador.constructor)(
                     declaracaoPara.inicializador,
                     false
                 ) + '; ';
         }
 
         resultado +=
-            this.dicionarioConstrutos[declaracaoPara.condicao.constructor.name](
+            this.dicionarioConstrutos.get(declaracaoPara.condicao.constructor)(
                 declaracaoPara.condicao
             ) + '; ';
         resultado +=
-            this.dicionarioConstrutos[declaracaoPara.incrementar.constructor.name](
+            this.dicionarioConstrutos.get(declaracaoPara.incrementar.constructor)(
                 declaracaoPara.incrementar
             ) + ') ';
 
-        resultado += this.dicionarioDeclaracoes[declaracaoPara.corpo.constructor.name](
+        resultado += this.dicionarioDeclaracoes.get(declaracaoPara.corpo.constructor)(
             declaracaoPara.corpo
         );
         return resultado;
@@ -619,21 +620,21 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
 
     traduzirDeclaracaoRetorna(declaracaoRetorna: Retorna): string {
         let resultado = 'return ';
-        const nomeConstrutor = declaracaoRetorna.valor.constructor.name;
-        return (resultado += this.dicionarioConstrutos[nomeConstrutor](declaracaoRetorna?.valor));
+        const construtor = declaracaoRetorna.valor.constructor;
+        return (resultado += this.dicionarioConstrutos.get(construtor)(declaracaoRetorna?.valor));
     }
 
     traduzirDeclaracaoSe(declaracaoSe: Se): string {
         let resultado = 'if (';
 
-        const condicao = this.dicionarioConstrutos[declaracaoSe.condicao.constructor.name](
+        const condicao = this.dicionarioConstrutos.get(declaracaoSe.condicao.constructor)(
             declaracaoSe.condicao
         );
 
         resultado += condicao;
 
         resultado += ')';
-        resultado += this.dicionarioDeclaracoes[declaracaoSe.caminhoEntao.constructor.name](
+        resultado += this.dicionarioDeclaracoes.get(declaracaoSe.caminhoEntao.constructor)(
             declaracaoSe.caminhoEntao
         );
 
@@ -641,7 +642,7 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
             // Se o caminho senão for outro `Se`, a tradução recursiva produz `else if (...)`.
             resultado += ' '.repeat(this.indentacao);
             resultado += 'else ';
-            resultado += this.dicionarioDeclaracoes[declaracaoSe.caminhoSenao.constructor.name](
+            resultado += this.dicionarioDeclaracoes.get(declaracaoSe.caminhoSenao.constructor)(
                 declaracaoSe.caminhoSenao
             );
         }
@@ -655,7 +656,7 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
         resultado += ' '.repeat(this.indentacao);
 
         for (let condicao of declaracaoTente.caminhoTente) {
-            resultado += this.dicionarioDeclaracoes[condicao.constructor.name](condicao) + '\n';
+            resultado += this.dicionarioDeclaracoes.get(condicao.constructor)(condicao) + '\n';
             resultado += ' '.repeat(this.indentacao);
         }
         resultado += '}';
@@ -666,7 +667,7 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
             for (const bloco of declaracaoTente.caminhoPegue) {
                 for (let declaracao of bloco.corpo) {
                     resultado +=
-                        this.dicionarioDeclaracoes[declaracao.constructor.name](declaracao) + '\n';
+                        this.dicionarioDeclaracoes.get(declaracao.constructor)(declaracao) + '\n';
                 }
             }
 
@@ -677,7 +678,7 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
             resultado += '\nfinally {\n';
             for (let finalmente of declaracaoTente.caminhoFinalmente) {
                 resultado +=
-                    this.dicionarioDeclaracoes[finalmente.constructor.name](finalmente) + '\n';
+                    this.dicionarioDeclaracoes.get(finalmente.constructor)(finalmente) + '\n';
             }
             resultado += ' '.repeat(this.indentacao);
             resultado += '}';
@@ -692,14 +693,10 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
         if (!declaracaoConst?.inicializador) resultado += ';';
         else {
             resultado += ' = ';
-            if (this.dicionarioConstrutos[declaracaoConst.inicializador.constructor.name]) {
-                resultado += this.dicionarioConstrutos[
-                    declaracaoConst.inicializador.constructor.name
-                ](declaracaoConst.inicializador);
+            if (this.dicionarioConstrutos.get(declaracaoConst.inicializador.constructor)) {
+                resultado += this.dicionarioConstrutos.get(declaracaoConst.inicializador.constructor)(declaracaoConst.inicializador);
             } else {
-                resultado += this.dicionarioDeclaracoes[
-                    declaracaoConst.inicializador.constructor.name
-                ](declaracaoConst.inicializador);
+                resultado += this.dicionarioDeclaracoes.get(declaracaoConst.inicializador.constructor)(declaracaoConst.inicializador);
             }
             resultado += ';';
         }
@@ -713,7 +710,7 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
         else {
             resultado += ' = ';
 
-            resultado += this.dicionarioConstrutos[declaracaoVar.inicializador.constructor.name](
+            resultado += this.dicionarioConstrutos.get(declaracaoVar.inicializador.constructor)(
                 declaracaoVar.inicializador
             );
 
@@ -730,7 +727,7 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
             // Retorno de um valor → retorno conciso
             if (argumento.corpo.length === 1 && argumento.corpo[0] instanceof Retorna) {
                 const retorna = argumento.corpo[0] as Retorna;
-                const expr = this.dicionarioConstrutos[retorna.valor.constructor.name](
+                const expr = this.dicionarioConstrutos.get(retorna.valor.constructor)(
                     retorna.valor
                 );
                 return `(${params}) => ${expr}`;
@@ -751,7 +748,7 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
             return argumento.simboloFuncao.lexema;
         }
 
-        return this.dicionarioConstrutos[argumento.constructor.name]?.(argumento) ?? '';
+        return this.dicionarioConstrutos.get(argumento.constructor)?.(argumento) ?? '';
     }
 
     traduzirExpressaoAcessoMetodoVetor(
@@ -759,12 +756,12 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
         nomeMetodo: string,
         argumentos: ConstrutoInterface[]
     ): string {
-        const objetoResolvido = this.dicionarioConstrutos[objeto.constructor.name](objeto);
+        const objetoResolvido = this.dicionarioConstrutos.get(objeto.constructor)(objeto);
 
         const argumentosResolvidos: string[] = [];
         for (const argumento of argumentos) {
             const argumentoResolvido =
-                this.dicionarioConstrutos[argumento.constructor.name](argumento);
+                this.dicionarioConstrutos.get(argumento.constructor)(argumento);
             argumentosResolvidos.push(argumentoResolvido);
         }
 
@@ -810,26 +807,24 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
     }
 
     traduzirExpressaoAcessoMetodo(acessoMetodo: AcessoMetodo, argumentos: ConstrutoInterface[]): string {
-        switch (acessoMetodo.objeto.constructor.name) {
-            case 'Isto':
+        switch (acessoMetodo.objeto.constructor) {
+            case Isto:
                 return `this.${acessoMetodo.nomeMetodo}`;
-            case 'Variavel':
+            case Variavel:
                 let objetoVariavel = acessoMetodo.objeto as Variavel;
                 return this.traduzirFuncaoOuMetodo(
                     acessoMetodo.nomeMetodo,
                     objetoVariavel.simbolo.lexema,
                     argumentos
                 );
-            case 'Vetor':
+            case Vetor:
                 return this.traduzirExpressaoAcessoMetodoVetor(
                     acessoMetodo.objeto,
                     acessoMetodo.nomeMetodo,
                     argumentos
                 );
             default:
-                const objetoResolvido = this.dicionarioConstrutos[
-                    acessoMetodo.objeto.constructor.name
-                ](acessoMetodo.objeto);
+                const objetoResolvido = this.dicionarioConstrutos.get(acessoMetodo.objeto.constructor)(acessoMetodo.objeto);
                 return `${objetoResolvido}.${acessoMetodo.nomeMetodo}`;
         }
     }
@@ -884,9 +879,9 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
     }
 
     traduzirExpressaoLogica(logico: Logico): string {
-        let direita = this.dicionarioConstrutos[logico.direita.constructor.name](logico.direita);
+        let direita = this.dicionarioConstrutos.get(logico.direita.constructor)(logico.direita);
         let operador = this.traduzirSimboloOperador(logico.operador);
-        let esquerda = this.dicionarioConstrutos[logico.esquerda.constructor.name](logico.esquerda);
+        let esquerda = this.dicionarioConstrutos.get(logico.esquerda.constructor)(logico.esquerda);
 
         return `${direita} ${operador} ${esquerda}`;
     }
@@ -896,7 +891,7 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
 
         resultado += (AtribuicaoPorIndice.objeto as Variavel).simbolo.lexema + '[';
         resultado +=
-            this.dicionarioConstrutos[AtribuicaoPorIndice.indice.constructor.name](
+            this.dicionarioConstrutos.get(AtribuicaoPorIndice.indice.constructor)(
                 AtribuicaoPorIndice.indice
             ) + ']';
         resultado += ' = ';
@@ -904,7 +899,7 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
         if (AtribuicaoPorIndice.valor instanceof Variavel) {
             resultado += AtribuicaoPorIndice.valor.simbolo.lexema;
         } else {
-            resultado += this.dicionarioConstrutos[AtribuicaoPorIndice.valor.constructor.name](
+            resultado += this.dicionarioConstrutos.get(AtribuicaoPorIndice.valor.constructor)(
                 AtribuicaoPorIndice.valor
             );
         }
@@ -915,10 +910,8 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
     traduzirExpressaoAcessoIndiceVariavel(acessoIndiceVariavel: AcessoIndiceVariavel): string {
         let resultado = '';
 
-        resultado += this.dicionarioConstrutos[
-            acessoIndiceVariavel.entidadeChamada.constructor.name
-        ](acessoIndiceVariavel.entidadeChamada);
-        resultado += `[${this.dicionarioConstrutos[acessoIndiceVariavel.indice.constructor.name](
+        resultado += this.dicionarioConstrutos.get(acessoIndiceVariavel.entidadeChamada.constructor)(acessoIndiceVariavel.entidadeChamada);
+        resultado += `[${this.dicionarioConstrutos.get(acessoIndiceVariavel.indice.constructor)(
             acessoIndiceVariavel.indice
         )}]`;
 
@@ -932,7 +925,7 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
         const argumentosResolvidos: string[] = [];
         for (const argumento of argumentos) {
             const argumentoResolvido =
-                this.dicionarioConstrutos[argumento.constructor.name](argumento);
+                this.dicionarioConstrutos.get(argumento.constructor)(argumento);
             argumentosResolvidos.push(argumentoResolvido);
         }
 
@@ -956,7 +949,7 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
         const argumentosResolvidos: string[] = [];
         for (const argumento of argumentos) {
             const argumentoResolvido =
-                this.dicionarioConstrutos[argumento.constructor.name](argumento);
+                this.dicionarioConstrutos.get(argumento.constructor)(argumento);
             argumentosResolvidos.push(argumentoResolvido);
         }
 
@@ -975,15 +968,15 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
 
     traduzirConstrutoSeTernario(seTernario: SeTernario): string {
         let resultado = '';
-        resultado += this.dicionarioConstrutos[seTernario.condicao.constructor.name](
+        resultado += this.dicionarioConstrutos.get(seTernario.condicao.constructor)(
             seTernario.condicao
         );
         resultado += ' ? ';
-        resultado += this.dicionarioConstrutos[seTernario.expressaoSe.constructor.name](
+        resultado += this.dicionarioConstrutos.get(seTernario.expressaoSe.constructor)(
             seTernario.expressaoSe
         );
         resultado += ' : ';
-        resultado += this.dicionarioConstrutos[seTernario.expressaoSenao.constructor.name](
+        resultado += this.dicionarioConstrutos.get(seTernario.expressaoSenao.constructor)(
             seTernario.expressaoSenao
         );
 
@@ -1001,7 +994,7 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
             // Talvez isso seja uma péssima ideia.
             // Pensar em algo melhor.
             let alvoTipoDe = String(
-                this.dicionarioConstrutos[tipoDe.valor.constructor.name](tipoDe.valor)
+                this.dicionarioConstrutos.get(tipoDe.valor.constructor)(tipoDe.valor)
             );
             if (alvoTipoDe.startsWith('new')) {
                 alvoTipoDe = alvoTipoDe.slice(4, -2);
@@ -1021,7 +1014,7 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
         let resultado = '[';
 
         for (let valor of vetor.valores) {
-            resultado += `${this.dicionarioConstrutos[valor.constructor.name](valor)}`;
+            resultado += `${this.dicionarioConstrutos.get(valor.constructor)(valor)}`;
         }
 
         resultado += ']';
@@ -1046,63 +1039,63 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
     }
 
     traduzirDeclaracaoFalhar(falhar: Falhar) {
-        const explicacao = this.dicionarioConstrutos[falhar.explicacao.constructor.name](
+        const explicacao = this.dicionarioConstrutos.get(falhar.explicacao.constructor)(
             falhar.explicacao
         );
         return `throw ${explicacao}`;
     }
 
-    dicionarioConstrutos = {
-        AcessoIndiceVariavel: this.traduzirExpressaoAcessoIndiceVariavel.bind(this),
-        AcessoMetodo: this.traduzirExpressaoAcessoMetodo.bind(this),
-        AcessoMetodoOuPropriedade: this.traduzirExpressaoAcessoMetodoOuPropriedade.bind(this),
-        AcessoPropriedade: this.traduzirExpressaoAcessoPropriedade.bind(this),
-        Agrupamento: this.traduzirConstrutoAgrupamento.bind(this),
-        ArgumentoReferenciaFuncao: this.traduzirExpressaoArgumentoReferenciaFuncao.bind(this),
-        AtribuicaoPorIndice: this.traduzirExpressaoAtribuicaoPorIndice.bind(this),
-        Atribuir: this.traduzirConstrutoAtribuir.bind(this),
-        Binario: this.traduzirConstrutoBinario.bind(this),
-        ComentarioComoConstruto: this.traduzirDeclaracaoComentario.bind(this),
-        Chamada: this.traduzirConstrutoChamada.bind(this),
-        DefinirValor: this.traduzirConstrutoDefinirValor.bind(this),
-        Dicionario: this.traduzirConstrutoDicionario.bind(this),
-        FuncaoConstruto: this.traduzirFuncaoConstruto.bind(this),
-        ImportarComoConstruto: this.traduzirExpressaoImportar.bind(this),
-        Isto: () => 'this',
-        Leia: this.traduzirExpressaoLeia.bind(this),
-        Literal: this.traduzirConstrutoLiteral.bind(this),
-        Logico: this.traduzirExpressaoLogica.bind(this),
-        ReferenciaFuncao: this.traduzirExpressaoReferenciaFuncao.bind(this),
-        Separador: this.traduzirConstrutoSeparador.bind(this),
-        SeTernario: this.traduzirConstrutoSeTernario.bind(this),
-        TipoDe: this.traduzirConstrutoTipoDe.bind(this),
-        Unario: this.traduzirConstrutoUnario.bind(this),
-        Variavel: this.traduzirConstrutoVariavel.bind(this),
-        Vetor: this.traduzirConstrutoVetor.bind(this),
-    };
+    dicionarioConstrutos = new Map<unknown, (...argumentos: any[]) => any>([
+        [AcessoIndiceVariavel, this.traduzirExpressaoAcessoIndiceVariavel.bind(this)],
+        [AcessoMetodo, this.traduzirExpressaoAcessoMetodo.bind(this)],
+        [AcessoMetodoOuPropriedade, this.traduzirExpressaoAcessoMetodoOuPropriedade.bind(this)],
+        [AcessoPropriedade, this.traduzirExpressaoAcessoPropriedade.bind(this)],
+        [Agrupamento, this.traduzirConstrutoAgrupamento.bind(this)],
+        [ArgumentoReferenciaFuncao, this.traduzirExpressaoArgumentoReferenciaFuncao.bind(this)],
+        [AtribuicaoPorIndice, this.traduzirExpressaoAtribuicaoPorIndice.bind(this)],
+        [Atribuir, this.traduzirConstrutoAtribuir.bind(this)],
+        [Binario, this.traduzirConstrutoBinario.bind(this)],
+        [ComentarioComoConstruto, this.traduzirDeclaracaoComentario.bind(this)],
+        [Chamada, this.traduzirConstrutoChamada.bind(this)],
+        [DefinirValor, this.traduzirConstrutoDefinirValor.bind(this)],
+        [Dicionario, this.traduzirConstrutoDicionario.bind(this)],
+        [FuncaoConstruto, this.traduzirFuncaoConstruto.bind(this)],
+        [ImportarComoConstruto, this.traduzirExpressaoImportar.bind(this)],
+        [Isto, () => 'this'],
+        [Leia, this.traduzirExpressaoLeia.bind(this)],
+        [Literal, this.traduzirConstrutoLiteral.bind(this)],
+        [Logico, this.traduzirExpressaoLogica.bind(this)],
+        [ReferenciaFuncao, this.traduzirExpressaoReferenciaFuncao.bind(this)],
+        [Separador, this.traduzirConstrutoSeparador.bind(this)],
+        [SeTernario, this.traduzirConstrutoSeTernario.bind(this)],
+        [TipoDe, this.traduzirConstrutoTipoDe.bind(this)],
+        [Unario, this.traduzirConstrutoUnario.bind(this)],
+        [Variavel, this.traduzirConstrutoVariavel.bind(this)],
+        [Vetor, this.traduzirConstrutoVetor.bind(this)],
+    ]);
 
-    dicionarioDeclaracoes = {
-        Bloco: this.traduzirDeclaracaoBloco.bind(this),
-        Classe: this.traduzirDeclaracaoClasse.bind(this),
-        Const: this.traduzirDeclaracaoConst.bind(this),
-        Comentario: this.traduzirDeclaracaoComentario.bind(this),
-        Continua: () => 'continue',
-        Enquanto: this.traduzirDeclaracaoEnquanto.bind(this),
-        Escolha: this.traduzirDeclaracaoEscolha.bind(this),
-        Escreva: this.traduzirDeclaracaoEscreva.bind(this),
-        Expressao: this.traduzirDeclaracaoExpressao.bind(this),
-        Fazer: this.traduzirDeclaracaoFazer.bind(this),
-        Falhar: this.traduzirDeclaracaoFalhar.bind(this),
-        FuncaoDeclaracao: this.traduzirDeclaracaoFuncao.bind(this),
-        Importar: this.traduzirDeclaracaoImportar.bind(this),
-        Para: this.traduzirDeclaracaoPara.bind(this),
-        ParaCada: this.traduzirDeclaracaoParaCada.bind(this),
-        Retorna: this.traduzirDeclaracaoRetorna.bind(this),
-        Se: this.traduzirDeclaracaoSe.bind(this),
-        Sustar: () => 'break',
-        Tente: this.traduzirDeclaracaoTente.bind(this),
-        Var: this.traduzirDeclaracaoVar.bind(this),
-    };
+    dicionarioDeclaracoes = new Map<unknown, (...argumentos: any[]) => any>([
+        [Bloco, this.traduzirDeclaracaoBloco.bind(this)],
+        [Classe, this.traduzirDeclaracaoClasse.bind(this)],
+        [Const, this.traduzirDeclaracaoConst.bind(this)],
+        [Comentario, this.traduzirDeclaracaoComentario.bind(this)],
+        [Continua, () => 'continue'],
+        [Enquanto, this.traduzirDeclaracaoEnquanto.bind(this)],
+        [Escolha, this.traduzirDeclaracaoEscolha.bind(this)],
+        [Escreva, this.traduzirDeclaracaoEscreva.bind(this)],
+        [Expressao, this.traduzirDeclaracaoExpressao.bind(this)],
+        [Fazer, this.traduzirDeclaracaoFazer.bind(this)],
+        [Falhar, this.traduzirDeclaracaoFalhar.bind(this)],
+        [FuncaoDeclaracao, this.traduzirDeclaracaoFuncao.bind(this)],
+        [Importar, this.traduzirDeclaracaoImportar.bind(this)],
+        [Para, this.traduzirDeclaracaoPara.bind(this)],
+        [ParaCada, this.traduzirDeclaracaoParaCada.bind(this)],
+        [Retorna, this.traduzirDeclaracaoRetorna.bind(this)],
+        [Se, this.traduzirDeclaracaoSe.bind(this)],
+        [Sustar, () => 'break'],
+        [Tente, this.traduzirDeclaracaoTente.bind(this)],
+        [Var, this.traduzirDeclaracaoVar.bind(this)],
+    ]);
 
     traduzir(declaracoes: Declaracao[]): string {
         let resultado = '';
@@ -1113,7 +1106,7 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
         ) as Classe[];
 
         for (const declaracao of declaracoes) {
-            resultado += `${this.dicionarioDeclaracoes[declaracao.constructor.name](declaracao)} \n`;
+            resultado += `${this.dicionarioDeclaracoes.get(declaracao.constructor)(declaracao)} \n`;
         }
 
         return this.usaFuncaoResto ? FUNCAO_RESTO + resultado : resultado;
