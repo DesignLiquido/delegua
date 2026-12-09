@@ -6220,6 +6220,87 @@ describe('Interpretador', () => {
             });
         });
 
+        describe('Tuplas (issue #1510)', () => {
+            const executar = async (codigo: string[]) => {
+                const retornoLexador = lexador.mapear(codigo, -1);
+                const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
+                expect(retornoAvaliadorSintatico.erros).toHaveLength(0);
+                return await interpretador.interpretar(retornoAvaliadorSintatico.declaracoes);
+            };
+
+            it('para cada sobre tupla', async () => {
+                const retornoInterpretador = await executar([
+                    'var t = (1, 2)',
+                    'para cada k em t { escreva(k) }',
+                    'para cada x em ("a", "b", "c") { escreva(x) }',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['1', '2', 'a', 'b', 'c']);
+            });
+
+            it('lista de compreensão sobre tupla', async () => {
+                const retornoInterpretador = await executar([
+                    'var t = (1, 2, 3)',
+                    'var r = [x * 2 para cada x em t]',
+                    'escreva(r)',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['[2, 4, 6]']);
+            });
+
+            it('tamanho de tupla', async () => {
+                const retornoInterpretador = await executar([
+                    'var t = (1, 2, 3)',
+                    'escreva(t.tamanho())',
+                    'escreva(tamanho(t))',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['3', '3']);
+            });
+
+            it('modificar tupla dentro de vetor dá a mensagem de imutabilidade', async () => {
+                const retornoInterpretador = await executar([
+                    'var a = (1, 2)',
+                    'var w = [a, a]',
+                    'w[0][1] = 7',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(1);
+                expect(retornoInterpretador.erros[0].erroInterno.mensagem).toBe(
+                    'Não é possível modificar uma tupla. As tuplas são estruturas de dados imutáveis.'
+                );
+            });
+
+            it('resultado de paraTupla() se comporta como tupla literal', async () => {
+                const retornoInterpretador = await executar([
+                    'var t = [1, 2, 3].paraTupla()',
+                    'escreva(t[0])',
+                    'escreva(t.tamanho())',
+                    'escreva(["a", "b"].paraTupla())',
+                    'escreva(t == (1, 2, 3))',
+                    'escreva(texto(t))',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['1', '3', '(a, b)', 'verdadeiro', '(1, 2, 3)']);
+            });
+
+            it('igualdade de tuplas compara os elementos', async () => {
+                const retornoInterpretador = await executar([
+                    'escreva((1, 2) == (1, 2))',
+                    'escreva((1, 2) == (2, 1))',
+                    'escreva((1, 2) == (1, 2, 3))',
+                    'escreva((1, 2) != (1, 3))',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['verdadeiro', 'falso', 'falso', 'verdadeiro']);
+            });
+        });
+
         describe('Dicionários (issue #1511)', () => {
             const executar = async (codigo: string[]) => {
                 const retornoLexador = lexador.mapear(codigo, -1);

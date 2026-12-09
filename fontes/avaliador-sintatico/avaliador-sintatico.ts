@@ -722,7 +722,7 @@ export class AvaliadorSintatico
         );
 
         const tipoVetor = this.resolverTipoIteravel(vetor) || 'qualquer';
-        if (!tipoVetor.endsWith('[]') && !['qualquer', 'vetor'].includes(tipoVetor)) {
+        if (!tipoVetor.endsWith('[]') && !['qualquer', 'vetor', 'tupla'].includes(tipoVetor)) {
             throw this.erro(
                 localizacaoVetor,
                 `Variável ou constante em 'para cada' não é iterável. Tipo resolvido: ${tipoVetor}.`
@@ -3148,7 +3148,7 @@ export class AvaliadorSintatico
         if (
             !tipoVetor.endsWith('[]') &&
             !ehTipoDicionario(tipoVetor) &&
-            !['qualquer', 'texto', 'vetor'].includes(tipoVetor)
+            !['qualquer', 'texto', 'vetor', 'tupla'].includes(tipoVetor)
         ) {
             throw this.erro(
                 simboloPara,

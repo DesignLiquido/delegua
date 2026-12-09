@@ -1,3 +1,4 @@
+import { ehTupla, elementosDaTupla } from '../interpretador/tuplas';
 import { ehDicionario } from '../interpretador/pares-dicionario';
 import { ErroEmTempoDeExecucao } from '../excecoes';
 import { ObjetoDeleguaClasse } from '../interpretador/estruturas/objeto-delegua-classe';
@@ -1552,6 +1553,11 @@ export async function tamanho(interpretador: InterpretadorInterface, objeto: any
         return Promise.resolve(valorObjeto.aridade());
     }
 
+    // Tupla: quantidade de elementos (issue #1510).
+    if (ehTupla(valorObjeto)) {
+        return Promise.resolve(elementosDaTupla(valorObjeto).length);
+    }
+
     // Dicionário: quantidade de chaves (issue #1511).
     if (ehDicionario(valorObjeto)) {
         return Promise.resolve(Object.keys(valorObjeto).length);
@@ -1570,9 +1576,16 @@ export async function texto(
     interpretador: InterpretadorInterface,
     valorParaConverter: VariavelInterface | any
 ): Promise<string> {
-    return Promise.resolve(
-        `${valorParaConverter.hasOwnProperty('valor') ? valorParaConverter.valor : valorParaConverter}`
-    );
+    const valor = valorParaConverter.hasOwnProperty('valor')
+        ? valorParaConverter.valor
+        : valorParaConverter;
+
+    // Tuplas são convertidas com a mesma representação de `escreva` (issue #1510).
+    if (ehTupla(valor)) {
+        return Promise.resolve(interpretador.paraTexto(valor));
+    }
+
+    return Promise.resolve(`${valor}`);
 }
 
 /**

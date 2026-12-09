@@ -1,3 +1,4 @@
+import { ehTupla, elementosDaTupla } from './tuplas';
 import { ehDicionario, elementosDoPar, paresDoDicionario } from './pares-dicionario';
 import { valorPadraoParaTipo } from './conversao-tipos';
 import {
@@ -850,6 +851,11 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
                 paraCada.hashArquivo,
                 paraCada.linha
             );
+        }
+
+        // Tuplas são percorridas elemento a elemento (issue #1510).
+        if (ehTupla(valorVetorOuDicionarioResolvido)) {
+            valorVetorOuDicionarioResolvido = elementosDaTupla(valorVetorOuDicionarioResolvido);
         }
 
         if (
@@ -2023,6 +2029,17 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
         objeto = this.resolverValor(objeto);
         indice = this.resolverValor(indice);
 
+        // Tupla obtida de outra expressão (ex.: `w[0][1] = 7`, com `w` um vetor de tuplas).
+        if (ehTupla(objeto)) {
+            return Promise.reject(
+                new ErroEmTempoDeExecucao(
+                    { linha: expressao.linha, hashArquivo: expressao.hashArquivo } as SimboloInterface,
+                    'Não é possível modificar uma tupla. As tuplas são estruturas de dados imutáveis.',
+                    expressao.linha
+                )
+            );
+        }
+
         if (objeto && typeof objeto === 'object' && Object.isFrozen(objeto)) {
             return Promise.reject(
                 new ErroEmTempoDeExecucao(
@@ -2195,6 +2212,10 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
             listaCompreensao.referenciaVariavelIteracao
         );
         let valorVetorVariavelIteracao: any = this.resolverValor(vetorVariavelIteracao);
+
+        if (ehTupla(valorVetorVariavelIteracao)) {
+            valorVetorVariavelIteracao = elementosDaTupla(valorVetorVariavelIteracao);
+        }
 
         if (!Array.isArray(valorVetorVariavelIteracao)) {
             return Promise.reject(

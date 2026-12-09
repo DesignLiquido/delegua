@@ -1,3 +1,4 @@
+import { ehTupla, elementosDaTupla } from './tuplas';
 import { ehDicionario, elementosDoPar, paresDoDicionario } from './pares-dicionario';
 import hrtime from 'browser-process-hrtime';
 import { DespachadorFFIInterface } from '../ffi';
@@ -907,6 +908,22 @@ export class InterpretadorBase implements InterpretadorInterface {
         }
         if (typeof esquerda === 'number' && typeof direita === 'bigint') {
             return BigInt(esquerda) == direita;
+        }
+
+        // Tuplas são valores imutáveis: duas tuplas são iguais quando têm os
+        // mesmos elementos, na mesma ordem (issue #1510).
+        if (ehTupla(esquerda) && ehTupla(direita)) {
+            const elementosEsquerda = elementosDaTupla(esquerda);
+            const elementosDireita = elementosDaTupla(direita);
+            return (
+                elementosEsquerda.length === elementosDireita.length &&
+                elementosEsquerda.every((elemento, indice) =>
+                    this.eIgual(
+                        this.resolverValor(elemento),
+                        this.resolverValor(elementosDireita[indice])
+                    )
+                )
+            );
         }
 
         // Nomes de tipos devolvidos por `tipo de` são acentuados (ex.: 'lógico'),
@@ -2101,6 +2118,11 @@ export class InterpretadorBase implements InterpretadorInterface {
                 declaracao.hashArquivo,
                 declaracao.linha
             );
+        }
+
+        // Tuplas são percorridas elemento a elemento (issue #1510).
+        if (ehTupla(valorVetorResolvido)) {
+            valorVetorResolvido = elementosDaTupla(valorVetorResolvido);
         }
 
         if (!Array.isArray(valorVetorResolvido)) {

@@ -1,33 +1,9 @@
 import { DeleguaFuncao } from '../interpretador/estruturas';
 import { InterpretadorInterface, PrimitivaInterface, SimboloInterface } from '../interfaces';
 import { InformacaoElementoSintatico } from '../informacao-elemento-sintatico';
-import { inferirTipoVariavel } from '../inferenciador';
-import {
-    Literal,
-    Dupla,
-    Trio,
-    Quarteto,
-    Quinteto,
-    Sexteto,
-    Septeto,
-    Octeto,
-    Noneto,
-    Deceto,
-    TuplaN,
-} from '../construtos';
+import { Literal, TuplaN } from '../construtos';
+import { ValorLiteral } from '../construtos/literal';
 import { ErroEmTempoDeExecucao } from '../excecoes';
-
-const mapaConstrutoresTupla: { [tamanho: number]: any } = {
-    2: Dupla,
-    3: Trio,
-    4: Quarteto,
-    5: Quinteto,
-    6: Sexteto,
-    7: Septeto,
-    8: Octeto,
-    9: Noneto,
-    10: Deceto,
-};
 
 const primitivas = {
     adicionar: {
@@ -435,21 +411,16 @@ const primitivas = {
                 );
             }
 
-            const criarLiteral = (item: any) =>
-                new Literal(
-                    interpretador.hashArquivoDeclaracaoAtual,
-                    interpretador.linhaDeclaracaoAtual,
-                    item,
-                    inferirTipoVariavel(item) as any
-                );
-
-            if (mapaConstrutoresTupla.hasOwnProperty(vetor.length)) {
-                const Construtor = mapaConstrutoresTupla[vetor.length];
-                const args = vetor.map(criarLiteral);
-                return Promise.resolve(new Construtor(...args));
-            }
-
-            const elementos = vetor.map(criarLiteral);
+            // Mesma estrutura das tuplas literais e de `tupla()`: uma `TuplaN`
+            // com os elementos em `Literal` sem tipo (issue #1510).
+            const elementos = vetor.map(
+                (item: unknown) =>
+                    new Literal(
+                        interpretador.hashArquivoDeclaracaoAtual,
+                        interpretador.linhaDeclaracaoAtual,
+                        interpretador.resolverValor(item) as ValorLiteral
+                    )
+            );
 
             return Promise.resolve(
                 new TuplaN(
