@@ -1,4 +1,5 @@
 import { Binario, Chamada } from '../../construtos';
+import { reordenarClassesPorHeranca } from '../reordenar-classes';
 import { Declaracao, Enquanto, Escreva, Fazer, Para, Retorna, Tente } from '../../declaracoes';
 import { PontoParada } from '../../depuracao';
 import {
@@ -285,6 +286,7 @@ export class InterpretadorBaseComDepuracao
      * @param declaracoes Um vetor de declarações.
      */
     prepararParaDepuracao(declaracoes: Declaracao[]): void {
+        declaracoes = reordenarClassesPorHeranca(declaracoes);
         this.declaracoes = declaracoes;
         comum.abrirNovoBlocoEscopo(this, declaracoes);
     }
@@ -323,6 +325,7 @@ export class InterpretadorBaseComDepuracao
         manterAmbiente = false
     ): Promise<RetornoInterpretadorInterface> {
         this.erros = [];
+        declaracoes = reordenarClassesPorHeranca(declaracoes);
         this.declaracoes = declaracoes;
 
         comum.abrirNovoBlocoEscopo(this, declaracoes);

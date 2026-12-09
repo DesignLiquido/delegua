@@ -1,4 +1,5 @@
 import { ErroEmTempoDeExecucao } from '../../excecoes';
+import { valorPadraoParaTipo } from '../conversao-tipos';
 import { InterpretadorInterface, SimboloInterface } from '../../interfaces';
 import { DescritorTipoClasse } from './descritor-tipo-classe';
 
@@ -12,16 +13,7 @@ export class ObjetoDeleguaClasse {
     propriedades: { [nome: string]: any };
 
     private valorPadraoParaTipo(tipo?: string): any {
-        switch (tipo) {
-            case 'numero':
-                return 0;
-            case 'texto':
-                return '';
-            case 'logico':
-                return false;
-            default:
-                return undefined;
-        }
+        return valorPadraoParaTipo(tipo);
     }
 
     constructor(classe: DescritorTipoClasse) {
@@ -138,6 +130,12 @@ export class ObjetoDeleguaClasse {
         if (metodo) {
             this.verificarAcessoLeitura(simbolo.lexema, simbolo, visitante);
             return metodo.funcaoPorMetodoDeClasse(this);
+        }
+
+        // Métodos estáticos também podem ser chamados pela instância, assim
+        // como propriedades estáticas podem ser lidas por ela (issue #1512).
+        if (Object.prototype.hasOwnProperty.call(this.classe.metodosEstaticos, simbolo.lexema)) {
+            return await this.classe.obterEstatico(simbolo.lexema, visitante);
         }
 
         throw new ErroEmTempoDeExecucao(

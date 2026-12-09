@@ -241,6 +241,23 @@ describe('Avaliador sintático', () => {
                     expect(retornoAvaliadorSintatico.declaracoes[1]).toBeInstanceOf(Escreva);
                 });
 
+                it('Método com tipo de retorno anotado marca tipoExplicito (issue #1512)', async () => {
+                    const retornoLexador = lexador.mapear(
+                        ['classe P {', '    m(a): inteiro { retorna a }', '    n(a) { retorna a }', '}'],
+                        -1
+                    );
+
+                    const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
+
+                    expect(retornoAvaliadorSintatico.erros).toHaveLength(0);
+                    const declaracaoClasse = retornoAvaliadorSintatico.declaracoes[0] as Classe;
+                    const m = declaracaoClasse.metodos.find((metodo) => metodo.simbolo.lexema === 'm');
+                    const n = declaracaoClasse.metodos.find((metodo) => metodo.simbolo.lexema === 'n');
+                    expect(m?.funcao.tipoExplicito).toBe(true);
+                    expect(m?.funcao.tipo).toBe('inteiro');
+                    expect(n?.funcao.tipoExplicito).toBe(false);
+                });
+
                 it('Propriedade estática não torna construtor estático', async () => {
                     const retornoLexador = lexador.mapear(
                         [

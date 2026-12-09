@@ -1,3 +1,4 @@
+import { valorPadraoParaTipo } from './conversao-tipos';
 import {
     AcessoIndiceVariavel,
     AcessoIntervaloVariavel,
@@ -1169,7 +1170,8 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
         const membrosEstaticos: { [nome: string]: any } = {};
         for (const prop of declaracao.propriedades) {
             if (prop.estatico || declaracao.classeEstatica) {
-                membrosEstaticos[prop.nome.lexema] = undefined;
+                // Propriedade estática sem valor começa com o valor padrão do tipo (issue #1512).
+                membrosEstaticos[prop.nome.lexema] = valorPadraoParaTipo(prop.tipo);
             }
             if (prop.acesso && prop.acesso !== 'publico') {
                 acessoPropriedades[prop.nome.lexema] = prop.acesso;
