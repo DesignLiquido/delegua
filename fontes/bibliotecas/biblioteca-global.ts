@@ -1026,7 +1026,13 @@ export async function mapear(
         const informacoesRetorno = await valorFuncaoMapeamento.chamar(interpretador, [
             valorVetor[indice],
         ]);
-        if (informacoesRetorno === null || !informacoesRetorno.hasOwnProperty('valorRetornado')) {
+        // Função de mapeamento sem `retorna` devolve nulo (issue #1513).
+        if (informacoesRetorno === null || informacoesRetorno === undefined) {
+            resultados.push(null);
+            continue;
+        }
+
+        if (!informacoesRetorno.hasOwnProperty('valorRetornado')) {
             console.warn(
                 `Retorno inconsistente em mapear(): ${JSON.stringify(informacoesRetorno)}.`
             );

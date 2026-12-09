@@ -4711,7 +4711,14 @@ export class AvaliadorSintatico
                 }
             }
 
-            const corpoFuncao = new FuncaoConstruto(this.hashArquivo, nomeMetodo.linha, params, corpo, tipoRetorno);
+            const corpoFuncao = new FuncaoConstruto(
+                this.hashArquivo,
+                nomeMetodo.linha,
+                params,
+                corpo,
+                tipoRetorno,
+                definicaoExplicitaDeTipo
+            );
             const tipoDaFuncao = `função<${tipoRetorno}>`;
             const metodo = new FuncaoDeclaracao(nomeMetodo, corpoFuncao, tipoDaFuncao);
             metodo.estatico = ehEstatico;
@@ -5203,7 +5210,8 @@ export class AvaliadorSintatico
                 nomeMetodo.linha,
                 params,
                 corpo,
-                tipoRetorno
+                tipoRetorno,
+                definicaoExplicitaDeTipo
             );
             const tipoDaFuncao = `função<${tipoRetorno}>`;
             const metodo = new FuncaoDeclaracao(nomeMetodo, corpoFuncao, tipoDaFuncao);

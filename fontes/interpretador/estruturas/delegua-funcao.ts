@@ -9,27 +9,15 @@ import { ComentarioComoConstruto, FuncaoConstruto } from '../../construtos';
 import { ArgumentoInterface } from '../argumento-interface';
 import { PilhaEscoposExecucaoInterface } from '../../interfaces/pilha-escopos-execucao-interface';
 import { EscopoExecucaoInterface } from '../../interfaces/escopo-execucao';
-import { Retorna } from '../../declaracoes';
 import { inferirTipoVariavel } from '../../inferenciador';
 import { ReferenciaMontao } from './referencia-montao';
-
-/**
- * Converte um valor para `BigInt`, seguindo a mesma lógica usada por `longo()`
- * e pela conversão de variáveis com tipo explícito `longo` (ver `converterValor`
- * em `PilhaEscoposExecucao`). Não lança `ErroEmTempoDeExecucao` em caso de
- * texto inválido, apenas deixa `BigInt` lançar seu próprio erro nativo.
- * @param {any} valor O valor a ser convertido.
- * @returns {bigint} O valor convertido para `BigInt`.
- */
-function converterParaLongo(valor: any): bigint {
-    if (typeof valor === 'bigint') return valor;
-    if (typeof valor === 'number') return globalThis.BigInt(Math.floor(valor));
-
-    const strValue = String(valor).trim();
-    if (!strValue) return globalThis.BigInt(0);
-
-    return globalThis.BigInt(strValue.split('.')[0]);
-}
+import { ErroEmTempoDeExecucao } from '../../excecoes';
+import { SimboloInterface } from '../../interfaces';
+import {
+    converterValorParaTipo,
+    tiposCompativeis,
+    tiposVerificaveisEmExecucao,
+} from '../conversao-tipos';
 
 /**
  * Qualquer função declarada em código é uma DeleguaFuncao.
@@ -106,10 +94,9 @@ export class DeleguaFuncao extends Chamavel {
             parametros = `argumentos=<${parametros.slice(0, -2)}>`;
         }
 
-        const retorna = this.declaracao.corpo.filter((c) => c instanceof Retorna)[0];
-        if (retorna instanceof Retorna) {
-            const valor = retorna?.valor?.valor;
-            retorno = `retorna=<${typeof valor === 'number' ? valor : `'${valor}'`}>`;
+        // Como nos argumentos, o retorno é descrito pelo seu tipo anotado (issue #1513).
+        if (this.declaracao.tipoExplicito && this.declaracao.tipo) {
+            retorno = `retorna=<${this.declaracao.tipo}>`;
         }
 
         if (parametros) {
@@ -147,6 +134,81 @@ export class DeleguaFuncao extends Chamavel {
         }
 
         return argumentosResolvidos;
+    }
+
+    /**
+     * Verifica se um valor é compatível com um tipo anotado (de parâmetro ou de
+     * retorno) e o converte para esse tipo, com as mesmas regras de variáveis com
+     * tipo explícito. Somente tipos primitivos (números, texto e lógico) são verificados,
+     * e qualquer valor é aceito (e convertido) para texto.
+     * @param visitante O interpretador.
+     * @param tipo O tipo anotado.
+     * @param valor O valor.
+     * @param simbolo O símbolo usado para indicar a posição do erro.
+     * @param mensagemErro Função que monta a mensagem de erro a partir do tipo do valor.
+     * @returns O valor convertido.
+     */
+    protected verificarEConverterTipo(
+        visitante: InterpretadorInterface,
+        tipo: string | undefined,
+        valor: any,
+        simbolo: SimboloInterface,
+        mensagemErro: (tipoValor: string) => string
+    ): any {
+        if (!tipo || !tiposVerificaveisEmExecucao.includes(tipo)) {
+            return valor;
+        }
+
+        if (valor === null || valor === undefined) {
+            return valor;
+        }
+
+        const valorResolvido = visitante.resolverValor(valor);
+        if (valorResolvido === null || valorResolvido === undefined) {
+            return valorResolvido;
+        }
+
+        // Qualquer valor pode ser convertido para texto, como em `var t: texto = 3`.
+        // Usa a representação de Delégua (ex.: `verdadeiro`, e não `true`).
+        if (tipo === 'texto') {
+            return typeof valorResolvido === 'string'
+                ? valorResolvido
+                : visitante.paraTexto(valorResolvido);
+        }
+
+        const tipoValor = inferirTipoVariavel(valorResolvido) as string;
+        if (!tiposCompativeis(tipo, tipoValor)) {
+            throw new ErroEmTempoDeExecucao(simbolo, mensagemErro(tipoValor));
+        }
+
+        return converterValorParaTipo(tipo, valorResolvido);
+    }
+
+    /**
+     * Verifica e converte o valor retornado para o tipo de retorno anotado.
+     * Retornos `longo` também são convertidos quando o tipo foi inferido (issue #1429).
+     * @param visitante O interpretador.
+     * @param valor O valor retornado.
+     * @returns O valor convertido.
+     */
+    protected verificarEConverterRetorno(visitante: InterpretadorInterface, valor: any): any {
+        const tipo = this.declaracao.tipo;
+        if (!this.declaracao.tipoExplicito && tipo !== 'longo') {
+            return valor;
+        }
+
+        return this.verificarEConverterTipo(
+            visitante,
+            tipo,
+            valor,
+            {
+                linha: this.declaracao.linha,
+                hashArquivo: this.declaracao.hashArquivo,
+            } as SimboloInterface,
+            (tipoValor) =>
+                `A função '${this.nome || 'anônima'}' deve retornar um valor do tipo '${tipo}', ` +
+                `mas retornou um valor do tipo '${tipoValor}'.`
+        );
     }
 
     protected async resolverAmbiente(
@@ -192,12 +254,19 @@ export class DeleguaFuncao extends Chamavel {
                     valorFinal = null;
                 }
 
-                // Parâmetro anotado como `longo` deve receber o argumento como
-                // `BigInt`, senão a anotação de tipo é apenas decorativa e a
-                // aritmética dentro da função perde precisão (issue #1429).
-                if (parametro.tipoDado === 'longo' && valorFinal !== null) {
-                    valorFinal = converterParaLongo(valorFinal);
-                }
+                // Parâmetro com tipo anotado: o argumento é verificado e convertido
+                // com as mesmas regras de variáveis com tipo explícito. Por exemplo,
+                // `longo` recebe o argumento como `BigInt` (issue #1429), `inteiro`
+                // trunca números e um texto passado para `inteiro` é um erro (issue #1513).
+                valorFinal = this.verificarEConverterTipo(
+                    visitante,
+                    parametro.tipoDado,
+                    valorFinal,
+                    parametro.nome,
+                    (tipoValor) =>
+                        `O argumento '${nome}' da função '${this.nome || 'anônima'}' é do tipo ` +
+                        `'${parametro.tipoDado}' e não pode receber um valor do tipo '${tipoValor}'.`
+                );
 
                 if (parametro.fixo) {
                     // Vetores e dicionários vivem no montão; `valorFinal` é apenas
@@ -322,19 +391,31 @@ export class DeleguaFuncao extends Chamavel {
         }
 
         if (retornoBloco instanceof RetornoQuebra) {
-            // Tipo de retorno `longo` também deve coagir o valor devolvido,
-            // pelo mesmo motivo do parâmetro (issue #1429).
-            if (this.declaracao.tipo === 'longo' && retornoBloco.valor !== null) {
-                return converterParaLongo(retornoBloco.valor);
-            }
-            return retornoBloco.valor;
+            return this.verificarEConverterRetorno(visitante, retornoBloco.valor);
         }
 
         if (this.eInicializador) {
             return this.instancia;
         }
 
-        return retornoBloco;
+        // O resultado do bloco normalmente vem envelopado por `executar()`
+        // (`{ valorRetornado: ... }`), inclusive quando o `retorna` está dentro
+        // de blocos aninhados (`se`, laços, `tente`). Quem chama desenvelopa.
+        if (
+            retornoBloco !== null &&
+            typeof retornoBloco === 'object' &&
+            retornoBloco.valorRetornado instanceof RetornoQuebra
+        ) {
+            retornoBloco.valorRetornado.valor = this.verificarEConverterRetorno(
+                visitante,
+                retornoBloco.valorRetornado.valor
+            );
+            return retornoBloco;
+        }
+
+        // Função sem `retorna` devolve nulo, e não o valor da última
+        // expressão executada (issue #1513).
+        return null;
     }
 
     funcaoPorMetodoDeClasse(instancia: ObjetoDeleguaClasse): DeleguaFuncao {
