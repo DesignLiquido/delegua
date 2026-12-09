@@ -107,6 +107,10 @@ import {
 } from '../interfaces';
 
 import primitivasDicionario from '../bibliotecas/primitivas-dicionario';
+import primitivasNumero from '../bibliotecas/primitivas-numero';
+import primitivasTexto from '../bibliotecas/primitivas-texto';
+import primitivasTupla from '../bibliotecas/primitivas-tupla';
+import { PrimitivaInterface } from '../interfaces/primitiva-interface';
 
 import tiposDeSimbolos from '../tipos-de-simbolos/delegua';
 import tipoDeDadosPrimitivos from '../tipos-de-dados/primitivos';
@@ -1413,6 +1417,23 @@ export class InterpretadorBase implements InterpretadorInterface {
         expressao: Chamada,
         metodoPrimitivaChamado: MetodoPrimitiva
     ): Promise<any> {
+        const definicao = this.obterDefinicaoPrimitiva(metodoPrimitivaChamado);
+        if (
+            definicao &&
+            !definicao.variadico &&
+            expressao.argumentos.length > definicao.argumentos.length
+        ) {
+            const quantidadeEsperada = definicao.argumentos.length;
+            return Promise.reject(
+                new ErroEmTempoDeExecucao(
+                    (expressao as any).parentese,
+                    `O método '${metodoPrimitivaChamado.nomeMetodo}' aceita no máximo ` +
+                        `${quantidadeEsperada} argumento(s), mas recebeu ${expressao.argumentos.length}.`,
+                    expressao.linha
+                )
+            );
+        }
+
         const argumentosResolvidos: any[] = [];
 
         for (const argumento of expressao.argumentos) {
@@ -1421,6 +1442,39 @@ export class InterpretadorBase implements InterpretadorInterface {
         }
 
         return await metodoPrimitivaChamado.chamar(this, argumentosResolvidos);
+    }
+
+    /**
+     * Obtém a definição de um método de primitiva do núcleo (texto, vetor, número,
+     * dicionário ou tupla). A identificação é feita pela própria implementação,
+     * de modo que métodos de primitivas de dialetos, que não estão nessas tabelas,
+     * não são verificados.
+     * @param {MetodoPrimitiva} metodoPrimitiva O método da primitiva.
+     * @returns {PrimitivaInterface | undefined} A definição, se encontrada.
+     */
+    protected obterDefinicaoPrimitiva(
+        metodoPrimitiva: MetodoPrimitiva
+    ): PrimitivaInterface | undefined {
+        const tabelas: { [nome: string]: PrimitivaInterface }[] = [
+            primitivasTexto,
+            primitivasVetor,
+            primitivasNumero,
+            primitivasDicionario,
+            primitivasTupla,
+        ];
+
+        for (const tabela of tabelas) {
+            if (!Object.prototype.hasOwnProperty.call(tabela, metodoPrimitiva.nomeMetodo)) {
+                continue;
+            }
+
+            const definicao = tabela[metodoPrimitiva.nomeMetodo];
+            if (definicao.implementacao === metodoPrimitiva.metodo) {
+                return definicao;
+            }
+        }
+
+        return undefined;
     }
 
     protected async resolverArgumentosChamada(expressao: Chamada): Promise<ArgumentoInterface[]> {

@@ -72,12 +72,13 @@ const primitivas = {
                 'O outro vetorm ou outros vetores, a serem concatenados a este vetor.'
             ),
         ],
+        variadico: true,
         implementacao: (
             interpretador: InterpretadorInterface,
             vetor: Array<any>,
-            outroVetor: Array<any>
+            ...outrosVetores: Array<any>
         ): Promise<any> => {
-            return Promise.resolve(vetor.concat(outroVetor));
+            return Promise.resolve(vetor.concat(...outrosVetores));
         },
         assinaturaFormato: 'vetor.concatenar(...outroVetor: qualquer[])',
         documentacao:
@@ -116,18 +117,24 @@ const primitivas = {
     encaixar: {
         tipoRetorno: 'qualquer[]',
         argumentos: [
-            new InformacaoElementoSintatico('inicio', 'inteiro'),
-            new InformacaoElementoSintatico('excluirQuantidade', 'número'),
-            new InformacaoElementoSintatico('itens', 'qualquer[]'),
+            new InformacaoElementoSintatico('inicio', 'inteiro', false),
+            new InformacaoElementoSintatico('excluirQuantidade', 'número', false),
+            new InformacaoElementoSintatico('itens', 'qualquer[]', false),
         ],
+        variadico: true,
         implementacao: (
             interpretador: InterpretadorInterface,
             vetor: Array<any>,
-            posicaoInicial: number,
+            posicaoInicial?: number,
             quantidadeExclusao?: number,
             ...itens: any[]
         ): Promise<any> => {
             let elementos = [];
+
+            // Sem argumentos, `encaixar()` não faz coisa alguma.
+            if (posicaoInicial === undefined || posicaoInicial === null) {
+                return Promise.resolve(vetor);
+            }
 
             if (quantidadeExclusao || quantidadeExclusao === 0) {
                 elementos = !itens.length
@@ -551,19 +558,54 @@ const primitivas = {
         argumentos: [],
         implementacao: (
             interpretador: InterpretadorInterface,
-            vetor: Array<number | { valor: number }>
-        ): Promise<number | { valor: number }> => {
-            return Promise.resolve(
-                vetor.reduce(
-                    (acc: number, item) => acc + (typeof item === 'number' ? item : item.valor),
-                    0
+            vetor: Array<any>
+        ): Promise<any> => {
+            // Valores lógicos contam como 1 (verdadeiro) ou 0 (falso), como em Python,
+            // de modo que `[verdadeiro, verdadeiro].somar()` resulta em 2.
+            const valores = vetor
+                .map((item) =>
+                    item !== null && typeof item === 'object' && 'valor' in item ? item.valor : item
                 )
+                .map((valor) => (typeof valor === 'boolean' ? Number(valor) : valor));
+
+            // Vetor somente com números: soma.
+            if (valores.every((valor) => typeof valor === 'number')) {
+                return Promise.resolve(
+                    valores.reduce((acumulador: number, valor: number) => acumulador + valor, 0)
+                );
+            }
+
+            // Vetor numérico com pelo menos um longo: soma como longo.
+            if (valores.every((valor) => typeof valor === 'number' || typeof valor === 'bigint')) {
+                return Promise.resolve(
+                    valores.reduce(
+                        (acumulador: bigint, valor: number | bigint) =>
+                            acumulador +
+                            (typeof valor === 'bigint' ? valor : BigInt(Math.floor(valor))),
+                        BigInt(0)
+                    )
+                );
+            }
+
+            // Vetores com textos: concatena, como o operador `+`.
+            // Aqui os lógicos são escritos como texto, e não como 1 ou 0.
+            return Promise.resolve(
+                vetor
+                    .map((item) =>
+                        interpretador.paraTexto(
+                            item !== null && typeof item === 'object' && 'valor' in item
+                                ? item.valor
+                                : item
+                        )
+                    )
+                    .join('')
             );
         },
         assinaturaFormato: 'vetor.somar()',
         documentacao:
             '# `vetor.somar()` \n \n' +
             'Soma ou concatena todos os elementos do vetor (de acordo com o tipo de dados desses elementos) e retorna o resultado.\n' +
+            'Valores lógicos contam como 1 (verdadeiro) ou 0 (falso), exceto em vetores com textos, onde são concatenados.\n' +
             '\n\n ### Exemplo de Código\n' +
             '\n\n```delegua\nvar vetor = [1, 2, 3, 4, 5]\n' +
             'escreva(vetor.somar()) // 15\n```' +

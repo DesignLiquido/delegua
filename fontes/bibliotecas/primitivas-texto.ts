@@ -148,6 +148,7 @@ const primitivas = {
                 'O texto a ser concatenado.'
             ),
         ],
+        variadico: true,
         implementacao: (
             interpretador: InterpretadorInterface,
             ...textos: string[]
