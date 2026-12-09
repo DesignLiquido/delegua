@@ -180,6 +180,9 @@ export function carregarBibliotecasGlobais(pilhaEscoposExecucao: PilhaEscoposExe
     (funcaoInteiro as any).MÍNIMO = -2147483648;
     definir('inteiro', funcaoInteiro);
 
+    definir('logico', new FuncaoPadrao(1, bibliotecaGlobal.logico));
+    definir('lógico', new FuncaoPadrao(1, bibliotecaGlobal.logico));
+
     const funcaoLongo = new FuncaoPadrao(1, bibliotecaGlobal.longo);
     (funcaoLongo as any).MAXIMO = globalThis.BigInt('9223372036854775807');
     (funcaoLongo as any).MÁXIMO = globalThis.BigInt('9223372036854775807');

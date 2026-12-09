@@ -1564,6 +1564,152 @@ describe('Interpretador', () => {
                     expect(_saida).toBeTruthy();
                     expect(_saida).toBe('MEDIA = 7.045454545454546');
                 });
+
+                it('logico() e lógico() (issue #1514)', async () => {
+                    const retornoLexador = lexador.mapear(
+                        [
+                            'escreva(logico(1))',
+                            'escreva(logico(0))',
+                            'escreva(lógico(nulo))',
+                            'escreva(logico("verdadeiro"))',
+                            'escreva(logico("falso"))',
+                            'escreva(logico(""))',
+                            'escreva(logico("abc"))',
+                            'escreva(logico(falso))',
+                            'var l: lógico = logico(2)',
+                            'escreva(l)',
+                        ],
+                        -1
+                    );
+                    const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
+                    expect(retornoAvaliadorSintatico.erros).toHaveLength(0);
+
+                    const retornoInterpretador = await interpretador.interpretar(
+                        retornoAvaliadorSintatico.declaracoes
+                    );
+
+                    expect(retornoInterpretador.erros).toHaveLength(0);
+                    expect(_saidas).toEqual([
+                        'verdadeiro',
+                        'falso',
+                        'falso',
+                        'verdadeiro',
+                        'falso',
+                        'falso',
+                        'verdadeiro',
+                        'falso',
+                        'verdadeiro',
+                    ]);
+                });
+            });
+
+            describe('Métodos de primitivas (issue #1514)', () => {
+                it('encaixar() sem argumentos não altera o vetor', async () => {
+                    const retornoLexador = lexador.mapear(
+                        ['var g = [1, 2, 3, 4, 5]', 'escreva(g.encaixar(), g)'],
+                        -1
+                    );
+                    const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
+                    const retornoInterpretador = await interpretador.interpretar(
+                        retornoAvaliadorSintatico.declaracoes
+                    );
+
+                    expect(retornoInterpretador.erros).toHaveLength(0);
+                    expect(_saidas).toEqual(['[1, 2, 3, 4, 5] [1, 2, 3, 4, 5]']);
+                });
+
+                it('encaixar() com posição, quantidade e vários itens', async () => {
+                    const retornoLexador = lexador.mapear(
+                        [
+                            'var v = [1, 2, 3, 4, 5]',
+                            'escreva(v.encaixar(1, 2, "a", "b", "c"))',
+                            'escreva(v)',
+                        ],
+                        -1
+                    );
+                    const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
+                    const retornoInterpretador = await interpretador.interpretar(
+                        retornoAvaliadorSintatico.declaracoes
+                    );
+
+                    expect(retornoInterpretador.erros).toHaveLength(0);
+                    expect(_saidas).toEqual(['[2, 3]', "[1, 'a', 'b', 'c', 4, 5]"]);
+                });
+
+                it('concatenar() aceita vários vetores', async () => {
+                    const retornoLexador = lexador.mapear(
+                        ['escreva([1, 2].concatenar([], [7]))', 'escreva([1].concatenar([2], [3, 4], [5]))'],
+                        -1
+                    );
+                    const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
+                    const retornoInterpretador = await interpretador.interpretar(
+                        retornoAvaliadorSintatico.declaracoes
+                    );
+
+                    expect(retornoInterpretador.erros).toHaveLength(0);
+                    expect(_saidas).toEqual(['[1, 2, 7]', '[1, 2, 3, 4, 5]']);
+                });
+
+                it('somar() em vetores de texto, lógico e número', async () => {
+                    const retornoLexador = lexador.mapear(
+                        [
+                            'escreva(["a", "b"].somar())',
+                            'escreva([verdadeiro, verdadeiro].somar())',
+                            'escreva([verdadeiro, falso, verdadeiro].somar())',
+                            'escreva([1, verdadeiro].somar())',
+                            'escreva(["a", verdadeiro].somar())',
+                            'escreva([1, 2, 3].somar())',
+                            'escreva([].somar())',
+                        ],
+                        -1
+                    );
+                    const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
+                    const retornoInterpretador = await interpretador.interpretar(
+                        retornoAvaliadorSintatico.declaracoes
+                    );
+
+                    expect(retornoInterpretador.erros).toHaveLength(0);
+                    expect(_saidas).toEqual(['ab', '2', '2', '2', 'averdadeiro', '6', '0']);
+                });
+
+                it.each([
+                    ['var t = "AB"', 'escreva(t.tudoMaiusculo(1))', 'tudoMaiusculo'],
+                    ['var t = "AB"', 'escreva(t.aparar(1))', 'aparar'],
+                    ['var n = [1]', 'escreva(n.tamanho(1))', 'tamanho'],
+                    ['var n = [1]', 'escreva(n.empilhar(1, 2))', 'empilhar'],
+                ])(
+                    'argumentos a mais geram erro: %s; %s',
+                    async (declaracao: string, chamada: string, nomeMetodo: string) => {
+                        const retornoLexador = lexador.mapear([declaracao, chamada], -1);
+                        const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(
+                            retornoLexador,
+                            -1
+                        );
+                        const retornoInterpretador = await interpretador.interpretar(
+                            retornoAvaliadorSintatico.declaracoes
+                        );
+
+                        expect(retornoInterpretador.erros).toHaveLength(1);
+                        expect(retornoInterpretador.erros[0].erroInterno.mensagem).toContain(
+                            `O método '${nomeMetodo}' aceita no máximo`
+                        );
+                        expect(_saidas).toHaveLength(0);
+                    }
+                );
+
+                it('texto.concatenar() continua aceitando vários textos', async () => {
+                    const retornoLexador = lexador.mapear(
+                        ['var t = "a"', 'escreva(t.concatenar("b", "c", "d"))'],
+                        -1
+                    );
+                    const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
+                    const retornoInterpretador = await interpretador.interpretar(
+                        retornoAvaliadorSintatico.declaracoes
+                    );
+
+                    expect(retornoInterpretador.erros).toHaveLength(0);
+                    expect(_saidas).toEqual(['abcd']);
+                });
             });
 
             describe('Descrever objetos - paraTexto()', () => {

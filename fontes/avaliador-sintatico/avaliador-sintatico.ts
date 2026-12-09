@@ -5719,6 +5719,18 @@ export class AvaliadorSintatico
             ])
         );
         this.pilhaEscopos.definirInformacoesVariavel(
+            'logico',
+            new InformacaoElementoSintatico('logico', 'lógico', true, [
+                new InformacaoElementoSintatico('valor', 'qualquer'),
+            ])
+        );
+        this.pilhaEscopos.definirInformacoesVariavel(
+            'lógico',
+            new InformacaoElementoSintatico('lógico', 'lógico', true, [
+                new InformacaoElementoSintatico('valor', 'qualquer'),
+            ])
+        );
+        this.pilhaEscopos.definirInformacoesVariavel(
             'longo',
             new InformacaoElementoSintatico('longo', 'longo', true, [
                 new InformacaoElementoSintatico('valor', 'qualquer'),

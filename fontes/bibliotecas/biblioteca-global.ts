@@ -803,6 +803,37 @@ export async function inteiro(
 }
 
 /**
+ * Converte um valor em um valor lógico.
+ * Textos 'verdadeiro' e 'falso' são convertidos para os respectivos valores lógicos,
+ * e o texto vazio é convertido para falso. Os demais valores seguem as regras de
+ * veracidade de Delégua (zero, nulo e falso são falsos).
+ * @param {InterpretadorInterface} interpretador A instância do interpretador.
+ * @param {VariavelInterface | any} valorParaConverter O valor a ser convertido.
+ * @returns {Promise<boolean>} Uma Promise com o resultado da conversão.
+ */
+export async function logico(
+    interpretador: InterpretadorInterface,
+    valorParaConverter: VariavelInterface | any
+): Promise<boolean> {
+    if (valorParaConverter === null || valorParaConverter === undefined) {
+        return Promise.resolve(false);
+    }
+
+    const valor = interpretador.resolverValor(valorParaConverter);
+
+    if (typeof valor === 'string') {
+        const textoNormalizado = valor.trim();
+        if (textoNormalizado === '' || textoNormalizado === 'falso') {
+            return Promise.resolve(false);
+        }
+
+        return Promise.resolve(true);
+    }
+
+    return Promise.resolve(interpretador.eVerdadeiro(valor));
+}
+
+/**
  * Converte um valor em um número longo (BigInt).
  * @param {InterpretadorInterface} interpretador A instância do interpretador.
  * @param {VariavelInterface | any} valorParaConverter O valor a ser convertido.
