@@ -67,3 +67,30 @@ export function converterValorParaTipo(tipo: string, valor: any): any {
             return valor;
     }
 }
+
+/**
+ * Valor inicial de uma propriedade de classe declarada sem valor, de acordo
+ * com seu tipo. Aceita as grafias com e sem acento (`número`/`numero`,
+ * `lógico`/`logico`). Tipos sem valor inicial natural (vetores, dicionários,
+ * objetos, `qualquer`) começam como nulo.
+ * @param {string} tipo O tipo anotado da propriedade.
+ * @returns {any} O valor inicial.
+ */
+export function valorPadraoParaTipo(tipo?: string): any {
+    switch (tipo) {
+        case 'inteiro':
+        case 'número':
+        case 'numero':
+        case 'real':
+            return 0;
+        case 'longo':
+            return BigInt(0);
+        case 'texto':
+            return '';
+        case 'lógico':
+        case 'logico':
+            return false;
+        default:
+            return null;
+    }
+}

@@ -6220,6 +6220,185 @@ describe('Interpretador', () => {
             });
         });
 
+        describe('Classes (issue #1512)', () => {
+            const executar = async (codigo: string[]) => {
+                const retornoLexador = lexador.mapear(codigo, -1);
+                const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
+                return await interpretador.interpretar(retornoAvaliadorSintatico.declaracoes);
+            };
+
+            it('valor inicial de propriedades não depende da grafia do tipo', async () => {
+                const retornoInterpretador = await executar([
+                    'classe P {',
+                    '  a: numero',
+                    '  b: número',
+                    '  c: logico',
+                    '  d: lógico',
+                    '  f: inteiro',
+                    '  r: real',
+                    '  t: texto',
+                    '}',
+                    'var p = P()',
+                    'escreva(p.a, p.b, p.c, p.d, p.f, p.r, p.t == "")',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['0 0 falso falso 0 0 verdadeiro']);
+            });
+
+            it('propriedade inteiro sem valor pode ser usada em operações e condições', async () => {
+                const retornoInterpretador = await executar([
+                    'classe P {',
+                    '  f: inteiro',
+                    '}',
+                    'var p = P()',
+                    'escreva(p.f == nulo)',
+                    'escreva(p.f + 1)',
+                    'se (p.f) { escreva("sim") } senao { escreva("não") }',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['falso', '1', 'não']);
+            });
+
+            it('propriedade de vetor ou de objeto sem valor começa nula', async () => {
+                const retornoInterpretador = await executar([
+                    'classe Q { }',
+                    'classe P {',
+                    '  v: inteiro[]',
+                    '  o: Q',
+                    '}',
+                    'var p = P()',
+                    'escreva(p.v)',
+                    'escreva(p.v == nulo, p.o == nulo)',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['nulo', 'verdadeiro verdadeiro']);
+            });
+
+            it('propriedade estática sem valor começa com o valor padrão do tipo', async () => {
+                const retornoInterpretador = await executar([
+                    'classe Cont {',
+                    '    estatico {',
+                    '        total: inteiro',
+                    '        nome: texto',
+                    '    }',
+                    '}',
+                    'escreva(Cont.total + 1)',
+                    'escreva(Cont.nome == "")',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['1', 'verdadeiro']);
+            });
+
+            it('método estático pode ser chamado pela instância', async () => {
+                const retornoInterpretador = await executar([
+                    'classe Cont {',
+                    '    estatico {',
+                    '        total: inteiro',
+                    '        incrementa() { Cont.total = Cont.total + 1 }',
+                    '    }',
+                    '}',
+                    'var c = Cont()',
+                    'c.incrementa()',
+                    'Cont.incrementa()',
+                    'escreva(Cont.total, c.total)',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['2 2']);
+            });
+
+            it('falhar com objeto sem mensagem usa a representação do objeto como mensagem', async () => {
+                const retornoInterpretador = await executar([
+                    'classe MeuErro {',
+                    '  n: inteiro',
+                    '  paraTexto() { retorna "MeuErro " + texto(isto.n) }',
+                    '}',
+                    'var e_ = MeuErro()',
+                    'e_.n = 7',
+                    'falhar e_',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(1);
+                expect(retornoInterpretador.erros[0].erroInterno.mensagem).toBe('MeuErro 7');
+            });
+
+            it('falhar com objeto sem mensagem nem paraTexto não tem mensagem vazia', async () => {
+                const retornoInterpretador = await executar([
+                    'classe OutroErro {',
+                    '  n: inteiro',
+                    '}',
+                    'falhar OutroErro()',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(1);
+                expect(retornoInterpretador.erros[0].erroInterno.mensagem).toContain('OutroErro');
+            });
+
+            it('falhar com objeto continua entregando o objeto ao pegue', async () => {
+                const retornoInterpretador = await executar([
+                    'classe MeuErro {',
+                    '  n: inteiro',
+                    '}',
+                    'tente {',
+                    '  var e_ = MeuErro()',
+                    '  e_.n = 3',
+                    '  falhar e_',
+                    '} pegue (erro) {',
+                    '  escreva(erro.n)',
+                    '}',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['3']);
+            });
+
+            it('classe derivada pode ser declarada antes da classe base', async () => {
+                const codigo = [
+                    'classe C herda A {',
+                    '  c() { retorna "C" }',
+                    '}',
+                    'classe A herda B {',
+                    '  a() { retorna "A" }',
+                    '}',
+                    'classe B {',
+                    '  b() { retorna "B" }',
+                    '}',
+                    'var obj = C()',
+                    'escreva(obj.a() + obj.b() + obj.c())',
+                ];
+                const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(
+                    lexador.mapear(codigo, -1),
+                    -1
+                );
+                expect(retornoAvaliadorSintatico.erros).toHaveLength(0);
+
+                const retornoInterpretador = await interpretador.interpretar(
+                    retornoAvaliadorSintatico.declaracoes
+                );
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['ABC']);
+            });
+
+            it('atribuir propriedade não declarada continua gerando erro', async () => {
+                const retornoInterpretador = await executar([
+                    'classe Pessoa {',
+                    '  construtor() { isto.nome = "Ana" }',
+                    '}',
+                    'var p = Pessoa()',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(1);
+                expect(retornoInterpretador.erros[0].erroInterno.mensagem).toBe(
+                    'Propriedade "nome" não foi definida na declaração da classe Pessoa.'
+                );
+            });
+        });
+
         describe('Membros estáticos', () => {
             it('Propriedade estática pode ser lida e escrita pela classe diretamente', async () => {
                 const codigo = [

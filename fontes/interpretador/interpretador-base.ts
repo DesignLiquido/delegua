@@ -116,6 +116,7 @@ import tiposDeSimbolos from '../tipos-de-simbolos/delegua';
 import tipoDeDadosPrimitivos from '../tipos-de-dados/primitivos';
 import tipoDeDadosDelegua from '../tipos-de-dados/delegua';
 import primitivasVetor from '../bibliotecas/primitivas-vetor';
+import { reordenarClassesPorHeranca } from './reordenar-classes';
 
 /**
  * O Interpretador visita todos os elementos complexos gerados pelo avaliador sintático (_parser_),
@@ -524,7 +525,13 @@ export class InterpretadorBase implements InterpretadorInterface {
             objetoDelegua.propriedades['mensagem'] = mensagem;
         }
 
-        const mensagem = objetoDelegua.propriedades['mensagem'] ?? '';
+        // Objeto sem a propriedade `mensagem`: a mensagem do erro é a sua
+        // representação como texto, a mesma de `escreva(objeto)` (issue #1512).
+        let mensagem = objetoDelegua.propriedades['mensagem'];
+        if (mensagem === null || mensagem === undefined) {
+            mensagem = await this.paraTextoComMetodoDeClasse(objetoDelegua);
+        }
+
         const erro = new ErroEmTempoDeExecucao(expressao.simbolo, mensagem, expressao.linha);
         erro.valorDelegua = objetoDelegua;
         throw erro;
@@ -2390,27 +2397,37 @@ export class InterpretadorBase implements InterpretadorInterface {
                 resultadoAvaliacao = resultadoAvaliacao.valorRetornado;
             }
 
-            let valor = this.resolverValor(resultadoAvaliacao);
+            const valor = this.resolverValor(resultadoAvaliacao);
 
-            if (valor instanceof ObjetoDeleguaClasse) {
-                const metodoParaTexto = valor.classe.encontrarMetodo('paraTexto');
-                if (metodoParaTexto) {
-                    const funcaoBound = metodoParaTexto.funcaoPorMetodoDeClasse(valor);
-                    let retornoParaTexto = await funcaoBound.chamar(this, []);
-                    // No Interpretador Base, o retorno de `chamar` pode vir envelopado
-                    // como resultado parcial, contendo um `RetornoQuebra`.
-                    if (retornoParaTexto?.valorRetornado instanceof RetornoQuebra) {
-                        retornoParaTexto = retornoParaTexto.valorRetornado.valor;
-                    }
-
-                    valor = this.resolverValor(retornoParaTexto);
-                }
-            }
-
-            formatoTexto += `${this.paraTexto(valor)} `;
+            formatoTexto += `${await this.paraTextoComMetodoDeClasse(valor)} `;
         }
 
         return formatoTexto.trimEnd();
+    }
+
+    /**
+     * Converte um valor para texto. Para objetos de classes de Delégua, usa o
+     * método `paraTexto()` da classe, se existir.
+     * @param valor O valor já resolvido.
+     * @returns A representação do valor como texto.
+     */
+    protected async paraTextoComMetodoDeClasse(valor: any): Promise<string> {
+        if (valor instanceof ObjetoDeleguaClasse) {
+            const metodoParaTexto = valor.classe.encontrarMetodo('paraTexto');
+            if (metodoParaTexto) {
+                const funcaoBound = metodoParaTexto.funcaoPorMetodoDeClasse(valor);
+                let retornoParaTexto = await funcaoBound.chamar(this, []);
+                // No Interpretador Base, o retorno de `chamar` pode vir envelopado
+                // como resultado parcial, contendo um `RetornoQuebra`.
+                if (retornoParaTexto?.valorRetornado instanceof RetornoQuebra) {
+                    retornoParaTexto = retornoParaTexto.valorRetornado.valor;
+                }
+
+                valor = this.resolverValor(retornoParaTexto);
+            }
+        }
+
+        return this.paraTexto(valor);
     }
 
     /**
@@ -3682,6 +3699,9 @@ export class InterpretadorBase implements InterpretadorInterface {
         this.emDeclaracaoTente = false;
         this.linhaDeclaracaoAtual = -1;
         this.hashArquivoDeclaracaoAtual = -1;
+
+        // Classes podem ser declaradas antes das classes das quais herdam (issue #1512).
+        declaracoes = reordenarClassesPorHeranca(declaracoes);
 
         const escopoExecucao: EscopoExecucaoInterface = {
             declaracoes: declaracoes,
