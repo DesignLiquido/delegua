@@ -1,4 +1,4 @@
-import { Dupla, Literal } from '../construtos';
+import { paresDoDicionario } from '../interpretador/pares-dicionario';
 import { InformacaoElementoSintatico } from '../informacao-elemento-sintatico';
 import { InterpretadorInterface, PrimitivaInterface } from '../interfaces';
 
@@ -119,18 +119,17 @@ export default {
     contém: contemComum('contém'),
 
     itens: {
-        tipoRetorno: 'Dupla[]',
+        tipoRetorno: 'tupla[]',
         argumentos: [],
         implementacao: (interpretador: InterpretadorInterface, valor: object): Promise<any> => {
-            const hashArquivo = interpretador.hashArquivoDeclaracaoAtual;
-            const linha = interpretador.linhaDeclaracaoAtual;
-            const pares = Object.entries(valor).map(([chave, valor]) => {
-                return new Dupla(
-                    new Literal(hashArquivo, linha, chave, 'texto'),
-                    new Literal(hashArquivo, linha, valor, 'qualquer')
-                );
-            });
-            return Promise.resolve(pares);
+            // Os pares são tuplas, como as de `para cada par em dicionario` (issue #1511).
+            return Promise.resolve(
+                paresDoDicionario(
+                    valor as Record<string, unknown>,
+                    interpretador.hashArquivoDeclaracaoAtual,
+                    interpretador.linhaDeclaracaoAtual
+                )
+            );
         },
         assinaturaFormato: 'dicionário.itens()',
         documentacao:
@@ -141,7 +140,7 @@ export default {
             '\n```delegua\n' +
             'var d = {"a": 1, "b": 2, "c": 3}\n' +
             'escreva(d.itens())\n' +
-            '// [[("a", 1)], [("b", 2)], [("c", 3)]]\n' +
+            '// [("a", 1), ("b", 2), ("c", 3)]\n' +
             '```\n\n' +
             '## Formas de uso\n',
         exemploCodigo: 'dicionário.itens()',
@@ -190,6 +189,23 @@ export default {
             'escreva(d.obter("b")) // nulo\n```' +
             '\n\n## Formas de uso\n',
         exemploCodigo: 'dicionário.obter("minhaChave", valorPadrao)',
+    },
+
+    tamanho: {
+        tipoRetorno: 'inteiro',
+        argumentos: [],
+        implementacao: (interpretador: InterpretadorInterface, valor: object): Promise<number> =>
+            Promise.resolve(Object.keys(valor).length),
+        assinaturaFormato: 'dicionário.tamanho()',
+        documentacao:
+            '# `dicionário.tamanho()`\n\n' +
+            'Retorna a quantidade de chaves do dicionário.\n' +
+            '\n\n ## Exemplo de Código\n' +
+            '\n\n```delegua\n' +
+            'var d = {"a": 1, "b": 2, "c": 3}\n' +
+            'escreva(d.tamanho()) // 3\n```' +
+            '\n\n## Formas de uso\n',
+        exemploCodigo: 'dicionário.tamanho()',
     },
 
     remover: {

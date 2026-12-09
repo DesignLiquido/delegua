@@ -6220,6 +6220,113 @@ describe('Interpretador', () => {
             });
         });
 
+        describe('Dicionários (issue #1511)', () => {
+            const executar = async (codigo: string[]) => {
+                const retornoLexador = lexador.mapear(codigo, -1);
+                const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
+                return await interpretador.interpretar(retornoAvaliadorSintatico.declaracoes);
+            };
+
+            it('chave ausente resulta em nulo', async () => {
+                const retornoInterpretador = await executar([
+                    'var d = {"a": [1]}',
+                    'escreva(d["z"] != nulo)',
+                    'escreva(d["z"] == nulo)',
+                    'var w = d["z"]',
+                    'escreva(w == nulo)',
+                    'se (d["z"]) { escreva("sim") } senao { escreva("não") }',
+                    'escreva(d["toString"])',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['falso', 'verdadeiro', 'verdadeiro', 'não', 'nulo']);
+            });
+
+            it('chave ausente atribuída ou declarada se comporta igual', async () => {
+                const retornoInterpretador = await executar([
+                    'var d = {"a": 1}',
+                    'var x = 5',
+                    'x = d["z"]',
+                    'escreva(x == nulo)',
+                    'var q = d["z"]',
+                    'escreva(q == nulo)',
+                    'escreva(x, q)',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['verdadeiro', 'verdadeiro', 'nulo nulo']);
+            });
+
+            it.each([
+                ['var x = 5', 'x = d["z"]', 'escreva(x + 1)'],
+                ['var q = d["z"]', '', 'escreva(q + 1)'],
+                ['var w = 1', '', 'w += d["z"]'],
+            ])(
+                'chave ausente em operação aritmética gera erro: %s; %s; %s',
+                async (linha1: string, linha2: string, linha3: string) => {
+                    const retornoInterpretador = await executar(
+                        ['var d = {"a": 1}', linha1, linha2, linha3].filter((linha) => linha)
+                    );
+
+                    expect(retornoInterpretador.erros).toHaveLength(1);
+                    expect(retornoInterpretador.erros[0].erroInterno.mensagem).toContain(
+                        'Operando nulo em operação aritmética'
+                    );
+                }
+            );
+
+            it('tamanho de dicionário', async () => {
+                const retornoInterpretador = await executar([
+                    'var d = {"a": 1, "b": 2}',
+                    'escreva(d.tamanho())',
+                    'escreva(tamanho(d))',
+                    'escreva({}.tamanho())',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['2', '2', '0']);
+            });
+
+            it('para cada sobre dicionário devolvido por função', async () => {
+                const retornoInterpretador = await executar([
+                    'funcao f() { retorna {"x": "um", "y": "dois"} }',
+                    'para cada {k, v} em f() { escreva(k, v) }',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['x um', 'y dois']);
+            });
+
+            it('para cada sobre dicionário em propriedade de objeto', async () => {
+                const retornoInterpretador = await executar([
+                    'classe P {',
+                    '  d: dicionário',
+                    '  construtor() { isto.d = {"x": 1} }',
+                    '}',
+                    'var p = P()',
+                    'para cada {k, v} em p.d { escreva(k, v) }',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['x 1']);
+            });
+
+            it('para cada com uma variável entrega um par indexável', async () => {
+                const retornoInterpretador = await executar([
+                    'var d = {"x": "um"}',
+                    'para cada par em d {',
+                    '  escreva(par)',
+                    '  escreva(par[0], par[1])',
+                    '}',
+                    'escreva(d.itens())',
+                    'escreva(d.itens()[0][1])',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['("x", "um")', 'x um', '[("x", "um")]', 'um']);
+            });
+        });
+
         describe('Classes (issue #1512)', () => {
             const executar = async (codigo: string[]) => {
                 const retornoLexador = lexador.mapear(codigo, -1);
@@ -10160,14 +10267,40 @@ describe('Interpretador', () => {
         });
 
         describe('Operação adição com nulo', () => {
-            it('Número + nulo = concatena como texto', async () => {
+            it('Número + nulo gera erro (issue #1511)', async () => {
                 const codigo = ['escreva(1 + nulo)'];
                 const retornoLexador = lexador.mapear(codigo, -1);
                 const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
                 const retornoInterpretador = await interpretador.interpretar(retornoAvaliadorSintatico.declaracoes);
+                expect(retornoInterpretador.erros).toHaveLength(1);
+                expect(retornoInterpretador.erros[0].erroInterno.mensagem).toBe(
+                    "Operando nulo em operação aritmética '+'."
+                );
+                expect(_saidas).toHaveLength(0);
+            });
+
+            it.each([['5 - nulo'], ['nulo * 2'], ['10 / nulo'], ['nulo % 3'], ['2 ** nulo']])(
+                'Operação aritmética com nulo gera erro: %s (issue #1511)',
+                async (expressaoAritmetica: string) => {
+                    const retornoLexador = lexador.mapear([`escreva(${expressaoAritmetica})`], -1);
+                    const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
+                    const retornoInterpretador = await interpretador.interpretar(
+                        retornoAvaliadorSintatico.declaracoes
+                    );
+                    expect(retornoInterpretador.erros).toHaveLength(1);
+                    expect(retornoInterpretador.erros[0].erroInterno.mensagem).toContain(
+                        'Operando nulo em operação aritmética'
+                    );
+                }
+            );
+
+            it('Texto + nulo continua concatenando (issue #1511)', async () => {
+                const codigo = ['escreva("valor: " + nulo)', 'escreva(nulo + "!")'];
+                const retornoLexador = lexador.mapear(codigo, -1);
+                const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
+                const retornoInterpretador = await interpretador.interpretar(retornoAvaliadorSintatico.declaracoes);
                 expect(retornoInterpretador.erros).toHaveLength(0);
-                expect(_saidas).toHaveLength(1);
-                expect(_saidas[0]).toContain('1');
+                expect(_saidas).toEqual(['valor: nulo', 'nulo!']);
             });
         });
 

@@ -1,3 +1,4 @@
+import { ehDicionario } from '../interpretador/pares-dicionario';
 import { ErroEmTempoDeExecucao } from '../excecoes';
 import { ObjetoDeleguaClasse } from '../interpretador/estruturas/objeto-delegua-classe';
 import { FuncaoPadrao } from '../interpretador/estruturas/funcao-padrao';
@@ -1549,6 +1550,11 @@ export async function tamanho(interpretador: InterpretadorInterface, objeto: any
         // A aridade de uma classe é a do seu construtor (incluindo os herdados
         // e, no caso de construtores sobrecarregados, a da maior sobrecarga).
         return Promise.resolve(valorObjeto.aridade());
+    }
+
+    // Dicionário: quantidade de chaves (issue #1511).
+    if (ehDicionario(valorObjeto)) {
+        return Promise.resolve(Object.keys(valorObjeto).length);
     }
 
     return Promise.resolve(valorObjeto.length);
