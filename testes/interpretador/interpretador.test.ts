@@ -1755,7 +1755,7 @@ describe('Interpretador', () => {
                     let _saida: string = '';
                     const retornoLexador = lexador.mapear(
                         [
-                            'funcao retorneAlgo() {',
+                            'funcao retorneAlgo(): texto {',
                             '   retorna "Algo"', '}',
                             'escreva(retorneAlgo)'
                         ],
@@ -1769,7 +1769,7 @@ describe('Interpretador', () => {
 
                     await interpretador.interpretar(retornoAvaliadorSintatico.declaracoes);
 
-                    expect(_saida).toBe("<função nome=retorneAlgo retorna=<'Algo'> />");
+                    expect(_saida).toBe('<função nome=retorneAlgo retorna=<texto> />');
                 });
 
                 it('Descrever nome função - DeleguaFuncao', async () => {
@@ -4036,6 +4036,161 @@ describe('Interpretador', () => {
                     expect(retornoInterpretador.erros).toHaveLength(0);
                     expect(_saidas).toHaveLength(1);
                     expect(_saidas[0]).toBe('3');
+                });
+
+                describe('Tipos anotados e retorno implícito (issue #1513)', () => {
+                    const executar = async (codigo: string[]) => {
+                        const retornoLexador = lexador.mapear(codigo, -1);
+                        const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(
+                            retornoLexador,
+                            -1
+                        );
+                        return await interpretador.interpretar(retornoAvaliadorSintatico.declaracoes);
+                    };
+
+                    it('retorno anotado como inteiro converte o valor retornado', async () => {
+                        const retornoInterpretador = await executar([
+                            'funcao soma(a, b): inteiro { retorna a + b }',
+                            'escreva(soma(1.5, 2))',
+                        ]);
+
+                        expect(retornoInterpretador.erros).toHaveLength(0);
+                        expect(_saidas).toEqual(['3']);
+                    });
+
+                    it('parâmetro anotado como inteiro converte número real', async () => {
+                        const retornoInterpretador = await executar([
+                            'funcao f(x: inteiro) { retorna x }',
+                            'escreva(f(2.7))',
+                        ]);
+
+                        expect(retornoInterpretador.erros).toHaveLength(0);
+                        expect(_saidas).toEqual(['2']);
+                    });
+
+                    it('texto passado para parâmetro inteiro gera erro', async () => {
+                        const retornoInterpretador = await executar([
+                            'funcao soma(a: inteiro, b: inteiro) { retorna a + b }',
+                            'var v = ["trocado"]',
+                            'escreva(soma(v[0], 1))',
+                        ]);
+
+                        expect(retornoInterpretador.erros).toHaveLength(1);
+                        expect(retornoInterpretador.erros[0].erroInterno.mensagem).toBe(
+                            "O argumento 'a' da função 'soma' é do tipo 'inteiro' e não pode receber um valor do tipo 'texto'."
+                        );
+                        expect(_saidas).toHaveLength(0);
+                    });
+
+                    it('número passado para parâmetro lógico gera erro', async () => {
+                        const retornoInterpretador = await executar([
+                            'funcao f(x: lógico) { retorna x }',
+                            'var v = [1]',
+                            'escreva(f(v[0]))',
+                        ]);
+
+                        expect(retornoInterpretador.erros).toHaveLength(1);
+                        expect(retornoInterpretador.erros[0].erroInterno.mensagem).toContain(
+                            "é do tipo 'lógico' e não pode receber um valor do tipo 'número'"
+                        );
+                    });
+
+                    it('retorno de tipo incompatível gera erro', async () => {
+                        const retornoInterpretador = await executar([
+                            'funcao f(x): inteiro { retorna x }',
+                            'escreva(f("abc"))',
+                        ]);
+
+                        expect(retornoInterpretador.erros).toHaveLength(1);
+                        expect(retornoInterpretador.erros[0].erroInterno.mensagem).toBe(
+                            "A função 'f' deve retornar um valor do tipo 'inteiro', mas retornou um valor do tipo 'texto'."
+                        );
+                    });
+
+                    it('retorno de tipo incompatível dentro de bloco aninhado gera erro', async () => {
+                        const retornoInterpretador = await executar([
+                            'funcao f(x): inteiro {',
+                            '    se (verdadeiro) {',
+                            '        retorna x',
+                            '    }',
+                            '}',
+                            'escreva(f("abc"))',
+                        ]);
+
+                        expect(retornoInterpretador.erros).toHaveLength(1);
+                        expect(retornoInterpretador.erros[0].erroInterno.mensagem).toContain(
+                            "deve retornar um valor do tipo 'inteiro'"
+                        );
+                    });
+
+                    it('qualquer valor retornado é convertido para texto', async () => {
+                        const retornoInterpretador = await executar([
+                            'funcao f(x): texto { retorna x }',
+                            'escreva(f(verdadeiro) + "!")',
+                            'escreva(f(12) + "!")',
+                        ]);
+
+                        expect(retornoInterpretador.erros).toHaveLength(0);
+                        expect(_saidas).toEqual(['verdadeiro!', '12!']);
+                    });
+
+                    it('método de classe com retorno anotado converte o valor retornado', async () => {
+                        const retornoInterpretador = await executar([
+                            'classe A {',
+                            '    m(x): inteiro { retorna x }',
+                            '}',
+                            'escreva(A().m(2.9))',
+                        ]);
+
+                        expect(retornoInterpretador.erros).toHaveLength(0);
+                        expect(_saidas).toEqual(['2']);
+                    });
+
+                    it('função sem retorna devolve nulo, e não a última expressão', async () => {
+                        const retornoInterpretador = await executar([
+                            'funcao a(): texto { "abc" }',
+                            'funcao c(): texto {',
+                            '    var t = "zz"',
+                            '    t',
+                            '}',
+                            'funcao d() { 1 + 2 }',
+                            'escreva(a())',
+                            'escreva(c())',
+                            'escreva(d())',
+                        ]);
+
+                        expect(retornoInterpretador.erros).toHaveLength(0);
+                        expect(_saidas).toEqual(['nulo', 'nulo', 'nulo']);
+                    });
+
+                    it('função de corpo vazio ou terminado em laço é igual a nulo', async () => {
+                        const retornoInterpretador = await executar([
+                            'funcao g(): texto { }',
+                            'funcao h() {',
+                            '    para (var i = 0; i < 2; i++) { }',
+                            '}',
+                            'escreva(g())',
+                            'escreva(g() == nulo)',
+                            'var a = g()',
+                            'escreva(a == nulo)',
+                            'escreva(h() == nulo)',
+                        ]);
+
+                        expect(retornoInterpretador.erros).toHaveLength(0);
+                        expect(_saidas).toEqual(['nulo', 'verdadeiro', 'verdadeiro', 'verdadeiro']);
+                    });
+
+                    it('escreva de função anotada mostra o tipo de retorno', async () => {
+                        const retornoInterpretador = await executar([
+                            'funcao f(x: inteiro): inteiro { retorna x }',
+                            'escreva(f)',
+                        ]);
+
+                        expect(retornoInterpretador.erros).toHaveLength(0);
+                        expect(_saidas).toEqual([
+                            '<função nome=f argumentos=<x: inteiro> retorna=<inteiro> />',
+                        ]);
+                    });
                 });
 
                 it('Chamada de função com definição de tipos inteiros e retorno texto', async () => {

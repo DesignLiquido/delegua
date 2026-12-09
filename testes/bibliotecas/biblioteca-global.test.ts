@@ -780,9 +780,15 @@ describe('Biblioteca Global', () => {
 
             expect(retornoInterpretador.erros).toHaveLength(1);
         });
-        it('Falha - Função sem retorno', async () => {
+        it('Sucesso - Função sem retorno mapeia para nulo (issue #1513)', async () => {
+            const saidas: string[] = [];
+            interpretador.funcaoDeRetorno = (saida: string) => saidas.push(saida);
+
             const retornoLexador = lexador.mapear(
-                ["escreva(mapear([1,2,3], funcao(a) { }))"],
+                [
+                    "var r = mapear([1,2,3], funcao(a) { })",
+                    "escreva(tamanho(r), r[0] == nulo, r[1] == nulo, r[2] == nulo)",
+                ],
                 -1
             );
 
@@ -795,7 +801,8 @@ describe('Biblioteca Global', () => {
                 retornoAvaliadorSintatico.declaracoes
             );
 
-            expect(retornoInterpretador.erros).toHaveLength(1);
+            expect(retornoInterpretador.erros).toHaveLength(0);
+            expect(saidas).toEqual(['3 verdadeiro verdadeiro verdadeiro']);
         });
         it('Sucesso - Retorno diferente de RetornoQuebra', async () => {
             const retornoLexador = lexador.mapear(

@@ -877,6 +877,12 @@ export async function mapear(
             } as SimboloInterface
         );
 
+        // Função de mapeamento sem `retorna` devolve nulo (issue #1513).
+        if (retornoFuncao === null || retornoFuncao === undefined) {
+            resultados.push(null);
+            continue;
+        }
+
         if (retornoFuncao !== null && retornoFuncao !== undefined) {
             if (retornoFuncao.hasOwnProperty('valorRetornado')) {
                 if (retornoFuncao.valorRetornado instanceof RetornoQuebra) {

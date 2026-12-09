@@ -7,9 +7,8 @@ import { Simbolo } from '../lexador';
 import { TipoInferencia, inferirTipoVariavel } from '../inferenciador';
 
 import tipoDeDadosDelegua from '../tipos-de-dados/delegua';
+import { converterValorParaTipo, tiposCompativeis } from './conversao-tipos';
 
-const tiposNumericos = ['inteiro', 'número', 'numero', 'real', 'longo'];
-const tiposLogicos = ['logico', 'lógico'];
 
 export class PilhaEscoposExecucao implements PilhaEscoposExecucaoInterface {
     pilha: EscopoExecucaoInterface[];
@@ -45,47 +44,11 @@ export class PilhaEscoposExecucao implements PilhaEscoposExecucaoInterface {
     }
 
     private tiposCompativeis(tipoVariavel: string, tipoValor: string): boolean {
-        if (tipoVariavel === tipoValor) return true;
-        if (tiposNumericos.includes(tipoVariavel) && tiposNumericos.includes(tipoValor as string))
-            return true;
-        if (tiposLogicos.includes(tipoVariavel) && tiposLogicos.includes(tipoValor)) return true;
-        return false;
+        return tiposCompativeis(tipoVariavel, tipoValor);
     }
 
     private converterValor(tipo: string, valor: any) {
-        // `nulo` é um valor válido para qualquer tipo: não deve virar o texto "null",
-        // o número 0 ou o lógico falso (por exemplo, quando uma função de biblioteca
-        // com retorno do tipo `texto` devolve nulo para indicar falha).
-        if (valor === null || valor === undefined) {
-            return valor;
-        }
-
-        switch (tipo) {
-            case 'inteiro':
-                return parseInt(valor);
-            case 'longo':
-                // Converte para BigInt
-                if (typeof valor === 'bigint') return valor;
-                if (typeof valor === 'number') return BigInt(Math.floor(valor));
-                // Para strings, remove parte decimal antes de converter
-                const strValue = String(valor).split('.')[0].trim();
-                return BigInt(strValue || '0');
-            case 'logico':
-            case 'lógico':
-                return Boolean(valor);
-            case 'numero':
-            case 'número':
-                // Não converter objetos (ex: instâncias de classe de sobrecarga de operador)
-                // para número, pois resultaria em NaN.
-                if (typeof valor === 'object' && valor !== null) {
-                    return valor;
-                }
-                return Number(valor);
-            case 'texto':
-                return String(valor);
-            default:
-                return valor;
-        }
+        return converterValorParaTipo(tipo, valor);
     }
 
     definirConstante(nomeConstante: string, valor: any, tipo?: string): void {
