@@ -1,3 +1,4 @@
+import { ehDicionario, elementosDoPar, paresDoDicionario } from './pares-dicionario';
 import { valorPadraoParaTipo } from './conversao-tipos';
 import {
     AcessoIndiceVariavel,
@@ -812,20 +813,13 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
         } else if (variavelIteracao instanceof Dupla) {
             const nomePrimeiro = (variavelIteracao.primeiro as Literal)?.valor?.toString?.() ?? (variavelIteracao.primeiro as any)?.lexema;
             const nomeSegundo = (variavelIteracao.segundo as Literal)?.valor?.toString?.() ?? (variavelIteracao.segundo as any)?.lexema;
+            const [valorPrimeiro, valorSegundo] = elementosDoPar(valorElemento);
 
             if (nomePrimeiro) {
-                this.pilhaEscoposExecucao.definirVariavel(
-                    nomePrimeiro,
-                    (valorElemento as Dupla).primeiro?.valor ?? (valorElemento as Dupla).primeiro,
-                    'qualquer'
-                );
+                this.pilhaEscoposExecucao.definirVariavel(nomePrimeiro, valorPrimeiro, 'qualquer');
             }
             if (nomeSegundo) {
-                this.pilhaEscoposExecucao.definirVariavel(
-                    nomeSegundo,
-                    (valorElemento as Dupla).segundo?.valor ?? (valorElemento as Dupla).segundo,
-                    'qualquer'
-                );
+                this.pilhaEscoposExecucao.definirVariavel(nomeSegundo, valorSegundo, 'qualquer');
             }
         }
     }
@@ -847,19 +841,14 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
         let valorVetorOuDicionarioResolvido: any = this.resolverValor(vetorOuDicionarioResolvido);
 
         // Se até aqui vetor resolvido é um dicionário, converte dicionário
-        // para vetor de duplas.
-        if (paraCada.vetorOuDicionario.tipo === 'dicionário') {
-            valorVetorOuDicionarioResolvido = Object.entries(valorVetorOuDicionarioResolvido).map(
-                (v) =>
-                    new Dupla(
-                        new Literal(paraCada.hashArquivo, paraCada.linha, v[0], 'texto'),
-                        new Literal(
-                            paraCada.hashArquivo,
-                            paraCada.linha,
-                            v[1] as any,
-                            inferirTipoVariavel(v[1]) as any
-                        )
-                    )
+        // para vetor de pares. A verificação é feita pelo valor, e não pelo tipo
+        // inferido pelo avaliador sintático, para que dicionários vindos de
+        // funções ou de propriedades também funcionem (issue #1511).
+        if (ehDicionario(valorVetorOuDicionarioResolvido)) {
+            valorVetorOuDicionarioResolvido = paresDoDicionario(
+                valorVetorOuDicionarioResolvido,
+                paraCada.hashArquivo,
+                paraCada.linha
             );
         }
 
@@ -1041,14 +1030,22 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
             return objeto.valores[valorIndice];
         }
 
+        // Dicionário: chave ausente resulta em nulo (e não em `undefined`), e
+        // somente as chaves do próprio dicionário são consideradas (issue #1511).
+        if (ehDicionario(objeto)) {
+            return Object.prototype.hasOwnProperty.call(objeto, valorIndice)
+                ? objeto[valorIndice]
+                : null;
+        }
+
         if (
-            objeto.constructor === Object ||
             objeto instanceof ObjetoDeleguaClasse ||
             objeto instanceof DeleguaFuncao ||
             objeto instanceof DescritorTipoClasse ||
             objeto instanceof DeleguaModulo
         ) {
-            return objeto[valorIndice];
+            const valor = objeto[valorIndice];
+            return valor === undefined ? null : valor;
         }
 
         if (typeof objeto === tipoDeDadosPrimitivos.TEXTO) {

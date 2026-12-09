@@ -1,3 +1,4 @@
+import { ehDicionario, elementosDoPar, paresDoDicionario } from './pares-dicionario';
 import hrtime from 'browser-process-hrtime';
 import { DespachadorFFIInterface } from '../ffi';
 
@@ -1000,6 +1001,58 @@ export class InterpretadorBase implements InterpretadorInterface {
         return typeof valor === 'bigint' ? valor : BigInt(Math.floor(Number(valor)));
     }
 
+    /**
+     * Operações aritméticas com um operando nulo são erros, independentemente do
+     * tipo inferido das variáveis envolvidas (issue #1511). A exceção é a
+     * concatenação de texto com `+`, como em `"valor: " + nulo`.
+     * @param {Binario} expressao A expressão binária.
+     * @param {unknown} valorEsquerdo O valor resolvido do lado esquerdo.
+     * @param {unknown} valorDireito O valor resolvido do lado direito.
+     */
+    protected verificarOperandoNuloAritmetico(
+        expressao: Binario,
+        valorEsquerdo: unknown,
+        valorDireito: unknown
+    ): void {
+        const algumNulo =
+            valorEsquerdo === null ||
+            valorEsquerdo === undefined ||
+            valorDireito === null ||
+            valorDireito === undefined;
+        if (!algumNulo) {
+            return;
+        }
+
+        switch (expressao.operador.tipo) {
+            case tiposDeSimbolos.ADICAO:
+            case tiposDeSimbolos.MAIS_IGUAL:
+                if (typeof valorEsquerdo === 'string' || typeof valorDireito === 'string') {
+                    return;
+                }
+                break;
+            case tiposDeSimbolos.SUBTRACAO:
+            case tiposDeSimbolos.MENOS_IGUAL:
+            case tiposDeSimbolos.MULTIPLICACAO:
+            case tiposDeSimbolos.MULTIPLICACAO_IGUAL:
+            case tiposDeSimbolos.DIVISAO:
+            case tiposDeSimbolos.DIVISAO_IGUAL:
+            case tiposDeSimbolos.DIVISAO_INTEIRA:
+            case tiposDeSimbolos.DIVISAO_INTEIRA_IGUAL:
+            case tiposDeSimbolos.MODULO:
+            case tiposDeSimbolos.MODULO_IGUAL:
+            case tiposDeSimbolos.EXPONENCIACAO:
+                break;
+            default:
+                return;
+        }
+
+        throw new ErroEmTempoDeExecucao(
+            expressao.operador,
+            `Operando nulo em operação aritmética '${expressao.operador.lexema}'.`,
+            expressao.linha
+        );
+    }
+
     visitarExpressaoBinaria(expressao: Binario): any {
         return encadear(this.avaliar(expressao.esquerda), (esquerda: VariavelInterface | any) =>
             encadear(this.avaliar(expressao.direita), (direita: VariavelInterface | any) =>
@@ -1051,6 +1104,8 @@ export class InterpretadorBase implements InterpretadorInterface {
         const tipoDireito: string = direita?.hasOwnProperty('tipo')
             ? direita.tipo
             : inferirTipoVariavel(direita);
+
+        this.verificarOperandoNuloAritmetico(expressao, valorEsquerdo, valorDireito);
 
         switch (expressao.operador.tipo) {
             case tiposDeSimbolos.EXPONENCIACAO:
@@ -2038,13 +2093,13 @@ export class InterpretadorBase implements InterpretadorInterface {
         let valorVetorResolvido: any = this.resolverValor(vetorResolvido);
 
         // Se até aqui vetor resolvido é um dicionário, converte dicionário
-        // para vetor de duplas com elementos envoltos em Literal, preservando tipo.
-        if (declaracao.vetorOuDicionario.tipo === 'dicionário') {
-            valorVetorResolvido = Object.entries(valorVetorResolvido).map(
-                (v) => new Dupla(
-                    new Literal(declaracao.hashArquivo, declaracao.linha, v[0], 'texto'),
-                    new Literal(declaracao.hashArquivo, declaracao.linha, v[1] as any, inferirTipoVariavel(v[1]) as any)
-                )
+        // para vetor de pares. A verificação é feita pelo valor, e não pelo tipo
+        // inferido pelo avaliador sintático (issue #1511).
+        if (ehDicionario(valorVetorResolvido)) {
+            valorVetorResolvido = paresDoDicionario(
+                valorVetorResolvido,
+                declaracao.hashArquivo,
+                declaracao.linha
             );
         }
 
@@ -2072,7 +2127,9 @@ export class InterpretadorBase implements InterpretadorInterface {
                 }
 
                 if (declaracao.variavelIteracao instanceof Dupla) {
-                    const valorComoDupla = valorVetorResolvido[declaracao.posicaoAtual] as Dupla;
+                    const [valorPrimeiro, valorSegundo] = elementosDoPar(
+                        valorVetorResolvido[declaracao.posicaoAtual]
+                    );
 
                     // Os nomes das variáveis vêm diretamente dos Literais do AST (não precisam ser avaliados).
                     const nomePrimeiro = (declaracao.variavelIteracao.primeiro as Literal).valor?.toString() ?? '';
@@ -2080,12 +2137,12 @@ export class InterpretadorBase implements InterpretadorInterface {
 
                     this.pilhaEscoposExecucao.definirVariavel(
                         nomePrimeiro,
-                        this.resolverValor(valorComoDupla.primeiro)
+                        this.resolverValor(valorPrimeiro)
                     );
 
                     this.pilhaEscoposExecucao.definirVariavel(
                         nomeSegundo,
-                        this.resolverValor(valorComoDupla.segundo)
+                        this.resolverValor(valorSegundo)
                     );
                 }
 
