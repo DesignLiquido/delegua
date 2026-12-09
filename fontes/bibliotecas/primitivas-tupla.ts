@@ -1,51 +1,7 @@
 import { InterpretadorInterface, PrimitivaInterface } from '../interfaces';
 import { ErroEmTempoDeExecucao } from '../excecoes';
-import {
-    Deceto,
-    Dupla,
-    Noneto,
-    Octeto,
-    Quarteto,
-    Quinteto,
-    Septeto,
-    Sexteto,
-    Trio,
-    Tupla,
-    TuplaN,
-} from '../construtos';
-
-const mapaPropriedadesTuplas = new Map<unknown, string[]>([
-    [Dupla, ['primeiro', 'segundo']],
-    [Trio, ['primeiro', 'segundo', 'terceiro']],
-    [Quarteto, ['primeiro', 'segundo', 'terceiro', 'quarto']],
-    [Quinteto, ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto']],
-    [Sexteto, ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto', 'sexto']],
-    [Septeto, ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto', 'sexto', 'setimo']],
-    [Octeto, ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto', 'sexto', 'setimo', 'oitavo']],
-    [Noneto, [
-        'primeiro',
-        'segundo',
-        'terceiro',
-        'quarto',
-        'quinto',
-        'sexto',
-        'setimo',
-        'oitavo',
-        'nono',
-    ]],
-    [Deceto, [
-        'primeiro',
-        'segundo',
-        'terceiro',
-        'quarto',
-        'quinto',
-        'sexto',
-        'setimo',
-        'oitavo',
-        'nono',
-        'decimo',
-    ]],
-]);
+import { Tupla, TuplaN } from '../construtos';
+import { construtosDaTupla, elementosDaTupla } from '../interpretador/tuplas';
 
 export default {
     paraVetor: {
@@ -67,18 +23,7 @@ export default {
                 );
             }
 
-            let elementosBrutos: any[] = [];
-
-            if (objetoTupla instanceof TuplaN) {
-                elementosBrutos = objetoTupla.elementos;
-            } else {
-                const props = mapaPropriedadesTuplas.get(objetoTupla.constructor);
-                if (props) {
-                    elementosBrutos = props.map((prop) => objetoTupla[prop]);
-                }
-            }
-
-            const valoresResolvidos = elementosBrutos.map((elemento) =>
+            const valoresResolvidos = construtosDaTupla(objetoTupla).map((elemento) =>
                 interpretador.resolverValor(elemento)
             );
 
@@ -87,5 +32,19 @@ export default {
         assinaturaFormato: 'tupla.paraVetor()',
         documentacao: '# `tupla.paraVetor()` \n \n' + 'Converte a tupla atual em um array.',
         exemploCodigo: 'tupla.paraVetor()',
+    },
+    tamanho: {
+        tipoRetorno: 'inteiro',
+        argumentos: [],
+        implementacao: (interpretador: InterpretadorInterface, tupla: Tupla): Promise<number> =>
+            Promise.resolve(elementosDaTupla(tupla).length),
+        assinaturaFormato: 'tupla.tamanho()',
+        documentacao:
+            '# `tupla.tamanho()` \n \n' +
+            'Retorna a quantidade de elementos da tupla.' +
+            '\n\n ## Exemplo de Código\n' +
+            '\n\n```delegua\nvar t = (1, 2, 3)\n' +
+            'escreva(t.tamanho()) // 3\n```',
+        exemploCodigo: 'tupla.tamanho()',
     },
 } as { [nome: string]: PrimitivaInterface };

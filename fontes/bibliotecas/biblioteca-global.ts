@@ -1,3 +1,4 @@
+import { construtosDaTupla, ehTupla, elementosDaTupla } from '../interpretador/tuplas';
 import { ehDicionario } from '../interpretador/pares-dicionario';
 import { ErroEmTempoDeExecucao } from '../excecoes';
 import { ObjetoDeleguaClasse } from '../interpretador/estruturas/objeto-delegua-classe';
@@ -6,116 +7,10 @@ import { DescritorTipoClasse } from '../interpretador/estruturas/descritor-tipo-
 import { SimboloInterface, VariavelInterface } from '../interfaces';
 import { InterpretadorInterface } from '../interfaces';
 import { DeleguaFuncao } from '../interpretador/estruturas';
-import {
-    Deceto,
-    Dupla,
-    Literal,
-    Noneto,
-    Octeto,
-    Quarteto,
-    Quinteto,
-    Septeto,
-    Sexteto,
-    Trio,
-    Tupla,
-    TuplaN,
-} from '../construtos';
+import { Literal, SeletorTuplas, Tupla, TuplaN } from '../construtos';
 
 import { RetornoQuebra } from '../quebras';
 import { inferirTipoVariavel } from '../inferenciador';
-
-const configTuplas: { [key: string]: { Classe: any; props: string[] } } = {
-    Dupla: { Classe: Dupla, props: ['primeiro', 'segundo'] },
-    Trio: { Classe: Trio, props: ['primeiro', 'segundo', 'terceiro'] },
-    Quarteto: { Classe: Quarteto, props: ['primeiro', 'segundo', 'terceiro', 'quarto'] },
-    Quinteto: { Classe: Quinteto, props: ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto'] },
-    Sexteto: {
-        Classe: Sexteto,
-        props: ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto', 'sexto'],
-    },
-    Septeto: {
-        Classe: Septeto,
-        props: ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto', 'sexto', 'setimo'],
-    },
-    Octeto: {
-        Classe: Octeto,
-        props: ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto', 'sexto', 'setimo', 'oitavo'],
-    },
-    Noneto: {
-        Classe: Noneto,
-        props: [
-            'primeiro',
-            'segundo',
-            'terceiro',
-            'quarto',
-            'quinto',
-            'sexto',
-            'setimo',
-            'oitavo',
-            'nono',
-        ],
-    },
-    Deceto: {
-        Classe: Deceto,
-        props: [
-            'primeiro',
-            'segundo',
-            'terceiro',
-            'quarto',
-            'quinto',
-            'sexto',
-            'setimo',
-            'oitavo',
-            'nono',
-            'decimo',
-        ],
-    },
-};
-
-const mapaConstrutoresTupla: { [tamanho: number]: any } = {
-    2: Dupla,
-    3: Trio,
-    4: Quarteto,
-    5: Quinteto,
-    6: Sexteto,
-    7: Septeto,
-    8: Octeto,
-    9: Noneto,
-    10: Deceto,
-};
-
-const mapaPropriedadesTuplas = new Map<unknown, string[]>([
-    [Dupla, ['primeiro', 'segundo']],
-    [Trio, ['primeiro', 'segundo', 'terceiro']],
-    [Quarteto, ['primeiro', 'segundo', 'terceiro', 'quarto']],
-    [Quinteto, ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto']],
-    [Sexteto, ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto', 'sexto']],
-    [Septeto, ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto', 'sexto', 'setimo']],
-    [Octeto, ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto', 'sexto', 'setimo', 'oitavo']],
-    [Noneto, [
-        'primeiro',
-        'segundo',
-        'terceiro',
-        'quarto',
-        'quinto',
-        'sexto',
-        'setimo',
-        'oitavo',
-        'nono',
-    ]],
-    [Deceto, [
-        'primeiro',
-        'segundo',
-        'terceiro',
-        'quarto',
-        'quinto',
-        'sexto',
-        'setimo',
-        'oitavo',
-        'nono',
-        'decimo',
-    ]],
-]);
 
 /**
  * Compara dois valores (números ou vetores).
@@ -387,31 +282,25 @@ export async function clonar(
             return objetoClonado;
         }
 
-        // Tuplas com 11 elementos ou mais
-        if (valorAtual instanceof TuplaN) {
-            const elementosClonados: any[] = [];
-            visitados.set(valorAtual, elementosClonados);
+        // Tuplas: os elementos (em `Literal`) são clonados um a um, e a tupla
+        // clonada é da mesma espécie da original (`TuplaN`, ou `Dupla`, `Trio` etc.).
+        if (ehTupla(valorAtual)) {
+            const elementosClonados = construtosDaTupla(valorAtual).map((elemento) =>
+                elemento instanceof Literal
+                    ? new Literal(
+                          elemento.hashArquivo,
+                          elemento.linha,
+                          clonarProfundo(elemento.valor),
+                          elemento.tipo
+                      )
+                    : clonarProfundo(elemento)
+            );
 
-            for (let i = 0; i < valorAtual.elementos.length; i++) {
-                elementosClonados.push(clonarProfundo(valorAtual.elementos[i]));
+            if (valorAtual instanceof TuplaN) {
+                return new TuplaN(valorAtual.hashArquivo, valorAtual.linha, elementosClonados);
             }
 
-            return new TuplaN(valorAtual.hashArquivo, valorAtual.linha, elementosClonados);
-        }
-
-        // Tuplas com até 10 elementos
-        const nomeClasseTupla = valorAtual.constructor?.name;
-        if (nomeClasseTupla && configTuplas[nomeClasseTupla]) {
-            const config = configTuplas[nomeClasseTupla];
-            const argsClonados: any[] = [];
-
-            visitados.set(valorAtual, argsClonados);
-
-            for (const prop of config.props) {
-                argsClonados.push(clonarProfundo(valorAtual[prop]));
-            }
-
-            return new config.Classe(...argsClonados);
+            return new SeletorTuplas(...elementosClonados) as Tupla;
         }
 
         // DeleguaFuncao e FuncaoPadrao - funções não são clonadas profundamente
@@ -1552,6 +1441,11 @@ export async function tamanho(interpretador: InterpretadorInterface, objeto: any
         return Promise.resolve(valorObjeto.aridade());
     }
 
+    // Tupla: quantidade de elementos (issue #1510).
+    if (ehTupla(valorObjeto)) {
+        return Promise.resolve(elementosDaTupla(valorObjeto).length);
+    }
+
     // Dicionário: quantidade de chaves (issue #1511).
     if (ehDicionario(valorObjeto)) {
         return Promise.resolve(Object.keys(valorObjeto).length);
@@ -1570,9 +1464,16 @@ export async function texto(
     interpretador: InterpretadorInterface,
     valorParaConverter: VariavelInterface | any
 ): Promise<string> {
-    return Promise.resolve(
-        `${valorParaConverter.hasOwnProperty('valor') ? valorParaConverter.valor : valorParaConverter}`
-    );
+    const valor = valorParaConverter.hasOwnProperty('valor')
+        ? valorParaConverter.valor
+        : valorParaConverter;
+
+    // Tuplas são convertidas com a mesma representação de `escreva` (issue #1510).
+    if (ehTupla(valor)) {
+        return Promise.resolve(interpretador.paraTexto(valor));
+    }
+
+    return Promise.resolve(`${valor}`);
 }
 
 /**
@@ -1726,21 +1627,7 @@ export async function vetor(
         );
     }
 
-    let resultado: any[] = [];
-
-    if (objetoTupla instanceof TuplaN) {
-        resultado = objetoTupla.elementos;
-    } else {
-        const props = mapaPropriedadesTuplas.get(objetoTupla.constructor);
-        if (props) {
-            resultado = props.map((prop) => (objetoTupla as any)[prop]);
-        } else if (
-            (objetoTupla as any).elementos &&
-            Array.isArray((objetoTupla as any).elementos)
-        ) {
-            resultado = (objetoTupla as any).elementos;
-        }
-    }
+    const resultado = construtosDaTupla(objetoTupla);
 
     const resultadoFinal = new Array(resultado.length);
     for (let i = 0; i < resultado.length; i++) {

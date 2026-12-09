@@ -1,33 +1,9 @@
 import { DeleguaFuncao } from '../interpretador/estruturas';
 import { InterpretadorInterface, PrimitivaInterface, SimboloInterface } from '../interfaces';
 import { InformacaoElementoSintatico } from '../informacao-elemento-sintatico';
-import { inferirTipoVariavel } from '../inferenciador';
-import {
-    Literal,
-    Dupla,
-    Trio,
-    Quarteto,
-    Quinteto,
-    Sexteto,
-    Septeto,
-    Octeto,
-    Noneto,
-    Deceto,
-    TuplaN,
-} from '../construtos';
+import { Literal, SeletorTuplas, Tupla, TuplaN } from '../construtos';
+import { ValorLiteral } from '../construtos/literal';
 import { ErroEmTempoDeExecucao } from '../excecoes';
-
-const mapaConstrutoresTupla: { [tamanho: number]: any } = {
-    2: Dupla,
-    3: Trio,
-    4: Quarteto,
-    5: Quinteto,
-    6: Sexteto,
-    7: Septeto,
-    8: Octeto,
-    9: Noneto,
-    10: Deceto,
-};
 
 const primitivas = {
     adicionar: {
@@ -435,21 +411,22 @@ const primitivas = {
                 );
             }
 
-            const criarLiteral = (item: any) =>
-                new Literal(
-                    interpretador.hashArquivoDeclaracaoAtual,
-                    interpretador.linhaDeclaracaoAtual,
-                    item,
-                    inferirTipoVariavel(item) as any
-                );
+            // Os elementos ficam em `Literal` sem tipo, como nas tuplas literais,
+            // para que textos sejam escritos sem aspas: `(a, b)` (issue #1510).
+            const elementos = vetor.map(
+                (item: unknown) =>
+                    new Literal(
+                        interpretador.hashArquivoDeclaracaoAtual,
+                        interpretador.linhaDeclaracaoAtual,
+                        interpretador.resolverValor(item) as ValorLiteral
+                    )
+            );
 
-            if (mapaConstrutoresTupla.hasOwnProperty(vetor.length)) {
-                const Construtor = mapaConstrutoresTupla[vetor.length];
-                const args = vetor.map(criarLiteral);
-                return Promise.resolve(new Construtor(...args));
+            // Até 10 elementos, a tupla é de tamanho fixo (`Dupla`, `Trio` etc.), como
+            // as criadas pela sintaxe `[(...)]`. Acima disso, `TuplaN`.
+            if (elementos.length <= 10) {
+                return Promise.resolve(new SeletorTuplas(...elementos) as Tupla);
             }
-
-            const elementos = vetor.map(criarLiteral);
 
             return Promise.resolve(
                 new TuplaN(

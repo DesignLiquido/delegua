@@ -19,27 +19,27 @@ export function ehDicionario(valor: unknown): valor is Record<string, unknown> {
 
 /**
  * Converte um dicionário em um vetor de pares (chave, valor). Cada par é uma
- * tupla (`TuplaN`), de modo que pode ser indexada (`par[0]`). Textos são
- * escritos entre aspas, como em `("a", 1)`.
+ * `Dupla`, a tupla de tamanho fixo da sintaxe `[(...)]`, de modo que pode ser
+ * indexada (`par[0]`). Textos são escritos entre aspas, como em `("a", 1)`.
  * @param {Record<string, unknown>} dicionario O dicionário.
  * @param {number} hashArquivo O hash do arquivo, para os construtos criados.
  * @param {number} linha A linha, para os construtos criados.
- * @returns {TuplaN[]} Os pares do dicionário.
+ * @returns {Dupla[]} Os pares do dicionário.
  */
 export function paresDoDicionario(
     dicionario: Record<string, unknown>,
     hashArquivo: number,
     linha: number
-): TuplaN[] {
+): Dupla[] {
     const tipoElemento = (elemento: unknown): TipoInferencia =>
         typeof elemento === 'string' ? 'texto' : 'qualquer';
 
     return Object.entries(dicionario).map(
         ([chave, valor]) =>
-            new TuplaN(hashArquivo, linha, [
+            new Dupla(
                 new Literal(hashArquivo, linha, chave, 'texto'),
-                new Literal(hashArquivo, linha, valor as ValorLiteral, tipoElemento(valor)),
-            ])
+                new Literal(hashArquivo, linha, valor as ValorLiteral, tipoElemento(valor))
+            )
     );
 }
 

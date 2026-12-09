@@ -1,3 +1,4 @@
+import { construtosDaTupla, ehTupla, elementosDaTupla } from './tuplas';
 import { ehDicionario, elementosDoPar, paresDoDicionario } from './pares-dicionario';
 import { valorPadraoParaTipo } from './conversao-tipos';
 import {
@@ -852,6 +853,11 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
             );
         }
 
+        // Tuplas são percorridas elemento a elemento (issue #1510).
+        if (ehTupla(valorVetorOuDicionarioResolvido)) {
+            valorVetorOuDicionarioResolvido = elementosDaTupla(valorVetorOuDicionarioResolvido);
+        }
+
         if (
             paraCada.vetorOuDicionario.tipo === 'texto' ||
             typeof valorVetorOuDicionarioResolvido === 'string'
@@ -993,7 +999,10 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
             return objeto[valorIndice];
         }
 
-        if (objeto instanceof TuplaN || objeto.constructor === TuplaN) {
+        // Qualquer tupla pode ser indexada: as de tamanho fixo (`Dupla`, `Trio` etc.,
+        // criadas pela sintaxe `[(...)]` e por `paraTupla()`) e `TuplaN` (issue #1510).
+        if (ehTupla(objeto)) {
+            const construtos = construtosDaTupla(objeto);
             if (!Number.isInteger(valorIndice)) {
                 return Promise.reject(
                     new ErroEmTempoDeExecucao(
@@ -1004,11 +1013,11 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
                 );
             }
 
-            if (valorIndice < 0 && objeto.elementos.length !== 0) {
-                valorIndice += objeto.elementos.length;
+            if (valorIndice < 0 && construtos.length !== 0) {
+                valorIndice += construtos.length;
             }
 
-            if (valorIndice >= objeto.elementos.length || valorIndice < 0) {
+            if (valorIndice >= construtos.length || valorIndice < 0) {
                 return Promise.reject(
                     new ErroEmTempoDeExecucao(
                         expressao.simboloFechamento,
@@ -1018,7 +1027,7 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
                 );
             }
 
-            const elemento = objeto.elementos[valorIndice];
+            const elemento = construtos[valorIndice];
             if (elemento instanceof Literal) {
                 return elemento.valor;
             }
@@ -2023,6 +2032,17 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
         objeto = this.resolverValor(objeto);
         indice = this.resolverValor(indice);
 
+        // Tupla obtida de outra expressão (ex.: `w[0][1] = 7`, com `w` um vetor de tuplas).
+        if (ehTupla(objeto)) {
+            return Promise.reject(
+                new ErroEmTempoDeExecucao(
+                    { linha: expressao.linha, hashArquivo: expressao.hashArquivo } as SimboloInterface,
+                    'Não é possível modificar uma tupla. As tuplas são estruturas de dados imutáveis.',
+                    expressao.linha
+                )
+            );
+        }
+
         if (objeto && typeof objeto === 'object' && Object.isFrozen(objeto)) {
             return Promise.reject(
                 new ErroEmTempoDeExecucao(
@@ -2196,6 +2216,10 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
         );
         let valorVetorVariavelIteracao: any = this.resolverValor(vetorVariavelIteracao);
 
+        if (ehTupla(valorVetorVariavelIteracao)) {
+            valorVetorVariavelIteracao = elementosDaTupla(valorVetorVariavelIteracao);
+        }
+
         if (!Array.isArray(valorVetorVariavelIteracao)) {
             return Promise.reject(
                 "Variável ou literal provida em instrução 'para cada' não é um vetor."
@@ -2263,6 +2287,7 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
 
         switch (valorTipoDe.constructor) {
             case AcessoIndiceVariavel:
+            case AcessoIntervaloVariavel:
             case Agrupamento:
             case Binario:
             case Chamada:
