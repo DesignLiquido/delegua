@@ -1,4 +1,5 @@
 import { Literal } from './construtos/literal';
+import { Tupla } from './construtos/tupla';
 import { Vetor } from './construtos/vetor';
 import { Classe } from './declaracoes/classe';
 import { DeleguaFuncao } from './interpretador/estruturas/delegua-funcao';
@@ -36,6 +37,7 @@ export type TipoInferencia =
     | 'símbolo'
     | 'texto'
     | 'texto[]'
+    | 'tupla'
     | 'vazio'
     | 'vetor';
 
@@ -93,6 +95,11 @@ function inferirVetor(vetor: Array<any>): TipoInferencia {
 export function inferirTipoVariavel(variavel: any): TipoInferencia | TipoNativoSimbolo {
     if (variavel === null) {
         return 'nulo';
+    }
+
+    // Qualquer tupla (`TuplaN`, `Dupla`, `Trio` etc.) tem tipo `tupla` (issue #1510).
+    if (variavel instanceof Tupla) {
+        return 'tupla';
     }
 
     // Com construtor, compara pela classe (nomes de classes não sobrevivem a

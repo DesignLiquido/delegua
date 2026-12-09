@@ -1,4 +1,4 @@
-import { ehTupla, elementosDaTupla } from './tuplas';
+import { construtosDaTupla, ehTupla, elementosDaTupla } from './tuplas';
 import { ehDicionario, elementosDoPar, paresDoDicionario } from './pares-dicionario';
 import { valorPadraoParaTipo } from './conversao-tipos';
 import {
@@ -999,7 +999,10 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
             return objeto[valorIndice];
         }
 
-        if (objeto instanceof TuplaN || objeto.constructor === TuplaN) {
+        // Qualquer tupla pode ser indexada: as de tamanho fixo (`Dupla`, `Trio` etc.,
+        // criadas pela sintaxe `[(...)]` e por `paraTupla()`) e `TuplaN` (issue #1510).
+        if (ehTupla(objeto)) {
+            const construtos = construtosDaTupla(objeto);
             if (!Number.isInteger(valorIndice)) {
                 return Promise.reject(
                     new ErroEmTempoDeExecucao(
@@ -1010,11 +1013,11 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
                 );
             }
 
-            if (valorIndice < 0 && objeto.elementos.length !== 0) {
-                valorIndice += objeto.elementos.length;
+            if (valorIndice < 0 && construtos.length !== 0) {
+                valorIndice += construtos.length;
             }
 
-            if (valorIndice >= objeto.elementos.length || valorIndice < 0) {
+            if (valorIndice >= construtos.length || valorIndice < 0) {
                 return Promise.reject(
                     new ErroEmTempoDeExecucao(
                         expressao.simboloFechamento,
@@ -1024,7 +1027,7 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
                 );
             }
 
-            const elemento = objeto.elementos[valorIndice];
+            const elemento = construtos[valorIndice];
             if (elemento instanceof Literal) {
                 return elemento.valor;
             }
@@ -2284,6 +2287,7 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
 
         switch (valorTipoDe.constructor) {
             case AcessoIndiceVariavel:
+            case AcessoIntervaloVariavel:
             case Agrupamento:
             case Binario:
             case Chamada:

@@ -1,4 +1,4 @@
-import { ehTupla, elementosDaTupla } from './tuplas';
+import { construtosDaTupla, ehTupla, elementosDaTupla } from './tuplas';
 import { ehDicionario, elementosDoPar, paresDoDicionario } from './pares-dicionario';
 import hrtime from 'browser-process-hrtime';
 import { DespachadorFFIInterface } from '../ffi';
@@ -74,6 +74,7 @@ import {
     Separador,
     Super,
     TipoDe,
+    SeletorTuplas,
     Tupla,
     TuplaN,
     Unario,
@@ -425,35 +426,17 @@ export class InterpretadorBase implements InterpretadorInterface {
         throw new Error('Método não implementado.');
     }
 
-    async visitarExpressaoTupla(expressao: Tupla): Promise<any> {
-        // Lista de propriedades válidas para tuplas (ignorar propriedades de controle)
-        const propriedadesValidas = [
-            'primeiro',
-            'segundo',
-            'terceiro',
-            'quarto',
-            'quinto',
-            'sexto',
-            'sétimo',
-            'setimo',
-            'oitavo',
-            'nono',
-            'décimo',
-            'decimo',
-        ];
-
-        const valores = [];
-        for (let propriedade of propriedadesValidas) {
-            if (
-                expressao.hasOwnProperty(propriedade) &&
-                (expressao as any)[propriedade] !== undefined
-            ) {
-                const valor = await this.avaliar((expressao as any)[propriedade]);
-                valores.push(valor);
-            }
+    async visitarExpressaoTupla(expressao: Tupla): Promise<Tupla> {
+        // A sintaxe `[(...)]` produz uma tupla de tamanho fixo (`Dupla`, `Trio` etc.).
+        // Em tempo de execução, o resultado é uma tupla da mesma classe, com os
+        // elementos já avaliados, e não um vetor (issue #1510).
+        const elementos: Literal[] = [];
+        for (const construto of construtosDaTupla(expressao)) {
+            const valor = this.resolverValor(await this.avaliar(construto as ConstrutoInterface));
+            elementos.push(new Literal(expressao.hashArquivo, expressao.linha, valor));
         }
 
-        return valores;
+        return new SeletorTuplas(...elementos) as Tupla;
     }
 
     async visitarExpressaoTuplaN(expressao: TuplaN): Promise<any> {
@@ -2745,7 +2728,10 @@ export class InterpretadorBase implements InterpretadorInterface {
             return objeto[valorIndice];
         }
 
-        if (objeto instanceof TuplaN || objeto.constructor === TuplaN) {
+        // Qualquer tupla pode ser indexada: as de tamanho fixo (`Dupla`, `Trio` etc.,
+        // criadas pela sintaxe `[(...)]` e por `paraTupla()`) e `TuplaN` (issue #1510).
+        if (ehTupla(objeto)) {
+            const construtos = construtosDaTupla(objeto);
             if (!Number.isInteger(valorIndice)) {
                 return Promise.reject(
                     new ErroEmTempoDeExecucao(
@@ -2756,11 +2742,11 @@ export class InterpretadorBase implements InterpretadorInterface {
                 );
             }
 
-            if (valorIndice < 0 && objeto.elementos.length !== 0) {
-                valorIndice += objeto.elementos.length;
+            if (valorIndice < 0 && construtos.length !== 0) {
+                valorIndice += construtos.length;
             }
 
-            if (valorIndice >= objeto.elementos.length || valorIndice < 0) {
+            if (valorIndice >= construtos.length || valorIndice < 0) {
                 return Promise.reject(
                     new ErroEmTempoDeExecucao(
                         expressao.simboloFechamento,
@@ -2770,7 +2756,7 @@ export class InterpretadorBase implements InterpretadorInterface {
                 );
             }
 
-            const elemento = objeto.elementos[valorIndice];
+            const elemento = construtos[valorIndice];
             if (elemento instanceof Literal) {
                 return elemento.valor;
             }

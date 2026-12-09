@@ -4,7 +4,8 @@ import { FuncaoPadrao } from './estruturas/funcao-padrao';
 import { DeleguaFuncao } from './estruturas/delegua-funcao';
 import { DescritorTipoClasse } from './estruturas/descritor-tipo-classe';
 import { ObjetoDeleguaClasse } from './estruturas/objeto-delegua-classe';
-import { AcessoIntervaloVariavel, Leia, TuplaN } from '../construtos';
+import { AcessoIntervaloVariavel, Leia, SeletorTuplas, Tupla, TuplaN } from '../construtos';
+import { construtosDaTupla, ehTupla } from './tuplas';
 import { InterpretadorInterface } from '../interfaces';
 import { ErroEmTempoDeExecucao } from '../excecoes';
 
@@ -21,9 +22,10 @@ export async function visitarExpressaoAcessoIntervaloVariavel(
     let itens: any;
     const ehTexto = typeof objeto === 'string';
 
-    if (objeto instanceof TuplaN) {
-        itens = objeto.elementos;
-        tamanho = objeto.elementos.length;
+    // Qualquer tupla pode ser fatiada: `TuplaN` e as de tamanho fixo (issue #1510).
+    if (ehTupla(objeto)) {
+        itens = construtosDaTupla(objeto);
+        tamanho = itens.length;
     } else if (Array.isArray(objeto) || ehTexto) {
         itens = objeto;
         tamanho = objeto.length;
@@ -80,7 +82,13 @@ export async function visitarExpressaoAcessoIntervaloVariavel(
         }
     }
 
-    if (objeto instanceof TuplaN) {
+    if (ehTupla(objeto)) {
+        // Uma fatia com 2 a 10 elementos de uma tupla de tamanho fixo continua de
+        // tamanho fixo. Nos demais casos, `TuplaN`.
+        if (!(objeto instanceof TuplaN) && resultadoFatiado.length >= 2 && resultadoFatiado.length <= 10) {
+            return new SeletorTuplas(...resultadoFatiado) as Tupla;
+        }
+
         return new TuplaN(objeto.hashArquivo, objeto.linha, resultadoFatiado);
     }
 

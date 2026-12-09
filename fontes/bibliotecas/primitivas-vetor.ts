@@ -1,7 +1,7 @@
 import { DeleguaFuncao } from '../interpretador/estruturas';
 import { InterpretadorInterface, PrimitivaInterface, SimboloInterface } from '../interfaces';
 import { InformacaoElementoSintatico } from '../informacao-elemento-sintatico';
-import { Literal, TuplaN } from '../construtos';
+import { Literal, SeletorTuplas, Tupla, TuplaN } from '../construtos';
 import { ValorLiteral } from '../construtos/literal';
 import { ErroEmTempoDeExecucao } from '../excecoes';
 
@@ -411,8 +411,8 @@ const primitivas = {
                 );
             }
 
-            // Mesma estrutura das tuplas literais e de `tupla()`: uma `TuplaN`
-            // com os elementos em `Literal` sem tipo (issue #1510).
+            // Os elementos ficam em `Literal` sem tipo, como nas tuplas literais,
+            // para que textos sejam escritos sem aspas: `(a, b)` (issue #1510).
             const elementos = vetor.map(
                 (item: unknown) =>
                     new Literal(
@@ -421,6 +421,12 @@ const primitivas = {
                         interpretador.resolverValor(item) as ValorLiteral
                     )
             );
+
+            // Até 10 elementos, a tupla é de tamanho fixo (`Dupla`, `Trio` etc.), como
+            // as criadas pela sintaxe `[(...)]`. Acima disso, `TuplaN`.
+            if (elementos.length <= 10) {
+                return Promise.resolve(new SeletorTuplas(...elementos) as Tupla);
+            }
 
             return Promise.resolve(
                 new TuplaN(

@@ -6288,6 +6288,61 @@ describe('Interpretador', () => {
                 expect(_saidas).toEqual(['1', '3', '(a, b)', 'verdadeiro', '(1, 2, 3)']);
             });
 
+            it('paraTupla() resulta em tupla, de tamanho fixo até 10 elementos', async () => {
+                const retornoInterpretador = await executar([
+                    'escreva(tipo de [1, 2].paraTupla())',
+                    'escreva(tipo de [1, 2, 3].paraTupla())',
+                    'var t = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].paraTupla()',
+                    'escreva(t[10])',
+                    'escreva(t.tamanho())',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['tupla', 'tupla', '11', '11']);
+            });
+
+            it('tupla de tamanho fixo (sintaxe [(...)]) se comporta como tupla literal', async () => {
+                const retornoInterpretador = await executar([
+                    'var t = [(1, 2, 3)]',
+                    'escreva(t[0])',
+                    'escreva(t[-1])',
+                    'escreva(t.tamanho())',
+                    'escreva(tamanho(t))',
+                    'para cada x em t { escreva(x) }',
+                    'escreva(t == (1, 2, 3))',
+                    'escreva(t)',
+                    'escreva(texto(t))',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['1', '3', '3', '3', '1', '2', '3', 'verdadeiro', '(1, 2, 3)', '(1, 2, 3)']);
+            });
+
+            it('fatia e clone de tupla de tamanho fixo continuam tuplas', async () => {
+                const retornoInterpretador = await executar([
+                    'var t = [(1, "a", 3)]',
+                    'escreva(t[1:3])',
+                    'escreva(tipo de t[0:2])',
+                    'escreva(clonar(t))',
+                    'escreva(clonar(t) == t)',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['(a, 3)', 'tupla', '(1, a, 3)', 'verdadeiro']);
+            });
+
+            it('tupla de tamanho fixo é imutável', async () => {
+                const retornoInterpretador = await executar([
+                    'var t = [1, 2].paraTupla()',
+                    't[0] = 5',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(1);
+                expect(retornoInterpretador.erros[0].erroInterno.mensagem).toBe(
+                    'Não é possível modificar uma tupla. As tuplas são estruturas de dados imutáveis.'
+                );
+            });
+
             it('igualdade de tuplas compara os elementos', async () => {
                 const retornoInterpretador = await executar([
                     'escreva((1, 2) == (1, 2))',
@@ -6401,10 +6456,11 @@ describe('Interpretador', () => {
                     '}',
                     'escreva(d.itens())',
                     'escreva(d.itens()[0][1])',
+                    'escreva(d.itens()[0].tamanho(), tipo de d.itens()[0])',
                 ]);
 
                 expect(retornoInterpretador.erros).toHaveLength(0);
-                expect(_saidas).toEqual(['("x", "um")', 'x um', '[("x", "um")]', 'um']);
+                expect(_saidas).toEqual(['("x", "um")', 'x um', '[("x", "um")]', 'um', '2 tupla']);
             });
         });
 
@@ -10749,7 +10805,7 @@ describe('Interpretador - casos adicionais', () => {
         [['var d = {"a": 1}', 'd.b = 2', 'escreva(d)'], ['{"a":1,"b":2}']],
         [['funcao f() { retorna [1, 2] }', 'escreva(f()[0])'], ['1']],
         [['var v = [1, 2, 3]', 'escreva(v[1:])', 'escreva(v[:2])', 'var s = "abcd"', 'escreva(s[1:3])'], ['[2, 3]', '[1, 2]', 'bc']],
-        [['var t = [(1, 2, 3)]', 'escreva(t[0:2])'], ['[1, 2]']],
+        [['var t = [(1, 2, 3)]', 'escreva(t[0:2])'], ['(1, 2)']],
         [['var i = 0', 'fazer { i = i + 1; se i == 2 { continua } } enquanto i < 3', 'escreva(i)'], ['3']],
         [['funcao f() { enquanto verdadeiro { retorna 5 } }', 'escreva(f())'], ['5']],
         [['funcao f() { fazer { retorna 5 } enquanto verdadeiro }', 'escreva(f())'], ['5']],
@@ -10773,8 +10829,8 @@ describe('Interpretador - casos adicionais', () => {
     });
 
     it.each([
-        [['var t = [(1, 2, 3)]', 'escreva(t[1.5])'], 'Somente inteiros podem ser usados para indexar um vetor.'],
-        [['var t = [(1, 2, 3)]', 'escreva(t[7])'], 'Índice do vetor fora do intervalo.'],
+        [['var t = [(1, 2, 3)]', 'escreva(t[1.5])'], 'Somente inteiros podem ser usados para indexar uma tupla.'],
+        [['var t = [(1, 2, 3)]', 'escreva(t[7])'], 'Índice da tupla fora de intervalo.'],
         [['var n = 5', 'escreva(n.inexistente())'], "Método de primitiva 'inexistente' não existe para o tipo número."],
         [['var s = "abc"', 'escreva(s.inexistente())'], "Método de primitiva 'inexistente' não existe para o tipo texto."],
         [['var v = [1]', 'escreva(v.inexistente())'], "Método de primitiva 'inexistente' não existe para o tipo número[]."],
