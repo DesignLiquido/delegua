@@ -873,7 +873,7 @@ describe('Biblioteca Global', () => {
             const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
 
             interpretador.funcaoDeRetorno = (saida: any) => {
-                expect(saida).toEqual('[\'verdadeiro\', verdadeiro, \'verdadeiro\']');
+                expect(saida).toEqual('["verdadeiro", verdadeiro, "verdadeiro"]');
             };
 
             const retornoInterpretador = await interpretador.interpretar(retornoAvaliadorSintatico.declaracoes);

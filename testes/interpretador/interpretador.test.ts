@@ -1633,7 +1633,7 @@ describe('Interpretador', () => {
                     );
 
                     expect(retornoInterpretador.erros).toHaveLength(0);
-                    expect(_saidas).toEqual(['[2, 3]', "[1, 'a', 'b', 'c', 4, 5]"]);
+                    expect(_saidas).toEqual(['[2, 3]', '[1, "a", "b", "c", 4, 5]']);
                 });
 
                 it('concatenar() aceita vários vetores', async () => {
@@ -3224,7 +3224,7 @@ describe('Interpretador', () => {
 
                         expect(retornoInterpretador.erros).toHaveLength(0);
                         expect(_saidas).toHaveLength(1);
-                        expect(_saidas[0]).toBe("['tomate', 'tomate', 'tomate', 'tomate', 'tomate', 'tomate', 'tomate', 'tomate', 'tomate']");
+                        expect(_saidas[0]).toBe('["tomate", "tomate", "tomate", "tomate", "tomate", "tomate", "tomate", "tomate", "tomate"]');
                     });
 
                     it('para cada em carga dentro de função que monta vetor a partir de índice de parâmetro - issue 1225', async () => {
@@ -4240,7 +4240,7 @@ describe('Interpretador', () => {
                     const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
 
                     interpretador.funcaoDeRetorno = (saida: any) => {
-                        expect(saida).toEqual('[\'Olá\', \'mundo\']');
+                        expect(saida).toEqual('["Olá", "mundo"]');
                     };
 
                     const retornoInterpretador = await interpretador.interpretar(retornoAvaliadorSintatico.declaracoes);
@@ -4306,7 +4306,7 @@ describe('Interpretador', () => {
                     const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
 
                     interpretador.funcaoDeRetorno = (saida: any) => {
-                        expect(saida).toEqual('[\'maçã\', \'banana\', \'morango\']');
+                        expect(saida).toEqual('["maçã", "banana", "morango"]');
                     };
 
                     const retornoInterpretador = await interpretador.interpretar(retornoAvaliadorSintatico.declaracoes);
@@ -4706,7 +4706,7 @@ describe('Interpretador', () => {
 
                         expect(retornoInterpretador.erros).toHaveLength(0);
                         expect(_saidas).toHaveLength(5);
-                        expect(_saidas[0]).toEqual('[\'a\', \'b\', \'c\']');
+                        expect(_saidas[0]).toEqual('["a", "b", "c"]');
                         expect(_saidas[1]).toEqual('[1, 2, 3]');
                         expect(_saidas[2]).toEqual('[(\"a\", 1), (\"b\", 2), (\"c\", 3)]');
                         expect(_saidas[3]).toEqual('falso');
@@ -4816,7 +4816,7 @@ describe('Interpretador', () => {
 
                         expect(retornoInterpretador.erros).toHaveLength(0);
                         expect(_saidas).toHaveLength(1);
-                        expect(_saidas[0]).toEqual("['Ana', 'Joao', 'Beatriz']");
+                        expect(_saidas[0]).toEqual('["Ana", "Joao", "Beatriz"]');
                     });
 
                     it('função que retorna lista', async () => {
@@ -4934,7 +4934,7 @@ describe('Interpretador', () => {
 
                         expect(retornoInterpretador.erros).toHaveLength(0);
                         expect(_saidas).toHaveLength(1);
-                        expect(_saidas[0]).toBe("['a', 'b', 'c']");
+                        expect(_saidas[0]).toBe('["a", "b", "c"]');
                     });
                 });
             });
@@ -5422,7 +5422,7 @@ describe('Interpretador', () => {
 
                 expect(retornoInterpretador.erros).toHaveLength(0);
                 expect(_saidas.length).toBe(1);
-                expect(_saidas[0]).toBe("[1, '2', 'a']");
+                expect(_saidas[0]).toBe('[1, "2", "a"]');
             });
 
             it('Deve preservar os tipos dos dados em declarações múltiplas de variáveis', async () => {
@@ -5490,7 +5490,7 @@ describe('Interpretador', () => {
 
                     expect(retornoInterpretador.erros).toHaveLength(0);
                     expect(_saidas.length).toBe(1);
-                    expect(_saidas[0]).toBe("['Espada']");
+                    expect(_saidas[0]).toBe('["Espada"]');
                 });
             });
 
@@ -6524,8 +6524,8 @@ describe('Interpretador', () => {
 
                     expect(retornoInterpretador.erros).toHaveLength(0);
                     expect(_saidas).toEqual([
-                        "[3, 'positivo', 'elvis', 10, [5, 3], -5]",
-                        "[3, 'não positivo', 'elvis', -2, [-1, 3], 1]",
+                        '[3, "positivo", "elvis", 10, [5, 3], -5]',
+                        '[3, "não positivo", "elvis", -2, [-1, 3], 1]',
                     ]);
                 });
 
@@ -6732,6 +6732,31 @@ describe('Interpretador', () => {
                 expect(_saidas).toEqual(['x  ', '[x  ]', 'a b  ', '   1']);
             });
 
+            it('textos em vetores, tuplas e dicionários são escritos com aspas duplas (issue #1533)', async () => {
+                const retornoInterpretador = await executar([
+                    'escreva([1, "2", 3])',
+                    'escreva((1, "a"))',
+                    'var d = { "a": 1 }',
+                    'escreva(d.itens())',
+                    'escreva(d)',
+                    'escreva([["x"], ("y", 2)])',
+                    "escreva(['c', \"cd\"])",
+                    'var v = ["a", "b"]',
+                    'escreva("${v}")',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual([
+                    '[1, "2", 3]',
+                    '(1, "a")',
+                    '[("a", 1)]',
+                    '{"a":1}',
+                    '[["x"], ("y", 2)]',
+                    '[\'c\', "cd"]',
+                    '["a", "b"]',
+                ]);
+            });
+
             it('interpolação preserva as aspas dos valores', async () => {
                 const retornoInterpretador = await executar([
                     'var s = "a\\"b"',
@@ -6753,7 +6778,7 @@ describe('Interpretador', () => {
                     '{"a":1}',
                     '{"k":"x\\"y"}',
                     '{"k":"x\\"y"}',
-                    "['a', 'b']",
+                    '["a", "b"]',
                 ]);
             });
 
@@ -10117,7 +10142,7 @@ describe('Interpretador', () => {
                 const retornoInterpretador = await interpretador.interpretar(retornoAvaliadorSintatico.declaracoes);
                 expect(retornoInterpretador.erros).toHaveLength(0);
                 expect(_saidas).toHaveLength(1);
-                expect(_saidas[0]).toBe("['a', 'b']");
+                expect(_saidas[0]).toBe('["a", "b"]');
             });
         });
 
@@ -11502,7 +11527,7 @@ describe('Interpretador - casos adicionais', () => {
     it.each([
         [['var t = [(1, 2, 3)]', 'escreva(t[-1])', 'escreva(t[0])'], ['3', '1']],
         [['var t = (1, 2, 3)', 'escreva(t.paraVetor())'], ['[1, 2, 3]']],
-        [['var d = {"a": 1}', 'var f = d.chaves', 'escreva(f())'], ["['a']"]],
+        [['var d = {"a": 1}', 'var f = d.chaves', 'escreva(f())'], ['["a"]']],
         [['var d = {"a": 1}', 'escreva(d.a)', 'escreva(d.x)'], ['1', 'nulo']],
         [['var v = [1, 2]', 'var f = v.tamanho', 'escreva(f())'], ['2']],
         [['classe A { m() { retorna 1 } }', 'var a = A()', 'var f = a.m', 'escreva(f())'], ['1']],
