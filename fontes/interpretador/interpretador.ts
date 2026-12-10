@@ -2198,6 +2198,9 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
                 )
             );
         }
+
+        // Atribuição por índice usada como valor devolve o valor atribuído (issue #1500).
+        return this.resolverValor(valor);
     }
 
     /**

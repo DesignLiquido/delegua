@@ -3047,6 +3047,9 @@ export class InterpretadorBase implements InterpretadorInterface {
                 )
             );
         }
+
+        // Atribuição por índice usada como valor devolve o valor atribuído (issue #1500).
+        return this.resolverValor(valor);
     }
 
     async visitarExpressaoAcessoIndiceVariavel(expressao: AcessoIndiceVariavel): Promise<any> {

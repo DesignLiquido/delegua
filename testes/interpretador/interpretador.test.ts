@@ -11407,6 +11407,13 @@ describe('Interpretador - casos adicionais', () => {
         [['var v = [x * 2 para cada x em [1, 2, 3] se x > 1]', 'escreva(v)'], ['[4, 6]']],
         [['var a = 1', 'escreva("${a < 2} ${a == 1} ${a != 1} ${a >= 2} ${!verdadeiro}")'], ['verdadeiro verdadeiro falso falso falso']],
         [['var a = 6', 'escreva("${a & 3} ${a | 1} ${a ^ 2} ${a << 1} ${a >> 1}")'], ['2 7 4 12 3']],
+        // Issue #1500: atribuição usada como valor.
+        [['var x = 0', 'var a = 0', 'x = a = 7', 'escreva(x)', 'escreva(a)'], ['7', '7']],
+        [['var x = 0', 'var y = 0', 'var b = x = y = 2', 'escreva(b, x, y)'], ['2 2 2']],
+        [['var x = 0', 'var w = 1 + (x = 6)', 'escreva(w, x)'], ['7 6']],
+        [['var v = [1]', 'var w = v[0] = 9', 'escreva(w, v)'], ['9 [9]']],
+        [['var d = {"a": 1}', 'var w = d["a"] = 5', 'escreva(w)'], ['5']],
+        [['var x = 0', 'var v = [0]', 'x = v[0] = 3', 'escreva(x, v)'], ['3 [3]']],
         // Issue #1501: `**=`, alvo avaliado uma única vez, propriedades e elementos aninhados.
         [['var x = 2', 'x **= 3', 'escreva(x)'], ['8']],
         [

@@ -15,6 +15,11 @@ export class AtribuicaoPorIndice implements ConstrutoInterface {
      */
     simboloOperador?: SimboloInterface;
 
+    /**
+     * Uma atribuição usada como valor tem o tipo do valor atribuído (issue #1500).
+     */
+    tipo: string;
+
     constructor(
         hashArquivo: number,
         linha: number,
@@ -29,6 +34,7 @@ export class AtribuicaoPorIndice implements ConstrutoInterface {
         this.objeto = objeto;
         this.indice = indice;
         this.valor = valor;
+        this.tipo = valor?.tipo || 'qualquer';
         if (simboloOperador !== undefined) {
             this.simboloOperador = simboloOperador;
         }
