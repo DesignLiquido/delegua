@@ -5297,7 +5297,7 @@ describe('Interpretador', () => {
                         `var indexInicial = 0;`,
                         `var indexFinal = 0;`,
                         `var i = 0;`,
-                        `var filaEstatica = [];`,
+                        `var filaEstatica = [nulo, nulo, nulo, nulo];`,
                         `funcao enfileirar (valorEntrada) {`,
                         `    se (indexFinal == maximoDeElementos) {`,
                         `        escreva("Fila Cheia");`,
@@ -6395,6 +6395,7 @@ describe('Interpretador', () => {
                     'var v: inteiro[] = [1]',
                     'v = [2, 3]',
                     'v = []',
+                    'v = [0]',
                     'v[0] = 4',
                     'escreva(v)',
                     'var d: dicionario<inteiro, texto> = {}',
@@ -11385,7 +11386,7 @@ describe('Interpretador - casos adicionais', () => {
         ],
         [['classe A { }', 'escreva(tipo de A)', 'var a = A()', 'escreva(tipo de a)'], ['A', 'A']],
         [['escreva({"a": verdadeiro})'], ['{"a":"verdadeiro"}']],
-        [['var v = [1, 2]', 'v[-1] = 9', 'v[3] = 7', 'escreva(v)'], ['[1, 9, null, 7]']],
+        [['var v = [1, 2]', 'v[-1] = 9', 'escreva(v)'], ['[1, 9]']],
         [['var d = {"a": 1}', 'd.b = 2', 'escreva(d)'], ['{"a":1,"b":2}']],
         [['funcao f() { retorna [1, 2] }', 'escreva(f()[0])'], ['1']],
         [['var v = [1, 2, 3]', 'escreva(v[1:])', 'escreva(v[:2])', 'var s = "abcd"', 'escreva(s[1:3])'], ['[2, 3]', '[1, 2]', 'bc']],
@@ -11406,6 +11407,9 @@ describe('Interpretador - casos adicionais', () => {
         [['var v = [x * 2 para cada x em [1, 2, 3] se x > 1]', 'escreva(v)'], ['[4, 6]']],
         [['var a = 1', 'escreva("${a < 2} ${a == 1} ${a != 1} ${a >= 2} ${!verdadeiro}")'], ['verdadeiro verdadeiro falso falso falso']],
         [['var a = 6', 'escreva("${a & 3} ${a | 1} ${a ^ 2} ${a << 1} ${a >> 1}")'], ['2 7 4 12 3']],
+        // Issue #1502: índices negativos em atribuição composta e método direto num intervalo.
+        [['var u = [1, 2]', 'u[-1] += 5', 'escreva(u)', 'u[-2] -= 1', 'escreva(u)'], ['[1, 7]', '[0, 7]']],
+        [['var v = [1, 2, 3]', 'escreva(v[0:2].tamanho())', 'escreva(v[1:].inverter())'], ['2', '[3, 2]']],
         // Issue #1503: membros de dicionário são verificados só em execução.
         [['var d = {"f": funcao() { retorna 1 }}', 'escreva(d.f())', 'd.f()', 'var r = d.f()', 'escreva(r)'], ['1', '1']],
     ])('Executa %j', async (codigo: string[], saidasEsperadas: string[]) => {
@@ -11416,6 +11420,17 @@ describe('Interpretador - casos adicionais', () => {
 
     it.each([
         [['var t = [(1, 2, 3)]', 'escreva(t[1.5])'], 'Somente inteiros podem ser usados para indexar uma tupla.'],
+        // Issue #1502: escrita por índice segue as regras da leitura; limites de intervalo inteiros.
+        [['var v = [1, 2, 3, 4]', 'v[-5] = 1'], 'Índice do vetor fora do intervalo.'],
+        [['var w = [1, 2]', 'w[5] = 9'], 'Índice do vetor fora do intervalo.'],
+        [['var w = [1, 2]', 'w[2] = 9'], 'Índice do vetor fora do intervalo.'],
+        [['var v = []', 'v[0] = 1'], 'Índice do vetor fora do intervalo.'],
+        [['var u = [1, 2]', 'u[5] += 1'], 'Índice do vetor fora do intervalo.'],
+        [['var v = [1, 2]', 'v[0.5] = 3'], 'Somente inteiros podem ser usados para indexar um vetor.'],
+        [['var v = [1, 2]', 'v["a"] = 3'], 'Somente inteiros podem ser usados para indexar um vetor.'],
+        [['var v = [1, 2, 3]', 'escreva(v[0.5:2])'], 'Somente inteiros podem ser usados nos limites e no passo de um intervalo.'],
+        [['var v = [1, 2, 3]', 'escreva(v[0:3:1.5])'], 'Somente inteiros podem ser usados nos limites e no passo de um intervalo.'],
+        [['escreva("abc"[0.5:2])'], 'Somente inteiros podem ser usados nos limites e no passo de um intervalo.'],
         [['var t = [(1, 2, 3)]', 'escreva(t[7])'], 'Índice da tupla fora de intervalo.'],
         [['classe A { }', 'var a = A()', 'escreva(a.inexistente())'], "Método ou propriedade 'inexistente' não encontrado em 'A'."],
         [['var x = nulo', 'escreva(x.a)'], "Não é possível acessar a propriedade 'a' de um valor nulo."],

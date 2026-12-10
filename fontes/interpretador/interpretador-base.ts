@@ -324,6 +324,7 @@ export class InterpretadorBase implements InterpretadorInterface {
             case AcessoMetodo:
             case AcessoMetodoOuPropriedade:
             case AcessoIndiceVariavel:
+            case AcessoIntervaloVariavel:
             case Binario:
             case Dicionario:
             case Leia:
