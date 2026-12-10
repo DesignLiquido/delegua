@@ -2689,10 +2689,13 @@ export class AvaliadorSintatico
 
             const caminhos = [];
             let caminhoPadrao = null;
-            while (
-                !this.verificarSeSimboloAtualEIgualA(tiposDeSimbolos.CHAVE_DIREITA) &&
-                !this.estaNoFinal()
-            ) {
+            let escopoFechado = false;
+            while (!this.estaNoFinal()) {
+                if (this.verificarSeSimboloAtualEIgualA(tiposDeSimbolos.CHAVE_DIREITA)) {
+                    escopoFechado = true;
+                    break;
+                }
+
                 if (
                     this.simbolos[this.atual].tipo === tiposDeSimbolos.COMENTARIO ||
                     this.simbolos[this.atual].tipo === tiposDeSimbolos.LINHA_COMENTARIO
@@ -2725,7 +2728,8 @@ export class AvaliadorSintatico
                     } while (
                         !this.verificarTipoSimboloAtual(tiposDeSimbolos.CASO) &&
                         !this.verificarTipoSimboloAtual(tiposDeSimbolos.PADRAO) &&
-                        !this.verificarTipoSimboloAtual(tiposDeSimbolos.CHAVE_DIREITA)
+                        !this.verificarTipoSimboloAtual(tiposDeSimbolos.CHAVE_DIREITA) &&
+                        !this.estaNoFinal()
                     );
 
                     caminhos.push({
@@ -2747,19 +2751,37 @@ export class AvaliadorSintatico
                         "Esperado ':' após declaração do 'padrao'."
                     );
 
-                    const declaracoes: Declaracao[] = [];
+                    // Declarações como `var` podem devolver uma lista (issue #1504).
+                    let declaracoes: Declaracao[] = [];
                     do {
-                        declaracoes.push((await this.resolverDeclaracao()) as Declaracao);
+                        const retornoDeclaracao = await this.resolverDeclaracao();
+                        if (Array.isArray(retornoDeclaracao)) {
+                            declaracoes = declaracoes.concat(retornoDeclaracao);
+                        } else {
+                            declaracoes.push(retornoDeclaracao as Declaracao);
+                        }
                     } while (
                         !this.verificarTipoSimboloAtual(tiposDeSimbolos.CASO) &&
                         !this.verificarTipoSimboloAtual(tiposDeSimbolos.PADRAO) &&
-                        !this.verificarTipoSimboloAtual(tiposDeSimbolos.CHAVE_DIREITA)
+                        !this.verificarTipoSimboloAtual(tiposDeSimbolos.CHAVE_DIREITA) &&
+                        !this.estaNoFinal()
                     );
 
                     caminhoPadrao = {
                         declaracoes,
                     };
+                } else {
+                    // Qualquer outra coisa antes de um `caso` ou `padrao` é um erro.
+                    // Sem ele, o laço não avançava (issue #1504).
+                    throw this.erro(
+                        this.simbolos[this.atual],
+                        "Esperado 'caso' ou 'padrao' no escopo do 'escolha'."
+                    );
                 }
+            }
+
+            if (!escopoFechado) {
+                throw this.erro(this.simbolos[this.atual - 1], "Esperado '}' ao final do 'escolha'.");
             }
 
             return new Escolha(condicao, caminhos, caminhoPadrao as CaminhoEscolha);

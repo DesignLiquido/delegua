@@ -3412,6 +3412,8 @@ describe('Avaliador sintático - erros adicionais', () => {
         [['var v = [1]', 'escreva(-v + 1)'], 'Operação inválida: não é possível realizar operação + com expressão unária aplicada a vetor.'],
         [['1 = 2'], 'Tarefa de atribuição inválida'],
         [['escolha 1 { padrao: escreva(1) padrao: escreva(2) }'], "Você só pode ter um 'padrao' em cada declaração de 'escolha'."],
+        [['escolha (1) {', '    escreva("a")', '    caso 1:', '        escreva("b")', '}'], "Esperado 'caso' ou 'padrao' no escopo do 'escolha'."],
+        [['escolha (1) {', '    caso 1:', '        escreva("b")'], "Esperado '}' ao final do 'escolha'."],
         [['importar tudo como m de 5'], 'Esperado caminho do módulo como texto ou identificador em declaração de importação.'],
         [['var {a, b} 5'], 'Esperado igual ou seta esquerda após relação de propriedades da desestruturação.'],
         [['classe { }'], 'Esperado nome da classe.'],

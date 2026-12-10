@@ -2320,7 +2320,9 @@ export class InterpretadorBase implements InterpretadorInterface {
 
             for (const caminho of caminhos) {
                 for (const condicao of caminho.condicoes) {
-                    const condicaoAvaliada = await this.avaliar(condicao);
+                    // O valor de cada `caso` também é resolvido, para que variáveis
+                    // e constantes casem pelo valor (issue #1504).
+                    const condicaoAvaliada = this.resolverValor(await this.avaliar(condicao));
 
                     if (condicaoAvaliada === valorCondicaoEscolha) {
                         return await this.executarBloco(caminho.declaracoes);
