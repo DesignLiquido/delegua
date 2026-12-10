@@ -571,6 +571,21 @@ export class AvaliadorSintatico
      *     x--
      *     --x
      */
+    /**
+     * Elementos de tuplas não podem ser modificados, nem por atribuição composta
+     * (`t[0] += 5`) nem por incremento ou decremento (`t[0]++`) (issue #1501).
+     * @param {ConstrutoInterface} alvo O alvo da modificação.
+     * @param {SimboloInterface} operador O operador, para a posição do erro.
+     */
+    protected verificarElementoModificavel(alvo: ConstrutoInterface, operador: SimboloInterface): void {
+        if (alvo instanceof AcessoIndiceVariavel && alvo.entidadeChamada.tipo === 'tupla') {
+            throw this.erro(
+                operador,
+                'Não é possível modificar uma tupla. As tuplas são estruturas de dados imutáveis.'
+            );
+        }
+    }
+
     protected proximoSimboloEIncrementoOuDecrementoPosfixado(): boolean {
         const simboloAtual = this.simbolos[this.atual];
         const simboloAnterior = this.simbolos[this.atual - 1];
@@ -1517,6 +1532,7 @@ export class AvaliadorSintatico
                 if (this.proximoSimboloEIncrementoOuDecrementoPosfixado()) {
                     const simboloIncrementoDecremento: SimboloInterface =
                         this.avancarEDevolverAnterior();
+                    this.verificarElementoModificavel(expressaoAnterior, simboloIncrementoDecremento);
                     return new Unario(
                         this.hashArquivo,
                         simboloIncrementoDecremento,
@@ -2043,6 +2059,13 @@ export class AvaliadorSintatico
             ) {
                 this.verificarOperandoNegacao(operador, direito);
             }
+
+            if (
+                operador.tipo === tiposDeSimbolos.INCREMENTAR ||
+                operador.tipo === tiposDeSimbolos.DECREMENTAR
+            ) {
+                this.verificarElementoModificavel(direito, operador);
+            }
             return new Unario(this.hashArquivo, operador, direito, 'ANTES');
         }
 
@@ -2474,7 +2497,8 @@ export class AvaliadorSintatico
                 tiposDeSimbolos.MULTIPLICACAO_IGUAL,
                 tiposDeSimbolos.DIVISAO_IGUAL,
                 tiposDeSimbolos.DIVISAO_INTEIRA_IGUAL,
-                tiposDeSimbolos.MODULO_IGUAL
+                tiposDeSimbolos.MODULO_IGUAL,
+                tiposDeSimbolos.EXPONENCIACAO_IGUAL
             )
         ) {
             const operador = this.simbolos[this.atual - 1];
@@ -2491,11 +2515,25 @@ export class AvaliadorSintatico
             );
 
             if (expressao instanceof AcessoIndiceVariavel) {
-                return new Atribuir(
+                this.verificarElementoModificavel(expressao, operador);
+                if (Atribuir.alvoSuportaIndice(expressao.entidadeChamada)) {
+                    return new Atribuir(
+                        this.hashArquivo,
+                        expressao.entidadeChamada,
+                        operacao,
+                        expressao.indice,
+                        operador
+                    );
+                }
+
+                // Elemento de elemento (`d["a"][0] += 1`), de propriedade (`p.v[0] += 1`)
+                // ou de variável de outro tipo: atribuição por índice com operador (issue #1501).
+                return new AtribuicaoPorIndice(
                     this.hashArquivo,
+                    expressao.linha,
                     expressao.entidadeChamada,
-                    operacao,
                     expressao.indice,
+                    operacao,
                     operador
                 );
             }
@@ -5487,7 +5525,7 @@ export class AvaliadorSintatico
             // Erros internos (por exemplo, leitura de um símbolo além do fim da
             // lista) quando a entrada termina antes da hora viram erro de sintaxe (issue #1503).
             const erroFinal =
-                !(erro instanceof ErroAvaliadorSintatico) && this.atual >= this.simbolos.length
+                erro instanceof TypeError && this.atual >= this.simbolos.length
                     ? this.erroFimInesperado()
                     : erro;
             this.sincronizar(indiceInicioDeclaracao);

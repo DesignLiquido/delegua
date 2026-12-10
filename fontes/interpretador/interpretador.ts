@@ -1049,11 +1049,25 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
             this.avaliar(expressao.indice),
         ]);
 
-        const variavelObjeto: VariavelInterface = promises[0];
-        const indice = promises[1];
+        return this.lerElementoPorIndice(promises[0], promises[1], expressao);
+    }
 
-        const objeto = this.resolverValor(variavelObjeto);
-        let valorIndice = this.resolverValor(indice);
+    protected override usaLeituraUnicaDeElemento(): boolean {
+        // Dialetos que estendem este interpretador e têm a própria leitura por
+        // índice mantêm a avaliação anterior (issue #1501).
+        return (
+            this.visitarExpressaoAcessoIndiceVariavel ===
+            Interpretador.prototype.visitarExpressaoAcessoIndiceVariavel
+        );
+    }
+
+    protected override async lerElementoPorIndice(
+        objetoAvaliado: unknown,
+        indiceAvaliado: unknown,
+        expressao: AcessoIndiceVariavel
+    ): Promise<unknown> {
+        const objeto = this.resolverValor(objetoAvaliado);
+        let valorIndice = this.resolverValor(indiceAvaliado);
 
         if (Array.isArray(objeto)) {
             if (!Number.isInteger(valorIndice)) {
@@ -2093,11 +2107,7 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
     override async visitarExpressaoAtribuicaoPorIndice(
         expressao: AtribuicaoPorIndice
     ): Promise<any> {
-        const promises = await Promise.all([
-            this.avaliar(expressao.objeto),
-            this.avaliar(expressao.indice),
-            this.avaliar(expressao.valor),
-        ]);
+        const promises = await this.avaliarPartesAtribuicaoPorIndice(expressao);
 
         let objeto = promises[0];
         let indice = promises[1];

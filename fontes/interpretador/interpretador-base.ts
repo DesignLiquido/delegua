@@ -98,6 +98,7 @@ import { PilhaEscoposExecucao } from './pilha-escopos-execucao';
 import { ContinuarQuebra, obterQuebra, Quebra, RetornoQuebra, SustarQuebra } from '../quebras';
 import { PilhaEscoposExecucaoInterface } from '../interfaces/pilha-escopos-execucao-interface';
 import { inferirTipoVariavel } from '../inferenciador';
+import { Simbolo } from '../lexador/simbolo';
 import { nomeClasseDoValor, valorCompativelComTipoClasse } from './compatibilidade-classes';
 import { MetodoPrimitiva } from './estruturas/metodo-primitiva';
 import { ArgumentoInterface } from './argumento-interface';
@@ -793,7 +794,113 @@ export class InterpretadorBase implements InterpretadorInterface {
         }
     }
 
+    /**
+     * Se atribuições compostas e incrementos em elementos (`v[i] += x`, `v[i]++`)
+     * leem o elemento por `lerElementoPorIndice`, avaliando o objeto e o índice uma
+     * única vez (issue #1501). Interpretadores que têm a própria leitura por índice
+     * (`visitarExpressaoAcessoIndiceVariavel`) mantêm a avaliação anterior.
+     * @returns {boolean} Se a leitura única está disponível.
+     */
+    protected usaLeituraUnicaDeElemento(): boolean {
+        return false;
+    }
+
+    /**
+     * Incremento ou decremento de elemento (`v[i]++`): o objeto e o índice são
+     * avaliados uma única vez, para a leitura e para a escrita (issue #1501).
+     * Elementos de tuplas não podem ser modificados.
+     */
+    protected async incrementarOuDecrementarElemento(
+        expressao: Unario,
+        acesso: AcessoIndiceVariavel
+    ): Promise<unknown> {
+        const objetoAvaliado = await this.avaliar(acesso.entidadeChamada);
+        const indice = this.resolverValor(await this.avaliar(acesso.indice));
+        const objeto = this.resolverValor(objetoAvaliado);
+        if (ehTupla(objeto)) {
+            throw new ErroEmTempoDeExecucao(
+                expressao.operador,
+                'Não é possível modificar uma tupla. As tuplas são estruturas de dados imutáveis.',
+                expressao.linha
+            );
+        }
+
+        const valorAtual = this.resolverValor(await this.lerElementoPorIndice(objetoAvaliado, indice, acesso));
+        const novoValor = this.calcularIncrementoOuDecremento(expressao, valorAtual);
+
+        let indiceEscrita = indice;
+        if (Array.isArray(objeto) && typeof indice === 'number' && indice < 0) {
+            indiceEscrita = indice + objeto.length;
+        }
+
+        if (objeto !== null && typeof objeto === 'object') {
+            objeto[indiceEscrita] = novoValor;
+        }
+
+        return expressao.incidenciaOperador === 'ANTES' ? novoValor : valorAtual;
+    }
+
+    /**
+     * Incremento ou decremento de propriedade (`p.n++`): o novo valor é gravado
+     * na propriedade (issue #1501).
+     */
+    protected async incrementarOuDecrementarPropriedade(
+        expressao: Unario,
+        objetoConstruto: ConstrutoInterface,
+        simboloPropriedade: SimboloInterface
+    ): Promise<unknown> {
+        const valorAtual = this.resolverValor(await this.avaliar(expressao.operando));
+        const novoValor = this.calcularIncrementoOuDecremento(expressao, valorAtual);
+        const objeto = this.resolverValor(await this.avaliar(objetoConstruto));
+        await this.definirPropriedadeObjeto(objeto, simboloPropriedade, novoValor);
+        return expressao.incidenciaOperador === 'ANTES' ? novoValor : valorAtual;
+    }
+
+    /**
+     * Calcula o valor incrementado ou decrementado, com as verificações de nulo e de texto.
+     */
+    protected calcularIncrementoOuDecremento(expressao: Unario, valor: number): number {
+        this.verificarOperandoNuloUnario(expressao, valor);
+        if (typeof valor === 'string') {
+            throw new ErroEmTempoDeExecucao(
+                expressao.operador,
+                `Operador '${expressao.operador.lexema}' não pode ser aplicado a um texto.`,
+                expressao.linha
+            );
+        }
+
+        return expressao.operador.tipo === tiposDeSimbolos.INCREMENTAR ? valor + 1 : valor - 1;
+    }
+
     visitarExpressaoUnaria(expressao: Unario): any {
+        if (
+            expressao.operador.tipo === tiposDeSimbolos.INCREMENTAR ||
+            expressao.operador.tipo === tiposDeSimbolos.DECREMENTAR
+        ) {
+            const operando = expressao.operando;
+            if (operando instanceof AcessoIndiceVariavel && this.usaLeituraUnicaDeElemento()) {
+                return this.incrementarOuDecrementarElemento(expressao, operando);
+            }
+
+            if (operando instanceof AcessoMetodoOuPropriedade) {
+                return this.incrementarOuDecrementarPropriedade(expressao, operando.objeto, operando.simbolo);
+            }
+
+            if (operando instanceof AcessoPropriedade) {
+                return this.incrementarOuDecrementarPropriedade(
+                    expressao,
+                    operando.objeto,
+                    new Simbolo(
+                        tiposDeSimbolos.IDENTIFICADOR,
+                        operando.nomePropriedade,
+                        null,
+                        operando.linha,
+                        operando.hashArquivo
+                    )
+                );
+            }
+        }
+
         return encadear(this.avaliar(expressao.operando), (operando) => {
             let valor: any = this.resolverValor(operando);
 
@@ -1062,6 +1169,7 @@ export class InterpretadorBase implements InterpretadorInterface {
             case tiposDeSimbolos.MODULO:
             case tiposDeSimbolos.MODULO_IGUAL:
             case tiposDeSimbolos.EXPONENCIACAO:
+            case tiposDeSimbolos.EXPONENCIACAO_IGUAL:
                 break;
             // Comparações de ordem com nulo também são erros (issue #1506).
             case tiposDeSimbolos.MAIOR:
@@ -1140,6 +1248,7 @@ export class InterpretadorBase implements InterpretadorInterface {
 
         switch (expressao.operador.tipo) {
             case tiposDeSimbolos.EXPONENCIACAO:
+            case tiposDeSimbolos.EXPONENCIACAO_IGUAL:
                 this.verificarOperandosNumeros(expressao.operador, esquerda, direita);
                 // Auto-promove para BigInt se qualquer operando for BigInt
                 if (typeof valorEsquerdo === 'bigint' || typeof valorDireito === 'bigint') {
@@ -1865,7 +1974,37 @@ export class InterpretadorBase implements InterpretadorInterface {
      * @param expressao A expressão.
      * @returns O valor atribuído.
      */
+    /**
+     * Atribuição composta em elemento de variável (`v[i] += x`), com o objeto e o
+     * índice avaliados uma única vez (issue #1501).
+     */
+    protected async atribuirCompostoEmElemento(
+        expressao: Atribuir,
+        alvo: Variavel,
+        operacao: Binario
+    ): Promise<unknown> {
+        const acesso = operacao.esquerda as AcessoIndiceVariavel;
+        const objeto = await this.avaliar(acesso.entidadeChamada);
+        const indice = this.resolverValor(await this.avaliar(acesso.indice));
+        const valor = await this.operarCompostoSobreElemento(operacao, acesso, objeto, indice);
+        this.atribuirVariavel(alvo, valor, indice);
+        return valor;
+    }
+
     visitarExpressaoDeAtribuicao(expressao: Atribuir): any {
+        // Atribuição composta em elemento (`v[p()] += 10`): o índice é avaliado
+        // uma única vez, para a leitura e para a escrita (issue #1501).
+        if (
+            this.usaLeituraUnicaDeElemento() &&
+            expressao.simboloOperador &&
+            expressao.indice &&
+            expressao.alvo instanceof Variavel &&
+            expressao.valor instanceof Binario &&
+            expressao.valor.esquerda instanceof AcessoIndiceVariavel
+        ) {
+            return this.atribuirCompostoEmElemento(expressao, expressao.alvo, expressao.valor);
+        }
+
         return encadear(this.avaliar(expressao.valor), (valorBruto) => {
             let valor = valorBruto;
             if (valor && valor.hasOwnProperty('valorRetornado')) {
@@ -1916,7 +2055,8 @@ export class InterpretadorBase implements InterpretadorInterface {
                                         [tiposDeSimbolos.MENOS_IGUAL,
                                          tiposDeSimbolos.MULTIPLICACAO_IGUAL,
                                          tiposDeSimbolos.DIVISAO_IGUAL,
-                                         tiposDeSimbolos.MODULO_IGUAL]
+                                         tiposDeSimbolos.MODULO_IGUAL,
+                                         tiposDeSimbolos.EXPONENCIACAO_IGUAL]
                                         .includes(expressao.simboloOperador.tipo)
                                     ) {
                                         throw new ErroEmTempoDeExecucao(
@@ -2801,12 +2941,60 @@ export class InterpretadorBase implements InterpretadorInterface {
         return new ErroEmTempoDeExecucao(expressao.objeto.simbolo, mensagemErro, expressao.linha);
     }
 
-    async visitarExpressaoAtribuicaoPorIndice(expressao: AtribuicaoPorIndice): Promise<any> {
-        const promises = await Promise.all([
+    /**
+     * Avalia o objeto, o índice e o valor de uma atribuição por índice. Em
+     * atribuições compostas (`d["a"][0] += 1`), o objeto e o índice são avaliados
+     * uma única vez, e o valor é a operação sobre o elemento atual (issue #1501).
+     * @param {AtribuicaoPorIndice} expressao A atribuição.
+     * @returns O objeto, o índice e o valor.
+     */
+    protected async avaliarPartesAtribuicaoPorIndice(expressao: AtribuicaoPorIndice) {
+        if (
+            expressao.simboloOperador &&
+            expressao.valor instanceof Binario &&
+            expressao.valor.esquerda instanceof AcessoIndiceVariavel
+        ) {
+            const objeto = await this.avaliar(expressao.objeto);
+            const indice = await this.avaliar(expressao.indice);
+            const valor = await this.operarCompostoSobreElemento(
+                expressao.valor,
+                expressao.valor.esquerda,
+                objeto,
+                this.resolverValor(indice)
+            );
+            return [objeto, indice, valor];
+        }
+
+        return await Promise.all([
             this.avaliar(expressao.objeto),
             this.avaliar(expressao.indice),
             this.avaliar(expressao.valor),
         ]);
+    }
+
+    /**
+     * Calcula o novo valor de um elemento em atribuição composta (`v[i] += x`):
+     * lê o elemento atual pelo objeto e pelo índice já avaliados, avalia o lado
+     * direito e aplica o operador (issue #1501).
+     * @param {Binario} operacao A operação, cujo lado esquerdo é o elemento.
+     * @param {AcessoIndiceVariavel} acesso O acesso ao elemento, para posições de erro.
+     * @param {unknown} objeto O objeto, já avaliado.
+     * @param {unknown} indice O índice, já resolvido.
+     * @returns O novo valor do elemento, resolvido.
+     */
+    protected async operarCompostoSobreElemento(
+        operacao: Binario,
+        acesso: AcessoIndiceVariavel,
+        objeto: unknown,
+        indice: unknown
+    ): Promise<unknown> {
+        const atual = await this.lerElementoPorIndice(objeto, indice, acesso);
+        const direita = await this.avaliar(operacao.direita);
+        return this.resolverValor(await this.operarBinario(operacao, atual, direita));
+    }
+
+    async visitarExpressaoAtribuicaoPorIndice(expressao: AtribuicaoPorIndice): Promise<any> {
+        const promises = await this.avaliarPartesAtribuicaoPorIndice(expressao);
 
         let objeto = promises[0];
         let indice = promises[1];
@@ -2867,11 +3055,25 @@ export class InterpretadorBase implements InterpretadorInterface {
             this.avaliar(expressao.indice),
         ]);
 
-        const variavelObjeto: VariavelInterface = promises[0];
-        const indice = promises[1];
+        return this.lerElementoPorIndice(promises[0], promises[1], expressao);
+    }
 
-        const objeto = this.resolverValor(variavelObjeto);
-        let valorIndice = this.resolverValor(indice);
+    /**
+     * Lê o elemento de um objeto já avaliado (vetor, dicionário, tupla, texto etc.)
+     * pelo índice já avaliado. Separado da visita para que atribuições compostas e
+     * incrementos avaliem o alvo e o índice uma única vez (issue #1501).
+     * @param {unknown} objetoAvaliado O objeto, já avaliado.
+     * @param {unknown} indiceAvaliado O índice, já avaliado.
+     * @param {AcessoIndiceVariavel} expressao O acesso, para posições de erro.
+     * @returns O elemento.
+     */
+    protected async lerElementoPorIndice(
+        objetoAvaliado: unknown,
+        indiceAvaliado: unknown,
+        expressao: AcessoIndiceVariavel
+    ): Promise<unknown> {
+        const objeto = this.resolverValor(objetoAvaliado);
+        let valorIndice = this.resolverValor(indiceAvaliado);
 
         if (Array.isArray(objeto)) {
             if (!Number.isInteger(valorIndice)) {

@@ -1,4 +1,4 @@
-import { VisitanteComumInterface } from '../interfaces';
+import { SimboloInterface, VisitanteComumInterface } from '../interfaces';
 import { ConstrutoInterface } from '../interfaces/construtos/construto-interface';
 
 export class AtribuicaoPorIndice implements ConstrutoInterface {
@@ -9,12 +9,19 @@ export class AtribuicaoPorIndice implements ConstrutoInterface {
     valor: ConstrutoInterface;
     indice: ConstrutoInterface;
 
+    /**
+     * Em atribuições compostas (`d["a"][0] += 1`), o operador. Nesse caso, `valor`
+     * é um `Binario` cujo lado esquerdo é o próprio elemento (issue #1501).
+     */
+    simboloOperador?: SimboloInterface;
+
     constructor(
         hashArquivo: number,
         linha: number,
         objeto: ConstrutoInterface,
         indice: ConstrutoInterface,
-        valor: ConstrutoInterface
+        valor: ConstrutoInterface,
+        simboloOperador?: SimboloInterface
     ) {
         this.linha = linha;
         this.hashArquivo = hashArquivo;
@@ -22,6 +29,9 @@ export class AtribuicaoPorIndice implements ConstrutoInterface {
         this.objeto = objeto;
         this.indice = indice;
         this.valor = valor;
+        if (simboloOperador !== undefined) {
+            this.simboloOperador = simboloOperador;
+        }
     }
 
     async aceitar(visitante: VisitanteComumInterface): Promise<any> {

@@ -79,6 +79,7 @@ const OPERADORES_COMPOSTOS: { [tipo: string]: { tipo: string; lexema: string } }
     [tiposDeSimbolos.DIVISAO_IGUAL]: { tipo: tiposDeSimbolos.DIVISAO, lexema: '/' },
     [tiposDeSimbolos.DIVISAO_INTEIRA_IGUAL]: { tipo: tiposDeSimbolos.DIVISAO_INTEIRA, lexema: '\\' },
     [tiposDeSimbolos.MODULO_IGUAL]: { tipo: tiposDeSimbolos.MODULO, lexema: '%' },
+    [tiposDeSimbolos.EXPONENCIACAO_IGUAL]: { tipo: tiposDeSimbolos.EXPONENCIACAO, lexema: '**' },
 };
 
 /**

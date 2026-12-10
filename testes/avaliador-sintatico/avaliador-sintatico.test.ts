@@ -3414,6 +3414,10 @@ describe('Avaliador sintático - erros adicionais', () => {
         [['escolha 1 { padrao: escreva(1) padrao: escreva(2) }'], "Você só pode ter um 'padrao' em cada declaração de 'escolha'."],
         [['escolha (1) {', '    escreva("a")', '    caso 1:', '        escreva("b")', '}'], "Esperado 'caso' ou 'padrao' no escopo do 'escolha'."],
         [['escolha (1) {', '    caso 1:', '        escreva("b")'], "Esperado '}' ao final do 'escolha'."],
+        // Issue #1501: elementos de tuplas não podem ser modificados.
+        [['var t = (1, 2)', 't[0] += 5'], 'Não é possível modificar uma tupla. As tuplas são estruturas de dados imutáveis.'],
+        [['var t = (1, 2)', 't[0]++'], 'Não é possível modificar uma tupla. As tuplas são estruturas de dados imutáveis.'],
+        [['var t = (1, 2)', '--t[1]'], 'Não é possível modificar uma tupla. As tuplas são estruturas de dados imutáveis.'],
         // Issue #1503: primitiva inexistente em qualquer posição, e entrada truncada.
         [['var n = 5', 'escreva(n.inexistente())'], "Primitiva 'inexistente' não existe."],
         [['var s = "abc"', 'escreva(s.inexistente())'], "Primitiva 'inexistente' não existe."],
