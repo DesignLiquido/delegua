@@ -6476,6 +6476,135 @@ describe('Interpretador', () => {
                 expect(retornoAvaliadorSintatico.erros).toHaveLength(0);
             });
 
+            describe('Valor padrão que usa parâmetros anteriores (issue #1530)', () => {
+                it('valor padrão recebe o argumento de um parâmetro anterior', async () => {
+                    const retornoInterpretador = await executar([
+                        'funcao g(a, b = a) { retorna b }',
+                        'escreva(g(3))',
+                        'escreva(g(3, 4))',
+                        'escreva(g("x"))',
+                    ]);
+
+                    expect(retornoInterpretador.erros).toHaveLength(0);
+                    expect(_saidas).toEqual(['3', '4', 'x']);
+                });
+
+                it('valores padrão encadeados', async () => {
+                    const retornoInterpretador = await executar([
+                        'funcao f(a, b = a, c = b) { retorna [a, b, c] }',
+                        'escreva(f(2))',
+                        'escreva(f(2, 10))',
+                    ]);
+
+                    expect(retornoInterpretador.erros).toHaveLength(0);
+                    expect(_saidas).toEqual(['[2, 2, 2]', '[2, 10, 10]']);
+                });
+
+                it('valor padrão pode ser uma expressão com parâmetros anteriores', async () => {
+                    const retornoInterpretador = await executar([
+                        'funcao f(a, b = a * 2, c = a + b) { retorna [a, b, c] }',
+                        'escreva(f(2))',
+                        'escreva(f(2, 10))',
+                    ]);
+
+                    expect(retornoInterpretador.erros).toHaveLength(0);
+                    expect(_saidas).toEqual(['[2, 4, 6]', '[2, 10, 12]']);
+                });
+
+                it('valor padrão pode ser qualquer expressão', async () => {
+                    const retornoInterpretador = await executar([
+                        'funcao dobro(x) { retorna x * 2 }',
+                        'funcao f(a, b = 2 + 1, c = a > 0 ? "positivo" : "não positivo", d = nulo ?: "elvis", e_ = dobro(a), g = [a, b], h = -a) {',
+                        '  retorna [b, c, d, e_, g, h]',
+                        '}',
+                        'escreva(f(5))',
+                        'escreva(f(-1))',
+                    ]);
+
+                    expect(retornoInterpretador.erros).toHaveLength(0);
+                    expect(_saidas).toEqual([
+                        "[3, 'positivo', 'elvis', 10, [5, 3], -5]",
+                        "[3, 'não positivo', 'elvis', -2, [-1, 3], 1]",
+                    ]);
+                });
+
+                it('valor padrão como expressão em parâmetro com tipo', async () => {
+                    const retornoInterpretador = await executar([
+                        'funcao f(a: inteiro, b: inteiro = a * 2 + 1) { retorna b }',
+                        'escreva(f(3))',
+                        'funcao g(a: inteiro, b = a + 1: inteiro) { retorna b }',
+                        'escreva(g(3))',
+                    ]);
+
+                    expect(retornoInterpretador.erros).toHaveLength(0);
+                    expect(_saidas).toEqual(['7', '4']);
+                });
+
+                it('atribuição não é aceita como valor padrão', async () => {
+                    const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(
+                        lexador.mapear(['var x = 0', 'funcao f(a = x = 1) { retorna a }'], -1),
+                        -1
+                    );
+
+                    expect(retornoAvaliadorSintatico.erros.length).toBeGreaterThan(0);
+                });
+
+                it('valor padrão é avaliado a cada chamada', async () => {
+                    const retornoInterpretador = await executar([
+                        'funcao g(a, b = a) { retorna b }',
+                        'escreva(g(1), g(2))',
+                    ]);
+
+                    expect(retornoInterpretador.erros).toHaveLength(0);
+                    expect(_saidas).toEqual(['1 2']);
+                });
+
+                it('valor padrão enxerga o parâmetro anterior já convertido para seu tipo', async () => {
+                    const retornoInterpretador = await executar([
+                        'funcao g(a: inteiro, b = a) { retorna b }',
+                        'escreva(g(2.7))',
+                    ]);
+
+                    expect(retornoInterpretador.erros).toHaveLength(0);
+                    expect(_saidas).toEqual(['2']);
+                });
+
+                it('valor padrão continua enxergando variáveis de fora da função', async () => {
+                    const retornoInterpretador = await executar([
+                        'var k = 10',
+                        'funcao g(a, b = k) { retorna a + b }',
+                        'escreva(g(1))',
+                    ]);
+
+                    expect(retornoInterpretador.erros).toHaveLength(0);
+                    expect(_saidas).toEqual(['11']);
+                });
+
+                it('valor padrão em método de classe', async () => {
+                    const retornoInterpretador = await executar([
+                        'classe C {',
+                        '  m(a, b = a) { retorna b }',
+                        '}',
+                        'escreva(C().m(5))',
+                    ]);
+
+                    expect(retornoInterpretador.erros).toHaveLength(0);
+                    expect(_saidas).toEqual(['5']);
+                });
+
+                it('parâmetros usados no valor padrão não alteram variáveis de fora', async () => {
+                    const retornoInterpretador = await executar([
+                        'var a = "fora"',
+                        'funcao g(a, b = a) { retorna b }',
+                        'escreva(g(3))',
+                        'escreva(a)',
+                    ]);
+
+                    expect(retornoInterpretador.erros).toHaveLength(0);
+                    expect(_saidas).toEqual(['3', 'fora']);
+                });
+            });
+
             it('função anônima recursiva', async () => {
                 const retornoInterpretador = await executar([
                     'var fat = funcao(n) { se (n <= 1) { retorna 1 } retorna n * fat(n - 1) }',

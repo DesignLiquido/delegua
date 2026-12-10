@@ -4604,9 +4604,10 @@ export class AvaliadorSintatico
                 'Esperado nome do parâmetro.'
             );
 
+            // O valor padrão pode ser qualquer expressão, exceto atribuição (issue #1530).
             if (this.verificarSeSimboloAtualEIgualA(tiposDeSimbolos.IGUAL)) {
                 try {
-                    const valorPadrao = await this.primario();
+                    const valorPadrao = await this.seTernario();
                     parametro.valorPadrao = valorPadrao;
                 } catch (erro) {
                     throw this.erro(
@@ -4622,8 +4623,11 @@ export class AvaliadorSintatico
                 this.avancarEDevolverAnterior();
             }
 
-            if (this.verificarSeSimboloAtualEIgualA(tiposDeSimbolos.IGUAL)) {
-                const valorPadrao = await this.primario();
+            if (
+                parametro.valorPadrao === undefined &&
+                this.verificarSeSimboloAtualEIgualA(tiposDeSimbolos.IGUAL)
+            ) {
+                const valorPadrao = await this.seTernario();
                 parametro.valorPadrao = valorPadrao;
             }
 

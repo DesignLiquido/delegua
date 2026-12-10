@@ -234,6 +234,37 @@ export class DeleguaFuncao extends Chamavel {
         return tipo !== undefined && (tiposVerificaveisEmExecucao.includes(tipo) || ehTipoComposto(tipo));
     }
 
+    /**
+     * Avalia o valor padrão de um parâmetro. Os parâmetros anteriores, já resolvidos
+     * em `ambiente`, ficam visíveis durante a avaliação, de modo que `funcao g(a, b = a)`
+     * funciona (issue #1530).
+     * @param visitante O interpretador.
+     * @param parametro O parâmetro cujo valor padrão é avaliado.
+     * @param ambiente O espaço de memória com os parâmetros já resolvidos.
+     * @returns O valor padrão avaliado.
+     */
+    protected async avaliarValorPadrao(
+        visitante: InterpretadorInterface,
+        parametro: ParametroInterface,
+        ambiente: EspacoMemoria
+    ): Promise<any> {
+        const pilha = visitante.pilhaEscoposExecucao;
+        pilha.empilhar({
+            declaracoes: [],
+            declaracaoAtual: 0,
+            espacoMemoria: ambiente,
+            finalizado: false,
+            tipo: 'outro',
+            emLacoRepeticao: false,
+        });
+
+        try {
+            return await visitante.avaliar(parametro.valorPadrao);
+        } finally {
+            pilha.removerUltimo();
+        }
+    }
+
     protected async resolverAmbiente(
         visitante: InterpretadorInterface,
         argumentos: Array<ArgumentoInterface>
@@ -272,7 +303,7 @@ export class DeleguaFuncao extends Chamavel {
                 ) {
                     valorFinal = valorExtraido;
                 } else if (parametro.valorPadrao) {
-                    valorFinal = await visitante.avaliar(parametro.valorPadrao);
+                    valorFinal = await this.avaliarValorPadrao(visitante, parametro, ambiente);
                 } else {
                     valorFinal = null;
                 }
