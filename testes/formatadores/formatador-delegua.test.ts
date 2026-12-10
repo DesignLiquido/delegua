@@ -987,6 +987,15 @@ describe('Formatadores > Delégua', () => {
         expect(resultado).toContain("\\=");
     });
     
+    it('Operador **= (issue #1501)', async () => {
+        const resultadoLexador = lexador.mapear(['var x = 2', 'x **= 3'], -1);
+
+        const resultadoAvaliacaoSintatica = await avaliadorSintatico.analisar(resultadoLexador, -1);
+        const resultado = formatador.formatar(resultadoAvaliacaoSintatica.declaracoes);
+
+        expect(resultado).toContain('x **= 3');
+    });
+
     it('Operador em (in)', async () => {
         const resultadoLexador = lexador.mapear([
             "var x = [1, 2, 3]",

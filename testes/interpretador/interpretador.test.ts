@@ -11407,6 +11407,27 @@ describe('Interpretador - casos adicionais', () => {
         [['var v = [x * 2 para cada x em [1, 2, 3] se x > 1]', 'escreva(v)'], ['[4, 6]']],
         [['var a = 1', 'escreva("${a < 2} ${a == 1} ${a != 1} ${a >= 2} ${!verdadeiro}")'], ['verdadeiro verdadeiro falso falso falso']],
         [['var a = 6', 'escreva("${a & 3} ${a | 1} ${a ^ 2} ${a << 1} ${a >> 1}")'], ['2 7 4 12 3']],
+        // Issue #1501: `**=`, alvo avaliado uma única vez, propriedades e elementos aninhados.
+        [['var x = 2', 'x **= 3', 'escreva(x)'], ['8']],
+        [
+            ['var v = [1, 2]', 'var i = 0', 'funcao p(): inteiro { i = i + 1 retorna i }', 'v[p()] += 10', 'escreva(v)', 'escreva(i)'],
+            ['[1, 12]', '1'],
+        ],
+        [
+            ['var v = [1, 2, 10]', 'var i = 0', 'funcao p(): inteiro { i = i + 1 retorna i }', 'v[p()]++', 'escreva(v)', 'escreva(i)'],
+            ['[1, 3, 10]', '1'],
+        ],
+        [
+            ['var v = [1, 2, 10]', 'var i = 0', 'funcao p(): inteiro { i = i + 1 retorna i }', 'escreva(--v[p()])', 'escreva(v)', 'escreva(i)'],
+            ['1', '[1, 1, 10]', '1'],
+        ],
+        [
+            ['classe P { n: inteiro }', 'var p = P()', 'p.n = 5', 'p.n++', '++p.n', 'escreva(p.n)', 'var g = --p.n', 'escreva(g, p.n)', 'p.n **= 2', 'escreva(p.n)'],
+            ['7', '6 6', '36'],
+        ],
+        [['var d = {"a": [1]}', 'd["a"][0] += 1', 'escreva(d)'], ['{"a":[2]}']],
+        [['var m = [[1, 2], [3, 4]]', 'm[1][0] *= 5', 'm[-1][-1] -= 1', 'escreva(m)'], ['[[1, 2], [15, 3]]']],
+        [['classe P { v: vetor }', 'var p = P()', 'p.v = [1, 2]', 'p.v[0] += 1', 'p.v[1]++', 'escreva(p.v)'], ['[2, 3]']],
         // Issue #1502: índices negativos em atribuição composta e método direto num intervalo.
         [['var u = [1, 2]', 'u[-1] += 5', 'escreva(u)', 'u[-2] -= 1', 'escreva(u)'], ['[1, 7]', '[0, 7]']],
         [['var v = [1, 2, 3]', 'escreva(v[0:2].tamanho())', 'escreva(v[1:].inverter())'], ['2', '[3, 2]']],

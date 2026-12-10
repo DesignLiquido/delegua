@@ -461,6 +461,7 @@ export class FormatadorDelegua implements VisitanteDeleguaInterface {
                 tiposDeSimbolos.DIVISAO_IGUAL,
                 tiposDeSimbolos.DIVISAO_INTEIRA_IGUAL,
                 tiposDeSimbolos.MODULO_IGUAL,
+                tiposDeSimbolos.EXPONENCIACAO_IGUAL,
             ].includes(expressao.valor.operador.tipo)
         ) {
             this.visitarExpressaoBinaria(expressao.valor);
@@ -785,6 +786,9 @@ export class FormatadorDelegua implements VisitanteDeleguaInterface {
                 break;
             case tiposDeSimbolos.EXPONENCIACAO:
                 this.codigoFormatado += ` ** `;
+                break;
+            case tiposDeSimbolos.EXPONENCIACAO_IGUAL:
+                this.codigoFormatado += ` **= `;
                 break;
             case tiposDeSimbolos.IGUAL_IGUAL:
                 this.codigoFormatado += ` == `;

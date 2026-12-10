@@ -109,6 +109,15 @@ describe('Lexador', () => {
                 );
             });
 
+            it('Exponenciação Igual (issue #1501)', () => {
+                const resultado = lexador.mapear(["var valor = 5", "valor **= 2"], -1);
+
+                expect(resultado.simbolos).toHaveLength(7);
+                expect(resultado.simbolos[5]).toEqual(
+                    expect.objectContaining({ tipo: tiposDeSimbolos.EXPONENCIACAO_IGUAL, lexema: '**=' })
+                );
+            });
+
             it('Diferente Igual', () => {
                 const resultado = lexador.mapear(["1 != 2"], -1);
 

@@ -1136,6 +1136,7 @@ describe('Tradutor Delégua -> Elixir (divisão inteira, resto e atribuição co
         [['var x = 7', 'x -= 2 + 3'], 'x = x - (2 + 3)'],
         [['var x = 7', 'x %= 2'], 'x = Integer.mod(x, 2)'],
         [['var x = 7', 'x \\= 2'], 'x = Integer.floor_div(x, 2)'],
+        [['var x = 7', 'x **= 2'], 'x = x ** 2'],
         [['var v = [7]', 'v[0] += 2'], 'v = List.replace_at(v, 0, Enum.at(v, 0) + 2)'],
     ])('Traduz %j', async (codigo: string[], ...esperados: string[]) => {
         const retorno = await new AvaliadorSintatico().analisar(new Lexador().mapear(codigo, -1), -1);

@@ -455,7 +455,11 @@ export class Lexador extends LexadorBase {
                 this.avancar();
 
                 if (this.verificarEAvancar('*')) {
-                    this.adicionarSimbolo(tiposDeSimbolos.EXPONENCIACAO, '**');
+                    if (this.verificarEAvancar('=')) {
+                        this.adicionarSimbolo(tiposDeSimbolos.EXPONENCIACAO_IGUAL, '**=');
+                    } else {
+                        this.adicionarSimbolo(tiposDeSimbolos.EXPONENCIACAO, '**');
+                    }
                 } else if (this.verificarEAvancar('=')) {
                     this.adicionarSimbolo(
                         tiposDeSimbolos.MULTIPLICACAO_IGUAL,

@@ -28,16 +28,7 @@ export class Atribuir<TTipoSimbolo extends string = string> implements Construto
         this.valor = valor;
 
         if (indice !== undefined) {
-            const alvoComoVariavel = alvo as Variavel<TTipoSimbolo>;
-            const tipoAlvo = alvoComoVariavel?.tipo;
-            const alvoSuportaIndice =
-                alvo instanceof Variavel &&
-                (tipoAlvo === 'vetor' ||
-                    tipoAlvo === 'dicionário' ||
-                    tipoAlvo === 'qualquer' ||
-                    tipoAlvo?.endsWith('[]'));
-
-            if (!alvoSuportaIndice) {
+            if (!Atribuir.alvoSuportaIndice(alvo)) {
                 throw new Error(
                     '`indice` só pode ser informado quando o alvo for uma variável de vetor ou dicionário.'
                 );
@@ -49,6 +40,25 @@ export class Atribuir<TTipoSimbolo extends string = string> implements Construto
         if (simboloOperador !== undefined) {
             this.simboloOperador = simboloOperador;
         }
+    }
+
+    /**
+     * Se o alvo pode receber `indice`: uma variável de vetor, dicionário ou de tipo `qualquer`.
+     * @param {ConstrutoInterface} alvo O alvo da atribuição.
+     * @returns {boolean} Se o alvo suporta índice.
+     */
+    static alvoSuportaIndice(alvo: ConstrutoInterface): boolean {
+        if (!(alvo instanceof Variavel)) {
+            return false;
+        }
+
+        const tipoAlvo = alvo.tipo;
+        return (
+            tipoAlvo === 'vetor' ||
+            tipoAlvo === 'dicionário' ||
+            tipoAlvo === 'qualquer' ||
+            !!tipoAlvo?.endsWith('[]')
+        );
     }
 
     aceitar(visitante: VisitanteComumInterface): any {
