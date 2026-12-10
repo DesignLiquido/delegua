@@ -1,3 +1,4 @@
+import { paraTextoComMetodoDeClasse } from '../interpretador/texto-objeto';
 import { construtosDaTupla, ehTupla, elementosDaTupla } from '../interpretador/tuplas';
 import { ehDicionario } from '../interpretador/pares-dicionario';
 import { ErroEmTempoDeExecucao } from '../excecoes';
@@ -1471,6 +1472,11 @@ export async function texto(
     // Tuplas são convertidas com a mesma representação de `escreva` (issue #1510).
     if (ehTupla(valor)) {
         return Promise.resolve(interpretador.paraTexto(valor));
+    }
+
+    // Objetos de classes usam o `paraTexto()` da classe, se existir (issue #1509).
+    if (valor instanceof ObjetoDeleguaClasse) {
+        return await paraTextoComMetodoDeClasse(interpretador, valor);
     }
 
     return Promise.resolve(`${valor}`);
