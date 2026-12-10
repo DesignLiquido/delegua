@@ -559,7 +559,7 @@ describe('Interpretador (Calango)', () => {
 
                 expect(retornoInterpretador.erros).toHaveLength(0);
                 expect(_saidas).toHaveLength(2);
-                expect(_saidas[0]).toBe("Informe sua idade:");
+                expect(_saidas[0]).toBe("Informe sua idade: ");
                 expect(_saidas[1]).toBe("menor de idade");
             });
         });

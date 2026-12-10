@@ -162,7 +162,7 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
             return await super.avaliarArgumentosEscreva(argumentos);
         }
 
-        let formatoTexto = '';
+        const textos: string[] = [];
 
         for (const argumento of argumentos) {
             let resultadoAvaliacao = await this.avaliar(argumento);
@@ -175,15 +175,19 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
             }
 
             if (argumento instanceof Atribuir || argumento instanceof AtribuicaoPorIndice) {
-                formatoTexto += `${argumento.paraTexto()} `;
+                textos.push(argumento.paraTexto());
                 continue;
             }
 
+            // Objetos de classes são escritos pelo `paraTexto()` da classe, se
+            // existir (issue #1509).
             const valor = this.resolverValor(resultadoAvaliacao);
-            formatoTexto += `${this.paraTexto(valor)} `;
+            textos.push(await this.paraTextoComMetodoDeClasse(valor));
         }
 
-        return formatoTexto.replace(/\s+$/, '');
+        // Os argumentos são separados por um espaço. Espaços no fim do
+        // último argumento são preservados (issue #1509).
+        return textos.join(' ');
     }
 
     protected resolverReferenciaMontao(referenciaMontao: ReferenciaMontao) {
@@ -234,8 +238,52 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
         return objeto;
     }
 
-    private serializarSemEspacos(objeto: any): string {
-        return JSON.stringify(objeto).replace(/,\s+/g, ',').replace(/:\s+/g, ':');
+    private serializarSemEspacos(objeto: unknown, visitados: Set<unknown> = new Set()): string {
+        return this.serializarComTuplas(objeto, visitados, (texto) =>
+            texto.replace(/,\s+/g, ',').replace(/:\s+/g, ':')
+        );
+    }
+
+    /**
+     * Escreve uma tupla, qualquer que seja sua espécie (`TuplaN`, `Dupla`,
+     * `Trio` etc.). Textos são escritos entre aspas, como em `("a", 1)` (issue #1509).
+     * @param {Tupla} tupla A tupla.
+     * @param {Set<unknown>} visitados Estruturas já em escrita, para a guarda de recursão.
+     * @returns {string} A tupla como texto.
+     */
+    private paraTextoTupla(tupla: Tupla, visitados: Set<unknown>): string {
+        const elementosTexto = elementosDaTupla(tupla).map((elemento) =>
+            typeof elemento === 'string' ? `"${elemento}"` : this.paraTexto(elemento, visitados)
+        );
+        return `(${elementosTexto.join(', ')})`;
+    }
+
+    /**
+     * Serializa um objeto como JSON, mas com tuplas em sua forma de escrita,
+     * `(1, 2)`, e não com sua estrutura interna (issue #1509).
+     * @param {unknown} objeto O objeto.
+     * @param {Set<unknown>} visitados Estruturas já em escrita, para a guarda de recursão.
+     * @param {(texto: string) => string} ajustarJson Ajuste opcional do JSON, antes de as tuplas serem inseridas.
+     * @returns {string} O objeto como texto.
+     */
+    private serializarComTuplas(
+        objeto: unknown,
+        visitados: Set<unknown>,
+        ajustarJson: (texto: string) => string = (texto) => texto
+    ): string {
+        const tuplas: string[] = [];
+        const json = JSON.stringify(objeto, (_chave: string, valor: unknown) => {
+            if (ehTupla(valor)) {
+                tuplas.push(this.paraTextoTupla(valor, visitados));
+                return `\u0000tupla${tuplas.length - 1}\u0000`;
+            }
+
+            return valor;
+        });
+
+        return ajustarJson(json).replace(/"\\u0000tupla(\d+)\\u0000"/g, (_trecho, indice: string) =>
+            tuplas[Number(indice)]
+        );
     }
 
     override paraTexto(objeto: any, visitados: Set<any> = new Set()): string {
@@ -249,7 +297,8 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
         }
 
         if (objeto.valor instanceof ObjetoPadrao) return objeto.valor.paraTexto();
-        if (objeto instanceof Literal || objeto instanceof Tupla) return objeto.paraTextoSaida();
+        if (objeto instanceof Literal) return objeto.paraTextoSaida();
+        if (objeto instanceof Tupla) return this.paraTextoTupla(objeto, visitados);
         if (
             objeto instanceof ObjetoDeleguaClasse ||
             objeto instanceof DeleguaFuncao ||
@@ -296,7 +345,7 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
                 }
 
                 if (elemento instanceof Tupla) {
-                    retornoVetor += elemento.paraTextoSaida() + ', ';
+                    retornoVetor += this.paraTextoTupla(elemento, visitados) + ', ';
                     continue;
                 }
 
@@ -308,7 +357,7 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
                 }
 
                 if (typeof elemento === 'object') {
-                    retornoVetor += `${this.serializarSemEspacos(elemento)}, `;
+                    retornoVetor += `${this.serializarSemEspacos(elemento, visitados)}, `;
                     continue;
                 }
                 retornoVetor +=
@@ -345,7 +394,7 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
                 objetoEscrita[propriedade] = valor;
             }
 
-            return JSON.stringify(objetoEscrita);
+            return this.serializarComTuplas(objetoEscrita, visitados);
         }
 
         switch (objeto.constructor) {

@@ -72,6 +72,8 @@ export const implementacaoParticao = (
         partes = [antes, separador, depois];
     }
 
+    // Os textos da tupla são escritos entre aspas, como em toda tupla:
+    // `("a", ",", "b")` (issue #1509).
     const elementos: ConstrutoInterface[] = partes.map(
         (p) =>
             new Literal(

@@ -3419,7 +3419,7 @@ describe('Interpretador (Pituguês)', () => {
                     );
 
                     expect(retornoInterpretador.erros).toHaveLength(0);
-                    expect(_saidas[0]).toBe('(1, pituguês, true, 2.5)');
+                    expect(_saidas[0]).toBe('(1, "pituguês", verdadeiro, 2.5)');
                 });
 
                 it('Deve iniciar uma tupla vazia', async () => {

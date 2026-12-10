@@ -1,3 +1,4 @@
+import { paraTextoComMetodoDeClasse } from './texto-objeto';
 import { construtosDaTupla, ehTupla, elementosDaTupla } from './tuplas';
 import { ehDicionario, elementosDoPar, paresDoDicionario } from './pares-dicionario';
 import hrtime from 'browser-process-hrtime';
@@ -598,19 +599,15 @@ export class InterpretadorBase implements InterpretadorInterface {
                 valor = valor.valorRetornado;
             }
 
-            if (valor?.tipo === tipoDeDadosDelegua.LOGICO) {
-                textoFinal = textoFinal.replace(
-                    '${' + elemento.expressaoInterpolacao + '}',
-                    this.paraTexto(valor)
-                );
-            } else {
-                valor = this.resolverValor(valor);
-                const valorResolvidoComoTexto = this.paraTexto(valor);
-                textoFinal = textoFinal.replace(
-                    '${' + elemento.expressaoInterpolacao + '}',
-                    valorResolvidoComoTexto.replace(/"/g, '')
-                );
-            }
+            // O valor é interpolado exatamente como `escreva` o escreveria,
+            // inclusive com as aspas que houver nele (issue #1509).
+            const valorComoTexto =
+                typeof valor === 'string' ? valor : this.paraTexto(this.resolverValor(valor));
+            // Função de substituição, para que `$` no valor não seja interpretado.
+            textoFinal = textoFinal.replace(
+                '${' + elemento.expressaoInterpolacao + '}',
+                () => valorComoTexto
+            );
         }
 
         return textoFinal;
@@ -658,22 +655,16 @@ export class InterpretadorBase implements InterpretadorInterface {
                 }
 
                 let valor = declaracoes.length > 0 ? await this.avaliar(declaracoes[0]) : '';
-
-                const instancia =
-                    valor instanceof ObjetoDeleguaClasse
-                        ? valor
-                        : valor?.valor instanceof ObjetoDeleguaClasse
-                          ? valor.valor
-                          : null;
-                if (instancia) {
-                    const metodoParaTexto = instancia.classe.encontrarMetodo('paraTexto');
-                    if (metodoParaTexto) {
-                        const funcaoBound = metodoParaTexto.funcaoPorMetodoDeClasse(instancia);
-                        valor = await funcaoBound.chamar(this, []);
-                    }
+                if (valor?.hasOwnProperty && valor.hasOwnProperty('valorRetornado')) {
+                    valor = valor.valorRetornado;
                 }
 
-                return { expressaoInterpolacao, valor };
+                // Qualquer que seja a forma da expressão (variável, chamada de
+                // função ou de construtor), objetos usam o `paraTexto()` da classe
+                // (issue #1509).
+                const valorComoTexto = await this.paraTextoComMetodoDeClasse(this.resolverValor(valor));
+
+                return { expressaoInterpolacao, valor: valorComoTexto };
             })
         );
     }
@@ -1199,6 +1190,20 @@ export class InterpretadorBase implements InterpretadorInterface {
 
             case tiposDeSimbolos.ADICAO:
             case tiposDeSimbolos.MAIS_IGUAL:
+                // Texto concatenado a objeto de classe: o objeto é convertido pelo
+                // `paraTexto()` da classe, se existir (issue #1509).
+                if (
+                    (typeof valorEsquerdo === 'string' && valorDireito instanceof ObjetoDeleguaClasse) ||
+                    (valorEsquerdo instanceof ObjetoDeleguaClasse && typeof valorDireito === 'string')
+                ) {
+                    return encadear(this.paraTextoComMetodoDeClasse(valorEsquerdo), (textoEsquerdo: string) =>
+                        encadear(
+                            this.paraTextoComMetodoDeClasse(valorDireito),
+                            (textoDireito: string) => textoEsquerdo + textoDireito
+                        )
+                    );
+                }
+
                 // Se ambos os operandos são vetores, concatená-los
                 if (Array.isArray(valorEsquerdo) && Array.isArray(valorDireito)) {
                     return valorEsquerdo.concat(valorDireito);
@@ -2447,7 +2452,7 @@ export class InterpretadorBase implements InterpretadorInterface {
     }
 
     protected async avaliarArgumentosEscreva(argumentos: ConstrutoInterface[]): Promise<string> {
-        let formatoTexto: string = '';
+        const textos: string[] = [];
 
         for (const argumento of argumentos) {
             let resultadoAvaliacao = await this.avaliar(argumento);
@@ -2461,10 +2466,12 @@ export class InterpretadorBase implements InterpretadorInterface {
 
             const valor = this.resolverValor(resultadoAvaliacao);
 
-            formatoTexto += `${await this.paraTextoComMetodoDeClasse(valor)} `;
+            textos.push(await this.paraTextoComMetodoDeClasse(valor));
         }
 
-        return formatoTexto.trimEnd();
+        // Os argumentos são separados por um espaço. Espaços no fim do
+        // último argumento são preservados (issue #1509).
+        return textos.join(' ');
     }
 
     /**
@@ -2473,23 +2480,8 @@ export class InterpretadorBase implements InterpretadorInterface {
      * @param valor O valor já resolvido.
      * @returns A representação do valor como texto.
      */
-    protected async paraTextoComMetodoDeClasse(valor: any): Promise<string> {
-        if (valor instanceof ObjetoDeleguaClasse) {
-            const metodoParaTexto = valor.classe.encontrarMetodo('paraTexto');
-            if (metodoParaTexto) {
-                const funcaoBound = metodoParaTexto.funcaoPorMetodoDeClasse(valor);
-                let retornoParaTexto = await funcaoBound.chamar(this, []);
-                // No Interpretador Base, o retorno de `chamar` pode vir envelopado
-                // como resultado parcial, contendo um `RetornoQuebra`.
-                if (retornoParaTexto?.valorRetornado instanceof RetornoQuebra) {
-                    retornoParaTexto = retornoParaTexto.valorRetornado.valor;
-                }
-
-                valor = this.resolverValor(retornoParaTexto);
-            }
-        }
-
-        return this.paraTexto(valor);
+    protected async paraTextoComMetodoDeClasse(valor: unknown): Promise<string> {
+        return await paraTextoComMetodoDeClasse(this, valor);
     }
 
     /**

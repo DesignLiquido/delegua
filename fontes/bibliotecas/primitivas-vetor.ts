@@ -411,8 +411,7 @@ const primitivas = {
                 );
             }
 
-            // Os elementos ficam em `Literal` sem tipo, como nas tuplas literais,
-            // para que textos sejam escritos sem aspas: `(a, b)` (issue #1510).
+            // Os elementos ficam em `Literal`, como nas tuplas literais.
             const elementos = vetor.map(
                 (item: unknown) =>
                     new Literal(

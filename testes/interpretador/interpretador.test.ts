@@ -6220,6 +6220,127 @@ describe('Interpretador', () => {
             });
         });
 
+        describe('escreva e interpolação (issue #1509)', () => {
+            const executar = async (codigo: string[]) => {
+                const retornoLexador = lexador.mapear(codigo, -1);
+                const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
+                expect(retornoAvaliadorSintatico.erros).toHaveLength(0);
+                return await interpretador.interpretar(retornoAvaliadorSintatico.declaracoes);
+            };
+
+            it('escreva preserva os espaços do fim do texto', async () => {
+                const retornoInterpretador = await executar([
+                    'escreva("x  ")',
+                    'escreva("[" + "x  " + "]")',
+                    'escreva("a", "b  ")',
+                    'escreva("  ", 1)',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['x  ', '[x  ]', 'a b  ', '   1']);
+            });
+
+            it('interpolação preserva as aspas dos valores', async () => {
+                const retornoInterpretador = await executar([
+                    'var s = "a\\"b"',
+                    'escreva("${s}")',
+                    'var d = {"a": 1}',
+                    'escreva(d)',
+                    'escreva("${d}")',
+                    "var d2 = {\"k\": 'x\"y'}",
+                    'escreva(d2)',
+                    'escreva("${d2}")',
+                    'var v = ["a", "b"]',
+                    'escreva("${v}")',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual([
+                    'a"b',
+                    '{"a":1}',
+                    '{"a":1}',
+                    '{"k":"x\\"y"}',
+                    '{"k":"x\\"y"}',
+                    "['a', 'b']",
+                ]);
+            });
+
+            it('paraTexto() da classe é usado em escreva, interpolação, concatenação e texto()', async () => {
+                const retornoInterpretador = await executar([
+                    'classe T { paraTexto() { retorna "TT" } }',
+                    'funcao f() { retorna T() }',
+                    'var o = T()',
+                    'escreva("${o}")',
+                    'escreva("${T()}")',
+                    'escreva("${f()}")',
+                    'escreva(o)',
+                    'escreva(o, 1)',
+                    'escreva("x" + o)',
+                    'escreva(o + "x")',
+                    'escreva(texto(o))',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['TT', 'TT', 'TT', 'TT', 'TT 1', 'xTT', 'TTx', 'TT']);
+            });
+
+            it('objeto de classe sem paraTexto() mantém o texto padrão', async () => {
+                const retornoInterpretador = await executar([
+                    'classe U { }',
+                    'var u = U()',
+                    'escreva(u)',
+                    'escreva("${u}")',
+                    'escreva("" + u)',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas[0]).toBe('<[ U métodos=[] propriedades=[] ]>');
+                expect(_saidas).toEqual([_saidas[0], _saidas[0], _saidas[0]]);
+            });
+
+            it('textos em tuplas são escritos entre aspas', async () => {
+                const retornoInterpretador = await executar([
+                    'escreva("a,b".particao(","))',
+                    'escreva(("a", "b"))',
+                    'escreva(("a", 1, verdadeiro))',
+                    'escreva(["a", 2].paraTupla())',
+                    'escreva(texto(("a", 1)))',
+                    'var t = ("a", 1)',
+                    'escreva([t, t])',
+                    'escreva("${t}")',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual([
+                    '("a", ",", "b")',
+                    '("a", "b")',
+                    '("a", 1, verdadeiro)',
+                    '("a", 2)',
+                    '("a", 1)',
+                    '[("a", 1), ("a", 1)]',
+                    '("a", 1)',
+                ]);
+            });
+
+            it('tupla dentro de dicionário é escrita como tupla', async () => {
+                const retornoInterpretador = await executar([
+                    'escreva({"t": (1, 2)})',
+                    'escreva({"t": ("a", 2), "n": 3})',
+                    'escreva([{"t": (1, 2)}])',
+                    'var d = {"t": (1, 2)}',
+                    'escreva("${d}")',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual([
+                    '{"t":(1, 2)}',
+                    '{"t":("a", 2),"n":3}',
+                    '[{"t":(1, 2)}]',
+                    '{"t":(1, 2)}',
+                ]);
+            });
+        });
+
         describe('Tuplas (issue #1510)', () => {
             const executar = async (codigo: string[]) => {
                 const retornoLexador = lexador.mapear(codigo, -1);
@@ -6285,7 +6406,7 @@ describe('Interpretador', () => {
                 ]);
 
                 expect(retornoInterpretador.erros).toHaveLength(0);
-                expect(_saidas).toEqual(['1', '3', '(a, b)', 'verdadeiro', '(1, 2, 3)']);
+                expect(_saidas).toEqual(['1', '3', '("a", "b")', 'verdadeiro', '(1, 2, 3)']);
             });
 
             it('paraTupla() resulta em tupla, de tamanho fixo até 10 elementos', async () => {
@@ -6328,7 +6449,7 @@ describe('Interpretador', () => {
                 ]);
 
                 expect(retornoInterpretador.erros).toHaveLength(0);
-                expect(_saidas).toEqual(['(a, 3)', 'tupla', '(1, a, 3)', 'verdadeiro']);
+                expect(_saidas).toEqual(['("a", 3)', 'tupla', '(1, "a", 3)', 'verdadeiro']);
             });
 
             it('tupla de tamanho fixo é imutável', async () => {
