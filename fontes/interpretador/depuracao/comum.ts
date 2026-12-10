@@ -296,17 +296,23 @@ export async function visitarDeclaracaoPara(
     const cloneDeclaracao = cloneDeep(declaracao) as Para;
     const corpoExecucao = cloneDeclaracao.corpo as Bloco;
 
-    const declaracaoInicializador = Array.isArray(cloneDeclaracao.inicializador)
-        ? declaracao.inicializador[0]
-        : declaracao.inicializador;
+    // Com declaração múltipla, o inicializador é uma lista, e todas as
+    // declarações são executadas (issue #1508).
+    const declaracoesInicializador = Array.isArray(declaracao.inicializador)
+        ? declaracao.inicializador
+        : [declaracao.inicializador];
 
     // Ao retomar a execução depois de um ponto de parada dentro do corpo do laço,
     // o laço continua de onde estava: o inicializador não pode ser executado de novo.
     const retomando = (declaracao as any).retomarDepuracao === true;
     (declaracao as any).retomarDepuracao = false;
 
-    if (declaracaoInicializador !== null && !retomando) {
-        await interpretador.avaliar(declaracaoInicializador);
+    if (!retomando) {
+        for (const declaracaoInicializador of declaracoesInicializador) {
+            if (declaracaoInicializador !== null && declaracaoInicializador !== undefined) {
+                await interpretador.avaliar(declaracaoInicializador);
+            }
+        }
     }
 
     // O incremento vai ao final do bloco de escopo.

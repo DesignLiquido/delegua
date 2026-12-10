@@ -16,6 +16,7 @@
     Tupla,
     TuplaN,
     Variavel,
+    AtribuicaoMultipla,
 } from '../../../../construtos';
 import {
     Bloco,
@@ -185,6 +186,11 @@ export class ResolvedorEguaClassico implements ResolvedorInterface, Interpretado
 
     /* istanbul ignore next */
     visitarExpressaoAcessoElementoMatriz(expressao: any): never {
+        throw new Error('Método não implementado.');
+    }
+
+    /* istanbul ignore next */
+    visitarExpressaoAtribuicaoMultipla(_expressao: AtribuicaoMultipla): Promise<never> {
         throw new Error('Método não implementado.');
     }
 

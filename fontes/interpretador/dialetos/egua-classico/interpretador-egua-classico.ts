@@ -28,6 +28,7 @@ import {
     Tupla,
     TuplaN,
     Variavel,
+    AtribuicaoMultipla,
 } from '../../../construtos';
 import {
     CabecalhoPrograma,
@@ -207,6 +208,11 @@ export class InterpretadorEguaClassico implements InterpretadorInterface {
 
     /* istanbul ignore next */
     visitarExpressaoAcessoElementoMatriz(expressao: any): never {
+        throw new Error('Método não implementado.');
+    }
+
+    /* istanbul ignore next */
+    visitarExpressaoAtribuicaoMultipla(_expressao: AtribuicaoMultipla): Promise<never> {
         throw new Error('Método não implementado.');
     }
 

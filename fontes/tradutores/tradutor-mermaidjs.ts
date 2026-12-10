@@ -34,6 +34,7 @@ import {
     Unario,
     Variavel,
     Vetor,
+    AtribuicaoMultipla,
 } from '../construtos';
 import {
     Bloco,
@@ -706,6 +707,10 @@ export class TradutorMermaidJs implements TradutorInterface<Declaracao>, Visitan
         const textoIndice = await expressao.indice.aceitar(this);
         const textoValor = await expressao.valor.aceitar(this);
         return Promise.resolve(`${textoObjeto} no índice ${textoIndice} recebe: ${textoValor}`);
+    }
+
+    visitarExpressaoAtribuicaoMultipla(_expressao: AtribuicaoMultipla): Promise<never> {
+        throw new Error('Método não implementado.');
     }
 
     visitarExpressaoAtribuicaoPorIndicesMatriz(

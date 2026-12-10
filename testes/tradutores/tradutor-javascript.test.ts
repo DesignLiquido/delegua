@@ -993,6 +993,7 @@ describe('Tradutor Delégua -> JavaScript', () => {
 
         it('chamada de função com parametros -> function', async () => {
             const codigo = [
+                'var a, b, c = 1, 2, 3',
                 'funcao minhaFuncao(a, b, c) { }',
                 'minhaFuncao(a, b, c)'
             ];
@@ -1785,5 +1786,18 @@ describe('Tradutor Delégua -> JavaScript (divisão inteira, resto e atribuiçã
 
         expect(saidasInterpretador).toHaveLength(11);
         expect(saidasJavaScript).toEqual(saidasInterpretador);
+    });
+});
+
+describe('TradutorJavaScript - atribuição múltipla (issue #1508)', () => {
+    it('traduz atribuição múltipla simultânea', async () => {
+        const retornoAvaliadorSintatico = await new AvaliadorSintatico().analisar(
+            new Lexador().mapear(["var a, b = 1, 2", "a, b = b, a"], -1),
+            -1
+        );
+        expect(retornoAvaliadorSintatico.erros).toHaveLength(0);
+
+        const resultado = await new TradutorJavaScript().traduzir(retornoAvaliadorSintatico.declaracoes);
+        expect(resultado).toContain(";[a, b] = [b, a]");
     });
 });

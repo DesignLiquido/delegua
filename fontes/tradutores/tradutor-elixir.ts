@@ -7,6 +7,7 @@ import {
     AcessoPropriedade,
     Agrupamento,
     ArgumentoReferenciaFuncao,
+    AtribuicaoMultipla,
     AtribuicaoPorIndice,
     AtribuicaoPorIndicesMatriz,
     Atribuir,
@@ -878,6 +879,24 @@ export class TradutorElixir implements TradutorInterface<Declaracao>, VisitanteC
 
     // ========== EXPRESSÕES ==========
 
+    /**
+     * Atribuição múltipla: `a, b = b, a` vira `{a, b} = {b, a}`. Como em
+     * Delégua, todo o lado direito é avaliado antes das atribuições.
+     */
+    async visitarExpressaoAtribuicaoMultipla(expressao: AtribuicaoMultipla): Promise<string> {
+        const alvos: string[] = [];
+        for (const alvo of expressao.alvos) {
+            alvos.push(await alvo.aceitar(this));
+        }
+
+        const valores: string[] = [];
+        for (const valor of expressao.valores) {
+            valores.push(await valor.aceitar(this));
+        }
+
+        return `{${alvos.join(', ')}} = {${valores.join(', ')}}`;
+    }
+
     async visitarExpressaoDeAtribuicao(expressao: Atribuir): Promise<string> {
         const alvo = await expressao.alvo.aceitar(this);
 
@@ -1032,10 +1051,14 @@ export class TradutorElixir implements TradutorInterface<Declaracao>, VisitanteC
         return Promise.resolve(`(${conteudo})`);
     }
 
-    visitarExpressaoArgumentoReferenciaFuncao(
+    /**
+     * Referência a uma função que só é conhecida em tempo de execução, como um
+     * parâmetro que recebe uma função. Traduzida pelo nome da variável.
+     */
+    async visitarExpressaoArgumentoReferenciaFuncao(
         expressao: ArgumentoReferenciaFuncao
-    ): Promise<any> | void {
-        throw new Error('Método não implementado: visitarExpressaoArgumentoReferenciaFuncao');
+    ): Promise<string> {
+        return Promise.resolve(this.converterIdentificador(expressao.simboloFuncao.lexema));
     }
 
     visitarExpressaoAtribuicaoPorIndice(expressao: AtribuicaoPorIndice): Promise<any> | void {
@@ -1172,6 +1195,13 @@ export class TradutorElixir implements TradutorInterface<Declaracao>, VisitanteC
         }
 
         const entidadeChamada = await expressao.entidadeChamada.aceitar(this);
+
+        // Em Elixir, uma função guardada em variável (como um parâmetro que
+        // recebe uma função) é chamada com `.(...)`.
+        if (expressao.entidadeChamada instanceof ArgumentoReferenciaFuncao) {
+            return Promise.resolve(`${entidadeChamada}.(${argumentos.join(', ')})`);
+        }
+
         return Promise.resolve(`${entidadeChamada}(${argumentos.join(', ')})`);
     }
 

@@ -761,9 +761,11 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
     }
 
     protected logicaComumExecucaoPara(para: ParaInterface, acumularRetornos: boolean): any {
-        const declaracaoInicializador = Array.isArray(para.inicializador)
-            ? para.inicializador[0]
-            : para.inicializador;
+        // Com declaração múltipla, como em `para (var i, j = 0, 10; ...)`,
+        // o inicializador é uma lista, e todas as declarações são executadas (issue #1508).
+        const declaracoesInicializador = (
+            Array.isArray(para.inicializador) ? para.inicializador : [para.inicializador]
+        ).filter((declaracao) => declaracao !== null && declaracao !== undefined);
 
         const retornos = [];
         let retornoExecucao: ResultadoParcialInterpretadorInterface | undefined = undefined;
@@ -836,8 +838,18 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
             return continuarAposCondicao();
         };
 
-        if (declaracaoInicializador !== null && declaracaoInicializador !== undefined) {
-            return encadear(this.avaliar(declaracaoInicializador), () => proximaIteracao());
+        const avaliarInicializadores = (indice: number): ReturnType<typeof proximaIteracao> => {
+            if (indice >= declaracoesInicializador.length) {
+                return proximaIteracao();
+            }
+
+            return encadear(this.avaliar(declaracoesInicializador[indice]), () =>
+                avaliarInicializadores(indice + 1)
+            );
+        };
+
+        if (declaracoesInicializador.length > 0) {
+            return avaliarInicializadores(0);
         }
 
         return proximaIteracao();

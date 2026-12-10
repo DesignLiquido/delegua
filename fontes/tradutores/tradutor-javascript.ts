@@ -6,6 +6,7 @@ import {
     Agrupamento,
     ArgumentoReferenciaFuncao,
     AtribuicaoPorIndice,
+    AtribuicaoMultipla,
     Atribuir,
     Binario,
     Chamada,
@@ -195,6 +196,17 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
         if (entreLiterais) return `${esquerda} % ${direita}`;
         this.usaFuncaoResto = true;
         return `restoDelegua(${esquerda}, ${direita})`;
+    }
+
+    /**
+     * Atribuição múltipla: `a, b = b, a` vira `;[a, b] = [b, a]`. A
+     * desestruturação de JavaScript também avalia todo o lado direito antes
+     * das atribuições. O `;` inicial evita que a linha se junte à anterior.
+     */
+    traduzirConstrutoAtribuicaoMultipla(atribuicao: AtribuicaoMultipla): string {
+        const alvos = atribuicao.alvos.map((alvo) => this.dicionarioConstrutos.get(alvo.constructor)(alvo));
+        const valores = atribuicao.valores.map((valor) => this.dicionarioConstrutos.get(valor.constructor)(valor));
+        return `;[${alvos.join(', ')}] = [${valores.join(', ')}]`;
     }
 
     traduzirConstrutoAtribuir(atribuir: Atribuir): string {
@@ -1053,6 +1065,7 @@ export class TradutorJavaScript implements TradutorInterface<Declaracao> {
         [Agrupamento, this.traduzirConstrutoAgrupamento.bind(this)],
         [ArgumentoReferenciaFuncao, this.traduzirExpressaoArgumentoReferenciaFuncao.bind(this)],
         [AtribuicaoPorIndice, this.traduzirExpressaoAtribuicaoPorIndice.bind(this)],
+        [AtribuicaoMultipla, this.traduzirConstrutoAtribuicaoMultipla.bind(this)],
         [Atribuir, this.traduzirConstrutoAtribuir.bind(this)],
         [Binario, this.traduzirConstrutoBinario.bind(this)],
         [ComentarioComoConstruto, this.traduzirDeclaracaoComentario.bind(this)],

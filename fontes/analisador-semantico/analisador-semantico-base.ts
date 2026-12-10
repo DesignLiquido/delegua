@@ -8,6 +8,7 @@
     ArgumentoReferenciaFuncao,
     Agrupamento,
     AjudaComoConstruto,
+    AtribuicaoMultipla,
     AtribuicaoPorIndice,
     AtribuicaoPorIndicesMatriz,
     Binario,
@@ -744,6 +745,10 @@ export abstract class AnalisadorSemanticoBase implements AnalisadorSemanticoInte
     }
 
     visitarExpressaoAgrupamento(expressao: Agrupamento): Promise<any> {
+        return Promise.resolve();
+    }
+
+    visitarExpressaoAtribuicaoMultipla(_expressao: AtribuicaoMultipla): Promise<void> {
         return Promise.resolve();
     }
 

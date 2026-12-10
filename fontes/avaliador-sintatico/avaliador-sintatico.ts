@@ -10,6 +10,7 @@ import {
     Agrupamento,
     AjudaComoConstruto,
     ArgumentoReferenciaFuncao,
+    AtribuicaoMultipla,
     AtribuicaoPorIndice,
     Atribuir,
     Binario,
@@ -213,6 +214,13 @@ export class AvaliadorSintatico
     propriedadesClasseAtualEmAnalise: PropriedadeClasse[] | undefined;
     intuirTipoQualquerParaIdentificadores: boolean;
     emAjuda: boolean;
+    /**
+     * Escopo com os parâmetros da última lista de parâmetros analisada. É
+     * aplicado ao próximo escopo de bloco, o corpo da função ou do método, de
+     * modo que os tipos dos parâmetros não vazem para o escopo externo
+     * (issue #1508). Assinaturas sem corpo descartam este escopo.
+     */
+    protected escopoParametrosPendente: InformacaoEscopo | undefined;
 
     constructor(performance = false) {
         super();
@@ -2541,6 +2549,21 @@ export class AvaliadorSintatico
 
     override async blocoEscopo(): Promise<Array<Declaracao>> {
         this.pilhaEscopos.empilhar(new InformacaoEscopo());
+
+        // Corpo de função ou de método: os parâmetros pertencem a este escopo.
+        if (this.escopoParametrosPendente !== undefined) {
+            for (const [nome, informacao] of Object.entries(
+                this.escopoParametrosPendente.elementosSintaticos
+            )) {
+                this.pilhaEscopos.definirInformacoesVariavel(nome, informacao);
+            }
+            this.escopoParametrosPendente = undefined;
+        }
+
+        // Funções declaradas no bloco podem ser chamadas antes da declaração,
+        // inclusive por outras funções do mesmo bloco (issue #1508).
+        this.predeclararFuncoes(this.atual);
+
         let declaracoes: Array<Declaracao> = [];
 
         while (
@@ -2775,10 +2798,62 @@ export class AvaliadorSintatico
         const decoradores = Array.from(this.pilhaDecoradores);
         this.pilhaDecoradores = [];
 
-        const expressao = await this.expressao();
+        let expressao = await this.expressao();
+
+        // Uma variável seguida de vírgula, no início de uma declaração, inicia
+        // uma atribuição múltipla: `a, b = 10, 20` (issue #1508).
+        if (expressao instanceof Variavel && this.verificarTipoSimboloAtual(tiposDeSimbolos.VIRGULA)) {
+            expressao = await this.atribuicaoMultipla(expressao);
+        }
+
         // Ponto-e-vírgula é opcional aqui.
         this.verificarSeSimboloAtualEIgualA(tiposDeSimbolos.PONTO_E_VIRGULA);
         return new Expressao(expressao, decoradores);
+    }
+
+    /**
+     * Atribuição múltipla a variáveis já declaradas, como em `a, b = 10, 20`.
+     * A primeira variável já foi analisada; o símbolo atual é a vírgula.
+     * @param {Variavel} primeiroAlvo A primeira variável.
+     * @returns {AtribuicaoMultipla} A atribuição múltipla.
+     */
+    protected async atribuicaoMultipla(primeiroAlvo: Variavel): Promise<AtribuicaoMultipla> {
+        const alvos: Variavel[] = [primeiroAlvo];
+        while (this.verificarSeSimboloAtualEIgualA(tiposDeSimbolos.VIRGULA)) {
+            const alvo = await this.primario();
+            if (!(alvo instanceof Variavel)) {
+                throw this.erro(
+                    this.simbolos[this.atual - 1],
+                    'Atribuição múltipla aceita apenas variáveis à esquerda do igual.'
+                );
+            }
+
+            alvos.push(alvo);
+        }
+
+        if (
+            !this.verificarSeSimboloAtualEIgualA(tiposDeSimbolos.IGUAL, tiposDeSimbolos.SETA_ESQUERDA)
+        ) {
+            throw this.erro(
+                this.simbolos[this.atual],
+                "Esperado '=' após as variáveis da atribuição múltipla."
+            );
+        }
+
+        const simboloOperador = this.simbolos[this.atual - 1];
+        const valores: ConstrutoInterface[] = [];
+        do {
+            valores.push(await this.seTernario());
+        } while (this.verificarSeSimboloAtualEIgualA(tiposDeSimbolos.VIRGULA));
+
+        if (alvos.length !== valores.length) {
+            throw this.erro(
+                simboloOperador,
+                'Quantidade de identificadores à esquerda do igual é diferente da quantidade de valores à direita.'
+            );
+        }
+
+        return new AtribuicaoMultipla(this.hashArquivo, alvos, valores, simboloOperador);
     }
 
     protected async declaracaoFalhar(): Promise<Falhar> {
@@ -3292,6 +3367,11 @@ export class AvaliadorSintatico
         if (!tipo || !/^[A-ZÀ-Ý]/.test(tipo) || tipo.endsWith('[]')) {
             return undefined;
         }
+        // A classe cujo corpo está em análise ainda está pré-registrada, sem
+        // ser uma `Classe`: um método dela pode devolver a própria classe.
+        if (tipo === this.nomeClasseAtualEmAnalise) {
+            return tipo;
+        }
         const declaracao = this.tiposDefinidosEmCodigo[tipo];
         if (declaracao !== undefined && !(declaracao instanceof Classe)) {
             return undefined;
@@ -3578,6 +3658,8 @@ export class AvaliadorSintatico
             if (this.verificarSeSimboloAtualEIgualA(tiposDeSimbolos.PARENTESE_ESQUERDO)) {
                 if (!this.verificarTipoSimboloAtual(tiposDeSimbolos.PARENTESE_DIREITO)) {
                     parametros = await this.logicaComumParametros();
+                    // Atributos de decorador não pertencem a escopo algum.
+                    this.escopoParametrosPendente = undefined;
                 }
 
                 for (const parametro of parametros) {
@@ -4133,6 +4215,7 @@ export class AvaliadorSintatico
             const inicializadores = [];
 
             do {
+                this.predeclararVariavelDeFuncaoAnonima(identificadores[inicializadores.length]);
                 inicializadores.push(await this.expressao());
             } while (
                 this.verificarSeSimboloAtualEIgualA(tiposDeSimbolos.VIRGULA)
@@ -4183,6 +4266,27 @@ export class AvaliadorSintatico
         this.pilhaDecoradores = [];
 
         return retorno;
+    }
+
+    /**
+     * Quando o valor de uma variável ou constante é uma função anônima, o nome
+     * é registrado antes da análise do corpo da função, para que ela possa
+     * chamar a si mesma, como em `var fat = funcao(n) { ... fat(n - 1) }` (issue #1508).
+     * @param {SimboloInterface | undefined} identificador O identificador que receberá o valor.
+     */
+    protected predeclararVariavelDeFuncaoAnonima(identificador: SimboloInterface | undefined): void {
+        if (
+            identificador === undefined ||
+            (!this.verificarTipoSimboloAtual(tiposDeSimbolos.FUNCAO) &&
+                !this.verificarTipoSimboloAtual(tiposDeSimbolos.FUNÇÃO))
+        ) {
+            return;
+        }
+
+        this.pilhaEscopos.definirInformacoesVariavel(
+            identificador.lexema,
+            new InformacaoElementoSintatico(identificador.lexema, 'qualquer')
+        );
     }
 
     protected async declaracaoDesestruturacaoConstante(): Promise<Const[]> {
@@ -4270,6 +4374,7 @@ export class AvaliadorSintatico
 
         const inicializadores = [];
         do {
+            this.predeclararVariavelDeFuncaoAnonima(identificadores[inicializadores.length]);
             inicializadores.push(await this.expressao());
         } while (this.verificarSeSimboloAtualEIgualA(tiposDeSimbolos.VIRGULA));
 
@@ -4281,13 +4386,15 @@ export class AvaliadorSintatico
         }
 
         let retorno: Const[] = [];
+        const tipoDeclarado = tipo;
         for (let [indice, identificador] of identificadores.entries()) {
-            // Se tipo ainda não foi definido, infere.
+            // Se tipo não foi declarado, infere, para cada constante, a partir
+            // do seu próprio valor (issue #1508).
             tipo =
                 this.logicaComumInferenciaTiposVariaveisEConstantes(
                     inicializadores[indice],
-                    tipo
-                ) ?? tipo;
+                    tipoDeclarado
+                ) ?? tipoDeclarado;
 
             if (tipoExplicito && tipo === 'real') {
                 inicializadores[indice] = this.garantirTipoReal(inicializadores[indice]);
@@ -4363,6 +4470,26 @@ export class AvaliadorSintatico
     protected async logicaComumParametros(): Promise<ParametroInterface[]> {
         const parametros: ParametroInterface[] = [];
 
+        // Os parâmetros são registrados em um escopo próprio, que fica pendente
+        // até o corpo da função ser analisado. Assim, valores padrão podem usar
+        // parâmetros anteriores, e os tipos não vazam para o escopo externo.
+        const escopoParametros = new InformacaoEscopo();
+        this.pilhaEscopos.empilhar(escopoParametros);
+        try {
+            await this.analisarListaParametros(parametros);
+        } finally {
+            this.pilhaEscopos.removerUltimo();
+        }
+
+        this.escopoParametrosPendente = escopoParametros;
+        return parametros;
+    }
+
+    /**
+     * Analisa uma lista de parâmetros, registrando-os no escopo do topo da pilha.
+     * @param {ParametroInterface[]} parametros A lista que recebe os parâmetros analisados.
+     */
+    private async analisarListaParametros(parametros: ParametroInterface[]): Promise<void> {
         do {
             const parametro: Partial<ParametroInterface> = {};
 
@@ -4424,7 +4551,6 @@ export class AvaliadorSintatico
             parametros.push(parametro as ParametroInterface);
             if (parametro.abrangencia === 'multiplo') break;
         } while (this.verificarSeSimboloAtualEIgualA(tiposDeSimbolos.VIRGULA));
-        return parametros;
     }
 
     override async corpoDaFuncao(tipo: string): Promise<FuncaoConstruto> {
@@ -4545,6 +4671,8 @@ export class AvaliadorSintatico
                 let params: any[] = [];
                 if (!this.verificarTipoSimboloAtual(tiposDeSimbolos.PARENTESE_DIREITO)) {
                     params = await this.logicaComumParametros();
+                    // Assinatura sem corpo: os parâmetros não pertencem a escopo algum.
+                    this.escopoParametrosPendente = undefined;
                 }
                 this.consumir(tiposDeSimbolos.PARENTESE_DIREITO, "Esperado ')' após parâmetros.");
                 let tipoRetorno = 'qualquer';
@@ -4660,6 +4788,8 @@ export class AvaliadorSintatico
             (ehAbstrata && !this.verificarTipoSimboloAtual(tiposDeSimbolos.CHAVE_ESQUERDA));
 
         if (ehAbstrato) {
+            // Método sem corpo: os parâmetros não pertencem a escopo algum.
+            this.escopoParametrosPendente = undefined;
             this.verificarSeSimboloAtualEIgualA(tiposDeSimbolos.PONTO_E_VIRGULA);
             const corpoVazio = new FuncaoConstruto(
                 this.hashArquivo,
@@ -5579,8 +5709,18 @@ export class AvaliadorSintatico
      * declaração da função é efetivamente avaliada.
      */
     protected predeclararFuncoesDeNivelSuperior() {
+        this.predeclararFuncoes(0);
+    }
+
+    /**
+     * Registra antecipadamente, com tipo 'qualquer', os nomes das funções
+     * declaradas diretamente em um bloco, a partir de um símbolo inicial e
+     * até o fechamento do bloco (ou o fim do arquivo, no nível superior).
+     * @param {number} inicio O índice do primeiro símbolo do bloco.
+     */
+    protected predeclararFuncoes(inicio: number) {
         let profundidade = 0;
-        for (let i = 0; i < this.simbolos.length - 1; i++) {
+        for (let i = inicio; i < this.simbolos.length - 1; i++) {
             const simbolo = this.simbolos[i];
             switch (simbolo.tipo) {
                 case tiposDeSimbolos.CHAVE_ESQUERDA:
@@ -5588,6 +5728,7 @@ export class AvaliadorSintatico
                     break;
                 case tiposDeSimbolos.CHAVE_DIREITA:
                     profundidade--;
+                    if (profundidade < 0) return;
                     break;
                 case tiposDeSimbolos.FUNCAO:
                 case tiposDeSimbolos.FUNÇÃO:
@@ -5935,6 +6076,7 @@ export class AvaliadorSintatico
         this.pilhaTiposRetorno = [];
         this.montaoTipos = new MontaoTipos();
         this.inicializarPilhaEscopos();
+        this.escopoParametrosPendente = undefined;
         this.predeclararFuncoesDeNivelSuperior();
 
         let declaracoes: Declaracao[] = [];

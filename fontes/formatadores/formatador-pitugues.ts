@@ -109,6 +109,9 @@ export class FormatadorPitugues implements VisitantePituguesInterface {
     visitarExpressaoArgumentoReferenciaFuncao(): Promise<any> {
         return Promise.resolve();
     }
+    visitarExpressaoAtribuicaoMultipla(): Promise<void> {
+        return Promise.resolve();
+    }
     visitarExpressaoAtribuicaoPorIndicesMatriz(): Promise<any> {
         return Promise.resolve();
     }

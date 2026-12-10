@@ -3042,6 +3042,7 @@ describe('Analisador semântico (casos adicionais)', () => {
         [['classe A { m() { } }', 'var a = A()', 'a.inexistente()'], "Método não encontrado na classe 'A': inexistente."],
         [['const a = 1', 'const a = 2'], 'Declaração de constante já feita.'],
         [['var x: numero = "a"'], "Atribuição inválida para 'x': é esperado um valor do tipo número. Atual: texto."],
+        [['const c = 1', 'var d = 2', 'c, d = 3, 4'], "Constante 'c' não pode ser modificada."],
     ])('Diagnóstico em %j', async (codigo: string[], mensagem: string) => {
         const diagnosticos = await analisar(codigo);
         expect(diagnosticos.some((d) => d.includes(mensagem))).toBe(true);
