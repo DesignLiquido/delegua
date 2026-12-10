@@ -2968,19 +2968,18 @@ describe('Analisador semântico', () => {
             expect(retorno.diagnosticos.filter((d) => d.severidade === DiagnosticoSeveridade.ERRO)).toHaveLength(0);
         });
 
-        it('Método inexistente sobre literal de texto ou vetor gera aviso', async () => {
-            const retorno = await analisar([
-                'escreva("abc".metodoInexistente("a"))',
-                'escreva([1, 2].outroInexistente(1))',
-            ]);
-            const avisos = retorno.diagnosticos.filter(
-                (d) =>
-                    d.severidade === DiagnosticoSeveridade.AVISO &&
-                    d.mensagem.includes('não existe para o tipo')
+        it('Método inexistente sobre literal de texto ou vetor é recusado pelo avaliador sintático (issue #1503)', async () => {
+            const retornoAvaliadorSintatico = await new AvaliadorSintatico().analisar(
+                new Lexador().mapear(
+                    ['escreva("abc".metodoInexistente("a"))', 'escreva([1, 2].outroInexistente(1))'],
+                    -1
+                ),
+                -1
             );
-            expect(avisos).toHaveLength(2);
-            expect(avisos[0].mensagem).toContain("'metodoInexistente'");
-            expect(avisos[1].mensagem).toContain("'outroInexistente'");
+            expect(retornoAvaliadorSintatico.erros.map((erro) => erro.message)).toEqual([
+                "Primitiva 'metodoInexistente' não existe.",
+                "Primitiva 'outroInexistente' não existe.",
+            ]);
         });
 
         it('Primitivas existentes e sinônimos sobre literais não geram aviso', async () => {

@@ -11406,6 +11406,8 @@ describe('Interpretador - casos adicionais', () => {
         [['var v = [x * 2 para cada x em [1, 2, 3] se x > 1]', 'escreva(v)'], ['[4, 6]']],
         [['var a = 1', 'escreva("${a < 2} ${a == 1} ${a != 1} ${a >= 2} ${!verdadeiro}")'], ['verdadeiro verdadeiro falso falso falso']],
         [['var a = 6', 'escreva("${a & 3} ${a | 1} ${a ^ 2} ${a << 1} ${a >> 1}")'], ['2 7 4 12 3']],
+        // Issue #1503: membros de dicionário são verificados só em execução.
+        [['var d = {"f": funcao() { retorna 1 }}', 'escreva(d.f())', 'd.f()', 'var r = d.f()', 'escreva(r)'], ['1', '1']],
     ])('Executa %j', async (codigo: string[], saidasEsperadas: string[]) => {
         const { saidas, erros } = await executar(codigo);
         expect(erros).toHaveLength(0);
@@ -11415,9 +11417,6 @@ describe('Interpretador - casos adicionais', () => {
     it.each([
         [['var t = [(1, 2, 3)]', 'escreva(t[1.5])'], 'Somente inteiros podem ser usados para indexar uma tupla.'],
         [['var t = [(1, 2, 3)]', 'escreva(t[7])'], 'Índice da tupla fora de intervalo.'],
-        [['var n = 5', 'escreva(n.inexistente())'], "Método de primitiva 'inexistente' não existe para o tipo número."],
-        [['var s = "abc"', 'escreva(s.inexistente())'], "Método de primitiva 'inexistente' não existe para o tipo texto."],
-        [['var v = [1]', 'escreva(v.inexistente())'], "Método de primitiva 'inexistente' não existe para o tipo número[]."],
         [['classe A { }', 'var a = A()', 'escreva(a.inexistente())'], "Método ou propriedade 'inexistente' não encontrado em 'A'."],
         [['var x = nulo', 'escreva(x.a)'], "Não é possível acessar a propriedade 'a' de um valor nulo."],
         [['var x = 1', 'x.y = 2'], 'Somente instâncias e dicionários podem possuir campos.'],

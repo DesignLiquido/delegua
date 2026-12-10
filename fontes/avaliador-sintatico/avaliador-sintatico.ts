@@ -768,6 +768,10 @@ export class AvaliadorSintatico
     }
 
     override async primario(): Promise<ConstrutoInterface> {
+        if (this.estaNoFinal()) {
+            throw this.erroFimInesperado();
+        }
+
         const simboloAtual = this.simbolos[this.atual];
 
         let valores = [];
@@ -1559,6 +1563,8 @@ export class AvaliadorSintatico
                         primitivaDicionarioSelecionada.tipoRetorno
                     );
                 }
+                // Dicionários podem guardar funções em chaves (`d.f()`): o membro
+                // só pode ser verificado em tempo de execução.
                 break;
 
             case tipoDeDadosDelegua.INTEIRO:
@@ -1574,7 +1580,7 @@ export class AvaliadorSintatico
                         primitivaNumeroSelecionada.tipoRetorno
                     );
                 }
-                break;
+                throw this.erroPrimitivaInexistente(construtoTipado);
 
             case tipoDeDadosDelegua.MODULO:
             case tipoDeDadosDelegua.MÓDULO:
@@ -1609,7 +1615,7 @@ export class AvaliadorSintatico
                         primitivaTextoSelecionada.tipoRetorno
                     );
                 }
-                break;
+                throw this.erroPrimitivaInexistente(construtoTipado);
 
             case tipoDeDadosDelegua.VETOR:
             case tipoDeDadosDelegua.VETOR_NUMERO:
@@ -1625,10 +1631,24 @@ export class AvaliadorSintatico
                         primitivaVetorSelecionada.tipoRetorno
                     );
                 }
-                break;
+                throw this.erroPrimitivaInexistente(construtoTipado);
         }
 
         return entidadeChamadaResolvida;
+    }
+
+    /**
+     * Chamada de método inexistente em valor de tipo primitivo conhecido (texto,
+     * número, vetor ou dicionário). É o mesmo erro da inferência de tipos de
+     * variáveis, também em declarações de expressão e argumentos (issue #1503).
+     * @param {AcessoMetodoOuPropriedade} construtoTipado O acesso ao método.
+     * @returns {ErroAvaliadorSintatico} O erro.
+     */
+    protected erroPrimitivaInexistente(construtoTipado: AcessoMetodoOuPropriedade): ErroAvaliadorSintatico {
+        return this.erro(
+            construtoTipado.simbolo,
+            `Primitiva '${construtoTipado.simbolo.lexema}' não existe.`
+        );
     }
 
     private obterTiposParaConsultaPrimitiva(tipo: string): string[] {
@@ -1660,9 +1680,11 @@ export class AvaliadorSintatico
     private resolverAcessoMetodoConhecido(
         construtoTipado: AcessoMetodoOuPropriedade
     ): AcessoMetodo | null {
-        const tiposParaConsulta = this.obterTiposParaConsultaPrimitiva(
-            construtoTipado.tipo as string
-        );
+        // Métodos de `extensão de objeto` valem para valores de qualquer tipo.
+        const tiposParaConsulta = [
+            ...this.obterTiposParaConsultaPrimitiva(construtoTipado.tipo as string),
+            'objeto',
+        ];
 
         for (const tipoConsulta of tiposParaConsulta) {
             const primitivasPorTipo = this.primitivasConhecidas[tipoConsulta];
@@ -4017,9 +4039,10 @@ export class AvaliadorSintatico
 
         // Objeto de tipo indeterminado (`qualquer`, módulo importado etc.): o membro
         // pode existir em tempo de execução, então não há como afirmar que não existe.
+        // Dicionários podem guardar funções em chaves (`d.f()`), verificadas só em execução.
         if (
             !tipoObjetoResolvido ||
-            ['qualquer', 'módulo', 'modulo'].includes(tipoObjetoResolvido)
+            ['qualquer', 'módulo', 'modulo', 'dicionario', 'dicionário'].includes(tipoObjetoResolvido)
         ) {
             return 'qualquer';
         }
@@ -5461,10 +5484,25 @@ export class AvaliadorSintatico
 
             return await this.resolverDeclaracao();
         } catch (erro: any) {
+            // Erros internos (por exemplo, leitura de um símbolo além do fim da
+            // lista) quando a entrada termina antes da hora viram erro de sintaxe (issue #1503).
+            const erroFinal =
+                !(erro instanceof ErroAvaliadorSintatico) && this.atual >= this.simbolos.length
+                    ? this.erroFimInesperado()
+                    : erro;
             this.sincronizar(indiceInicioDeclaracao);
-            this.erros.push(erro);
+            this.erros.push(erroFinal);
             return undefined;
         }
+    }
+
+    /**
+     * Erro de sintaxe para entrada que termina antes da hora, como `escreva(`.
+     * Aponta para a linha do último símbolo (issue #1503).
+     * @returns {ErroAvaliadorSintatico} O erro.
+     */
+    protected erroFimInesperado(): ErroAvaliadorSintatico {
+        return this.erro(this.simbolos[this.simbolos.length - 1], 'Fim inesperado do arquivo.');
     }
 
     /**
