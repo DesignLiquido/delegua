@@ -775,15 +775,33 @@ export class InterpretadorBase implements InterpretadorInterface {
         return valor;
     }
 
+    /**
+     * Operações aritméticas unárias (`-x`, `+x`, `++`, `--`) com nulo são erros,
+     * como as operações binárias com nulo (issues #1511 e #1506).
+     * @param {Unario} expressao A expressão unária.
+     * @param {unknown} valor O valor resolvido do operando.
+     */
+    protected verificarOperandoNuloUnario(expressao: Unario, valor: unknown): void {
+        if (valor === null || valor === undefined) {
+            throw new ErroEmTempoDeExecucao(
+                expressao.operador,
+                `Operando nulo em operação aritmética '${expressao.operador.lexema}'.`,
+                expressao.linha
+            );
+        }
+    }
+
     visitarExpressaoUnaria(expressao: Unario): any {
         return encadear(this.avaliar(expressao.operando), (operando) => {
             let valor: any = this.resolverValor(operando);
 
             switch (expressao.operador.tipo) {
                 case tiposDeSimbolos.ADICAO:
+                    this.verificarOperandoNuloUnario(expressao, valor);
                     this.verificarOperandoNumero(expressao.operador, valor);
                     return +valor;
                 case tiposDeSimbolos.SUBTRACAO:
+                    this.verificarOperandoNuloUnario(expressao, valor);
                     this.verificarOperandoNumero(expressao.operador, valor);
                     return -valor;
                 case tiposDeSimbolos.NEGACAO:
@@ -800,6 +818,7 @@ export class InterpretadorBase implements InterpretadorInterface {
                 // Se veio antes e o operando é uma variável, precisamos incrementar/decrementar,
                 // armazenar o valor da variável pra só então devolver o valor.
                 case tiposDeSimbolos.INCREMENTAR:
+                    this.verificarOperandoNuloUnario(expressao, valor);
                     if (typeof valor === 'string') {
                         throw new ErroEmTempoDeExecucao(
                             expressao.operador,
@@ -818,6 +837,7 @@ export class InterpretadorBase implements InterpretadorInterface {
                         () => valorAnteriorIncremento
                     );
                 case tiposDeSimbolos.DECREMENTAR:
+                    this.verificarOperandoNuloUnario(expressao, valor);
                     if (typeof valor === 'string') {
                         throw new ErroEmTempoDeExecucao(
                             expressao.operador,
@@ -1002,7 +1022,8 @@ export class InterpretadorBase implements InterpretadorInterface {
     /**
      * Operações aritméticas com um operando nulo são erros, independentemente do
      * tipo inferido das variáveis envolvidas (issue #1511). A exceção é a
-     * concatenação de texto com `+`, como em `"valor: " + nulo`.
+     * concatenação de texto com `+`, como em `"valor: " + nulo`. Comparações
+     * de ordem (`<`, `<=`, `>`, `>=`) com nulo também são erros (issue #1506).
      * @param {Binario} expressao A expressão binária.
      * @param {unknown} valorEsquerdo O valor resolvido do lado esquerdo.
      * @param {unknown} valorDireito O valor resolvido do lado direito.
@@ -1040,6 +1061,16 @@ export class InterpretadorBase implements InterpretadorInterface {
             case tiposDeSimbolos.MODULO_IGUAL:
             case tiposDeSimbolos.EXPONENCIACAO:
                 break;
+            // Comparações de ordem com nulo também são erros (issue #1506).
+            case tiposDeSimbolos.MAIOR:
+            case tiposDeSimbolos.MAIOR_IGUAL:
+            case tiposDeSimbolos.MENOR:
+            case tiposDeSimbolos.MENOR_IGUAL:
+                throw new ErroEmTempoDeExecucao(
+                    expressao.operador,
+                    `Operando nulo em comparação '${expressao.operador.lexema}'.`,
+                    expressao.linha
+                );
             default:
                 return;
         }
