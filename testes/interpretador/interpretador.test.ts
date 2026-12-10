@@ -10811,6 +10811,57 @@ describe('Interpretador', () => {
                 expect(retornoInterpretador.erros).toHaveLength(0);
                 expect(_saidas).toEqual(['valor: nulo', 'nulo!']);
             });
+
+            describe('Coerência de nulo (issue #1506)', () => {
+                const executar = async (codigo: string[]) => {
+                    const retornoLexador = lexador.mapear(codigo, -1);
+                    const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
+                    expect(retornoAvaliadorSintatico.erros).toHaveLength(0);
+                    return await interpretador.interpretar(retornoAvaliadorSintatico.declaracoes);
+                };
+
+                it('interpolação de variáveis tipadas nulas escreve nulo', async () => {
+                    const retornoInterpretador = await executar([
+                        'var b: logico = nulo',
+                        'var n: inteiro = nulo',
+                        'var t: texto = nulo',
+                        'escreva("${b} ${n} ${t}")',
+                    ]);
+
+                    expect(retornoInterpretador.erros).toHaveLength(0);
+                    expect(_saidas).toEqual(['nulo nulo nulo']);
+                });
+
+                it.each([
+                    [['var j: inteiro = nulo', 'escreva(j++)'], "Operando nulo em operação aritmética '++'."],
+                    [['var j: inteiro = nulo', 'escreva(++j)'], "Operando nulo em operação aritmética '++'."],
+                    [['var k = nulo', 'k--'], "Operando nulo em operação aritmética '--'."],
+                    [['var k = nulo', '--k'], "Operando nulo em operação aritmética '--'."],
+                    [['var v = [nulo]', 'v[0]++'], "Operando nulo em operação aritmética '++'."],
+                    [['escreva(-nulo)'], "Operando nulo em operação aritmética '-'."],
+                    [['var z: inteiro = nulo', 'escreva(z + 1)'], "Operando nulo em operação aritmética '+'."],
+                    [['funcao f(): inteiro { }', 'escreva(f() + 1)'], "Operando nulo em operação aritmética '+'."],
+                    [['escreva(nulo < 1)'], "Operando nulo em comparação '<'."],
+                    [['escreva(1 <= nulo)'], "Operando nulo em comparação '<='."],
+                    [['var x = nulo', 'escreva(x > 1)'], "Operando nulo em comparação '>'."],
+                    [['var t: texto = nulo', 'escreva(t >= "a")'], "Operando nulo em comparação '>='."],
+                ])('Erro em %j', async (codigo: string[], mensagem: string) => {
+                    const retornoInterpretador = await executar(codigo);
+                    expect(retornoInterpretador.erros).toHaveLength(1);
+                    expect(retornoInterpretador.erros[0].erroInterno.mensagem).toBe(mensagem);
+                    expect(_saidas).toHaveLength(0);
+                });
+
+                it('igualdade com nulo continua funcionando', async () => {
+                    const retornoInterpretador = await executar([
+                        'var n: inteiro = nulo',
+                        'escreva(n == nulo, n != 1, nulo == nulo)',
+                    ]);
+
+                    expect(retornoInterpretador.erros).toHaveLength(0);
+                    expect(_saidas).toEqual(['verdadeiro verdadeiro verdadeiro']);
+                });
+            });
         });
 
         describe('Funções globais', () => {
