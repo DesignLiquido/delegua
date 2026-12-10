@@ -2739,6 +2739,28 @@ export class AvaliadorSintatico
         }
     }
 
+    /**
+     * Avança até o próximo `caso`, `padrao` ou `}` do `escolha` atual, ignorando
+     * os que estiverem dentro de blocos aninhados (issue #1534).
+     */
+    protected sincronizarEscolha(): void {
+        let profundidade = 0;
+        while (!this.estaNoFinal()) {
+            const tipo = this.simbolos[this.atual].tipo;
+            if (profundidade === 0 && [tiposDeSimbolos.CASO, tiposDeSimbolos.PADRAO, tiposDeSimbolos.CHAVE_DIREITA].includes(tipo)) {
+                return;
+            }
+
+            if (tipo === tiposDeSimbolos.CHAVE_ESQUERDA) {
+                profundidade++;
+            } else if (tipo === tiposDeSimbolos.CHAVE_DIREITA) {
+                profundidade--;
+            }
+
+            this.avancarEDevolverAnterior();
+        }
+    }
+
     protected async declaracaoEscolha(): Promise<Escolha> {
         try {
             this.blocos += 1;
@@ -2834,11 +2856,16 @@ export class AvaliadorSintatico
                     };
                 } else {
                     // Qualquer outra coisa antes de um `caso` ou `padrao` é um erro.
-                    // Sem ele, o laço não avançava (issue #1504).
-                    throw this.erro(
-                        this.simbolos[this.atual],
-                        "Esperado 'caso' ou 'padrao' no escopo do 'escolha'."
+                    // Sem ele, o laço não avançava (issue #1504). O erro é registrado e
+                    // a avaliação continua no próximo `caso`, `padrao` ou `}` do `escolha`,
+                    // sem erros em cascata (issue #1534).
+                    this.erros.push(
+                        this.erro(
+                            this.simbolos[this.atual],
+                            "Esperado 'caso' ou 'padrao' no escopo do 'escolha'."
+                        )
                     );
+                    this.sincronizarEscolha();
                 }
             }
 

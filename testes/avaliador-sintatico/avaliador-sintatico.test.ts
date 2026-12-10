@@ -1,6 +1,6 @@
 import { Lexador } from '../../fontes/lexador';
 import { AvaliadorSintatico } from '../../fontes/avaliador-sintatico';
-import { Ajuda, Bloco, Classe, Const, Escreva, Expressao, FuncaoDeclaracao, Importar, ParaCada, Retorna, Se, TendoComo, Tente, Var } from '../../fontes/declaracoes';
+import { Ajuda, Bloco, Classe, Const, Escolha, Escreva, Expressao, FuncaoDeclaracao, Importar, ParaCada, Retorna, Se, TendoComo, Tente, Var } from '../../fontes/declaracoes';
 import { Binario, Chamada, DefinirValor, Elvis, ExpressaoRegular, FuncaoConstruto, ImportarComoConstruto, Leia, ListaCompreensao, Literal, Logico, SeTernario, TipoDe, Variavel } from '../../fontes/construtos';
 
 describe('Avaliador sintático', () => {
@@ -3441,6 +3441,68 @@ describe('Avaliador sintático - erros adicionais', () => {
     ])('Erro em %j', async (codigo: string[], mensagem: string) => {
         const retorno = await new AvaliadorSintatico().analisar(new Lexador().mapear(codigo, -1), -1);
         expect(retorno.erros.map((erro) => erro.message).some((m) => m.includes(mensagem))).toBe(true);
+    });
+});
+
+describe('Avaliador sintático - escolha: instrução antes do primeiro caso (issue #1534)', () => {
+    const analisar = async (codigo: string[]) =>
+        await new AvaliadorSintatico().analisar(new Lexador().mapear(codigo, -1), -1);
+
+    it.each([
+        ['uma instrução', ['escolha 1 {', '    escreva("aqui não")', '    caso 1:', '        escreva("um")', '}']],
+        [
+            'várias instruções',
+            ['escolha 1 {', '    var x = 1', '    escreva(x)', '    x = x + 1', '    caso 1:', '        escreva("um")', '}'],
+        ],
+        [
+            'bloco aninhado com caso e chaves',
+            ['escolha 1 {', '    se (verdadeiro) { escolha 2 { caso 2: escreva(2) } }', '    caso 1:', '        escreva("um")', '}'],
+        ],
+        ['antes do padrao', ['escolha 1 {', '    escreva("aqui não")', '    padrao:', '        escreva("outro")', '}']],
+        ['antes do fechamento', ['escolha 1 {', '    escreva("aqui não")', '}']],
+    ])('%s: apenas um erro', async (_descricao: string, codigo: string[]) => {
+        const retorno = await analisar(codigo);
+        expect(retorno.erros.map((erro) => erro.message)).toEqual([
+            "Esperado 'caso' ou 'padrao' no escopo do 'escolha'.",
+        ]);
+    });
+
+    it('o escolha e as declarações seguintes continuam sendo avaliados', async () => {
+        const retorno = await analisar([
+            'escolha 1 {',
+            '    escreva("aqui não")',
+            '    caso 1:',
+            '        escreva("um")',
+            '    padrao:',
+            '        escreva("outro")',
+            '}',
+            'escreva("depois")',
+        ]);
+
+        expect(retorno.erros).toHaveLength(1);
+        expect(retorno.declaracoes).toHaveLength(2);
+        const escolha = retorno.declaracoes[0] as Escolha;
+        expect(escolha).toBeInstanceOf(Escolha);
+        expect(escolha.caminhos).toHaveLength(1);
+        expect(escolha.caminhoPadrao.declaracoes).toHaveLength(1);
+        expect(retorno.declaracoes[1]).toBeInstanceOf(Escreva);
+    });
+
+    it('instrução antes do caso dentro de função não gera erros em cascata', async () => {
+        const retorno = await analisar([
+            'funcao f(a) {',
+            '    escolha a {',
+            '        escreva("aqui não")',
+            '        caso 1:',
+            '            retorna "um"',
+            '    }',
+            '    retorna "fim"',
+            '}',
+        ]);
+
+        expect(retorno.erros.map((erro) => erro.message)).toEqual([
+            "Esperado 'caso' ou 'padrao' no escopo do 'escolha'.",
+        ]);
     });
 });
 
