@@ -23,7 +23,6 @@
     TuplaN,
     Unario,
     Variavel,
-    AtribuicaoMultipla,
 } from '../../../construtos';
 import {
     Bloco,
@@ -772,11 +771,6 @@ export class InterpretadorPortugolIpt implements InterpretadorInterface {
     visitarExpressaoAcessoElementoMatriz(_expressao: any): never {
         throw new Error('Método não implementado.');
     }
-    /* istanbul ignore next */
-    visitarExpressaoAtribuicaoMultipla(_expressao: AtribuicaoMultipla): Promise<never> {
-        throw new Error('Método não implementado.');
-    }
-
     /* istanbul ignore next */
     visitarExpressaoAtribuicaoPorIndicesMatriz(_expressao: any): Promise<any> {
         throw new Error('Método não implementado.');

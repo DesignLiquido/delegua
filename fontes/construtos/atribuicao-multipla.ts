@@ -31,6 +31,14 @@ export class AtribuicaoMultipla implements ConstrutoInterface {
     }
 
     aceitar(visitante: VisitanteComumInterface): Promise<unknown> | void {
+        // O método de visita é opcional na interface: visitantes de outros
+        // pacotes podem não implementá-lo.
+        if (visitante.visitarExpressaoAtribuicaoMultipla === undefined) {
+            throw new Error(
+                `Atribuição múltipla não é suportada por ${visitante.constructor.name}.`
+            );
+        }
+
         return visitante.visitarExpressaoAtribuicaoMultipla(this);
     }
 
