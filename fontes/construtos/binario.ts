@@ -74,7 +74,11 @@ export class Binario<TTipoSimbolo extends string = string> implements ConstrutoI
             return 'lógico';
         }
 
-        if (this.esquerda.tipo === 'texto' || this.direita.tipo === 'texto') {
+        // Operações com caracteres resultam em texto, como `'a' + 'b'` (issue #1537).
+        if (
+            ['texto', 'caractere'].includes(this.esquerda.tipo) ||
+            ['texto', 'caractere'].includes(this.direita.tipo)
+        ) {
             return 'texto';
         }
 

@@ -117,7 +117,7 @@ import {
 } from './comum';
 import { MontaoTipos } from './montao-tipos';
 import { ElementoMontaoTipos } from './elemento-montao-tipos';
-import { ClasseDeModulo } from '../interpretador/estruturas';
+import { ClasseDeModulo, ehUmCaractere } from '../interpretador/estruturas';
 import { Simbolo } from '../lexador/simbolo';
 
 import tipoDeDadosDelegua from '../tipos-de-dados/delegua';
@@ -1007,13 +1007,20 @@ export class AvaliadorSintatico
             case tiposDeSimbolos.NÚMERO:
             case tiposDeSimbolos.TEXTO:
                 const simboloNumeroTexto: SimboloInterface = this.avancarEDevolverAnterior();
-                const tipoInferido = simboloNumeroTexto.ehNumeroReal
-                    ? 'real'
-                    : inferirTipoVariavel(simboloNumeroTexto.literal);
                 const delimitadorTexto =
                     simboloNumeroTexto.tipo === tiposDeSimbolos.TEXTO
                         ? simboloNumeroTexto.delimitadorTexto
                         : undefined;
+                // Um único caractere entre aspas simples é um `caractere` (issue #1537).
+                const ehCaractere =
+                    delimitadorTexto === "'" &&
+                    typeof simboloNumeroTexto.literal === 'string' &&
+                    ehUmCaractere(simboloNumeroTexto.literal);
+                const tipoInferido = ehCaractere
+                    ? 'caractere'
+                    : simboloNumeroTexto.ehNumeroReal
+                      ? 'real'
+                      : inferirTipoVariavel(simboloNumeroTexto.literal);
                 return new Literal(
                     this.hashArquivo,
                     Number(simboloNumeroTexto.linha),
@@ -1678,6 +1685,8 @@ export class AvaliadorSintatico
             case tipoDeDadosDelegua.REAL:
                 return ['número'];
             case tipoDeDadosDelegua.TEXTO:
+            // Métodos de um caractere são os de texto (issue #1537).
+            case tipoDeDadosDelegua.CARACTERE:
                 return ['texto'];
             case tipoDeDadosDelegua.VETOR:
             case tipoDeDadosDelegua.VETOR_INTEIRO:
@@ -2080,12 +2089,14 @@ export class AvaliadorSintatico
         if (esquerda instanceof Literal && direita instanceof Literal) {
             const tipoEsquerda = (esquerda as Literal).tipo;
             const tipoDireita = (direita as Literal).tipo;
+            // Caracteres e textos podem ser comparados entre si (issue #1537).
+            const textual = (tipo: string) => (tipo === 'caractere' ? 'texto' : tipo);
             if (
                 tipoEsquerda !== 'qualquer' &&
                 tipoEsquerda !== 'nulo' &&
                 tipoDireita !== 'qualquer' &&
                 tipoDireita !== 'nulo' &&
-                tipoEsquerda !== tipoDireita
+                textual(tipoEsquerda) !== textual(tipoDireita)
             ) {
                 this.erros.push(
                     this.erro(
@@ -3000,7 +3011,7 @@ export class AvaliadorSintatico
                     Number(simboloAssercao.linha),
                     'A asserção falhou.',
                     'texto',
-                    "'"
+                    '"'
                 );
             }
 
@@ -3023,7 +3034,7 @@ export class AvaliadorSintatico
                 Number(simboloAssercao.linha),
                 'A asserção falhou.',
                 'texto',
-                "'"
+                '"'
             );
         }
 
@@ -6124,6 +6135,13 @@ export class AvaliadorSintatico
         this.pilhaEscopos.definirInformacoesVariavel(
             'texto',
             new InformacaoElementoSintatico('texto', 'texto', true, [
+                new InformacaoElementoSintatico('valorParaConverter', 'qualquer'),
+            ])
+        );
+        // Conversão para caractere (issue #1537).
+        this.pilhaEscopos.definirInformacoesVariavel(
+            'caractere',
+            new InformacaoElementoSintatico('caractere', 'caractere', true, [
                 new InformacaoElementoSintatico('valorParaConverter', 'qualquer'),
             ])
         );

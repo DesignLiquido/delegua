@@ -7,7 +7,7 @@ import { FuncaoPadrao } from '../interpretador/estruturas/funcao-padrao';
 import { DescritorTipoClasse } from '../interpretador/estruturas/descritor-tipo-classe';
 import { SimboloInterface, VariavelInterface } from '../interfaces';
 import { InterpretadorInterface } from '../interfaces';
-import { DeleguaFuncao } from '../interpretador/estruturas';
+import { Caractere, caractereParaTexto, DeleguaFuncao, ehUmCaractere } from '../interpretador/estruturas';
 import { Literal, SeletorTuplas, Tupla, TuplaN } from '../construtos';
 
 import { RetornoQuebra } from '../quebras';
@@ -243,6 +243,11 @@ export async function clonar(
         }
 
         if (typeof valorAtual !== 'object') {
+            return valorAtual;
+        }
+
+        // Caracteres são imutáveis (issue #1537).
+        if (valorAtual instanceof Caractere) {
             return valorAtual;
         }
 
@@ -710,7 +715,7 @@ export async function logico(
         return Promise.resolve(false);
     }
 
-    const valor = interpretador.resolverValor(valorParaConverter);
+    const valor = caractereParaTexto(interpretador.resolverValor(valorParaConverter));
 
     if (typeof valor === 'string') {
         const textoNormalizado = valor.trim();
@@ -1402,7 +1407,8 @@ export async function somar(
  * @returns
  */
 export async function tamanho(interpretador: InterpretadorInterface, objeto: any) {
-    const valorObjeto = objeto.hasOwnProperty('valor') ? objeto.valor : objeto;
+    // O tamanho de um caractere é 1, como o de um texto de uma letra (issue #1537).
+    const valorObjeto = caractereParaTexto(objeto.hasOwnProperty('valor') ? objeto.valor : objeto);
 
     if (typeof valorObjeto === 'number') {
         return Promise.reject(
@@ -1453,6 +1459,40 @@ export async function tamanho(interpretador: InterpretadorInterface, objeto: any
     }
 
     return Promise.resolve(valorObjeto.length);
+}
+
+/**
+ * Transforma o valor ou variável em caractere (issue #1537). O valor, como
+ * texto, deve ter exatamente um caractere.
+ * @param {InterpretadorInterface} interpretador A instância do interpretador.
+ * @param {VariavelInterface | any} valorParaConverter O valor ou variável.
+ * @returns {Promise<Caractere | null>} O caractere, ou nulo se o valor é nulo.
+ */
+export async function caractere(
+    interpretador: InterpretadorInterface,
+    valorParaConverter: VariavelInterface | unknown
+): Promise<Caractere | null> {
+    const valor = interpretador.resolverValor(valorParaConverter);
+    if (valor === null || valor === undefined) {
+        return null;
+    }
+
+    if (valor instanceof Caractere) {
+        return valor;
+    }
+
+    const comoTexto = typeof valor === 'string' ? valor : interpretador.paraTexto(valor);
+    if (!ehUmCaractere(comoTexto)) {
+        throw new ErroEmTempoDeExecucao(
+            {
+                hashArquivo: interpretador.hashArquivoDeclaracaoAtual,
+                linha: interpretador.linhaDeclaracaoAtual,
+            } as SimboloInterface,
+            `Não é possível converter o texto '${comoTexto}' para caractere: o texto deve ter exatamente um caractere.`
+        );
+    }
+
+    return new Caractere(comoTexto);
 }
 
 /**

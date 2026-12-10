@@ -20,6 +20,7 @@ import {
     tiposCompativeis,
     valorCompativelComTipo,
     tiposVerificaveisEmExecucao,
+    textoUnicoParaCaractere,
 } from '../conversao-tipos';
 
 /**
@@ -176,7 +177,8 @@ export class DeleguaFuncao extends Chamavel {
             return valor;
         }
 
-        const valorResolvido = visitante.resolverValor(valor);
+        // Um texto de uma letra é aceito por um destino `caractere` (issue #1537).
+        const valorResolvido = textoUnicoParaCaractere(tipo, visitante.resolverValor(valor));
         if (valorResolvido === null || valorResolvido === undefined) {
             return valorResolvido;
         }

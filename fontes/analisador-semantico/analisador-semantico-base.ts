@@ -226,16 +226,27 @@ export abstract class AnalisadorSemanticoBase implements AnalisadorSemanticoInte
     }
 
     /**
+     * Um caractere pode ser usado em qualquer lugar em que se espera um texto
+     * (issue #1537). Por isso, nas verificações de tipos, `caractere` é tratado
+     * como `texto`.
+     * @param {string | undefined} tipo O tipo.
+     * @returns {string | undefined} O tipo usado nas verificações.
+     */
+    protected tipoParaVerificacao(tipo: string | undefined): string | undefined {
+        return tipo === 'caractere' ? 'texto' : tipo;
+    }
+
+    /**
      * Obtém o tipo de uma expressão (pode ser Literal, Variavel, Binario, Leia, etc)
      */
     protected obterTipoExpressao(expressao: ConstrutoInterface): string | null {
         if (expressao instanceof Literal) {
-            return expressao.tipo;
+            return this.tipoParaVerificacao(expressao.tipo);
         }
 
         if (expressao instanceof Variavel) {
             const variavel = this.gerenciadorEscopos.buscar(expressao.simbolo.lexema);
-            return variavel?.tipo || null;
+            return this.tipoParaVerificacao(variavel?.tipo) || null;
         }
 
         if (expressao instanceof Binario) {

@@ -43,6 +43,8 @@ import {
     VarMultiplo,
 } from '../declaracoes';
 import {
+    Caractere,
+    caractereParaTexto,
     Chamavel,
     DescritorTipoClasse,
     DeleguaFuncao,
@@ -680,6 +682,11 @@ export class InterpretadorBase implements InterpretadorInterface {
     }
 
     visitarExpressaoLiteral(expressao: Literal): any {
+        // `'a'`: um único caractere entre aspas simples (issue #1537).
+        if (expressao.tipo === 'caractere' && typeof expressao.valor === 'string') {
+            return new Caractere(expressao.valor);
+        }
+
         if (this.regexInterpolacao.test(String(expressao.valor))) {
             const valorComoTexto = String(expressao.valor);
             return encadear(
@@ -1008,7 +1015,10 @@ export class InterpretadorBase implements InterpretadorInterface {
      * @param direita Outra variável.
      * @returns Verdadeiro se são iguais. Falso em caso contrário.
      */
-    eIgual(esquerda: VariavelInterface | any, direita: VariavelInterface | any): boolean {
+    eIgual(esquerdaOriginal: VariavelInterface | any, direitaOriginal: VariavelInterface | any): boolean {
+        // Um caractere é igual ao texto de mesma letra: `'a' == "a"` (issue #1537).
+        const esquerda: VariavelInterface | any = caractereParaTexto(esquerdaOriginal);
+        const direita: VariavelInterface | any = caractereParaTexto(direitaOriginal);
         if (esquerda === null && direita === null) return true;
         if (esquerda === null) return false;
 
@@ -1201,6 +1211,30 @@ export class InterpretadorBase implements InterpretadorInterface {
     }
 
     /**
+     * Um caractere é tratado como um texto de uma letra em operações (issue #1537).
+     * Aceita tanto o valor quanto o registro de uma variável (`VariavelInterface`).
+     * @param {VariavelInterface | unknown} operando O operando.
+     * @returns {VariavelInterface | unknown} O operando, com o caractere convertido para texto.
+     */
+    protected caractereComoTexto(operando: VariavelInterface | unknown): VariavelInterface | unknown {
+        if (operando instanceof Caractere) {
+            return operando.conteudo;
+        }
+
+        if (
+            operando !== null &&
+            typeof operando === 'object' &&
+            Object.prototype.hasOwnProperty.call(operando, 'valor') &&
+            (operando as VariavelInterface).valor instanceof Caractere
+        ) {
+            const variavel = operando as VariavelInterface;
+            return { ...variavel, valor: (variavel.valor as Caractere).conteudo, tipo: 'texto' };
+        }
+
+        return operando;
+    }
+
+    /**
      * Executa a operação binária depois de os dois lados terem sido avaliados. Também usado pelo
      * interpretador com depuração, que pode pausar entre a avaliação de um lado e do outro.
      * @param {Binario} expressao A expressão binária.
@@ -1210,9 +1244,12 @@ export class InterpretadorBase implements InterpretadorInterface {
      */
     operarBinario(
         expressao: Binario,
-        esquerda: VariavelInterface | any,
-        direita: VariavelInterface | any
+        esquerdaOriginal: VariavelInterface | any,
+        direitaOriginal: VariavelInterface | any
     ): any {
+        // Em operações, um caractere se comporta como um texto de uma letra (issue #1537).
+        const esquerda: VariavelInterface | any = this.caractereComoTexto(esquerdaOriginal);
+        const direita: VariavelInterface | any = this.caractereComoTexto(direitaOriginal);
         const valorEsquerdo: any = this.resolverValor(esquerda);
         const valorDireito: any = this.resolverValor(direita);
 
@@ -2140,16 +2177,21 @@ export class InterpretadorBase implements InterpretadorInterface {
     protected logicaContemOuEm(esquerda: any, direita: any, expressao: Logico) {
         const valorEsquerdoResolvido = this.resolverValor(esquerda);
         const valorDireitoResolvido = this.resolverValor(direita);
-        if (
-            Array.isArray(valorDireitoResolvido) ||
-            typeof valorDireitoResolvido === tipoDeDadosPrimitivos.TEXTO
-        ) {
-            const avaliacao = valorDireitoResolvido.includes(valorEsquerdoResolvido);
+        if (Array.isArray(valorDireitoResolvido)) {
+            // Usa a igualdade de Delégua, para que `'a' em ["a"]` seja verdadeiro (issue #1537).
+            const avaliacao = valorDireitoResolvido.some((elemento: unknown) =>
+                this.eIgual(this.resolverValor(elemento), valorEsquerdoResolvido)
+            );
+            return expressao.negado ? !avaliacao : avaliacao;
+        }
+
+        if (typeof valorDireitoResolvido === tipoDeDadosPrimitivos.TEXTO) {
+            const avaliacao = valorDireitoResolvido.includes(caractereParaTexto(valorEsquerdoResolvido));
             return expressao.negado ? !avaliacao : avaliacao;
         }
 
         if (valorDireitoResolvido !== null && typeof valorDireitoResolvido === 'object') {
-            const avaliacao = valorEsquerdoResolvido in valorDireitoResolvido;
+            const avaliacao = caractereParaTexto(valorEsquerdoResolvido) in valorDireitoResolvido;
             return expressao.negado ? !avaliacao : avaliacao;
         }
 
@@ -2465,7 +2507,8 @@ export class InterpretadorBase implements InterpretadorInterface {
                     // e constantes casem pelo valor (issue #1504).
                     const condicaoAvaliada = this.resolverValor(await this.avaliar(condicao));
 
-                    if (condicaoAvaliada === valorCondicaoEscolha) {
+                    // Um caractere casa com o texto de mesma letra (issue #1537).
+                    if (caractereParaTexto(condicaoAvaliada) === caractereParaTexto(valorCondicaoEscolha)) {
                         return await this.executarBloco(caminho.declaracoes);
                     }
                 }
@@ -2818,6 +2861,18 @@ export class InterpretadorBase implements InterpretadorInterface {
         descricao: 'Variável' | 'Constante'
     ): void {
         if (!tipoExplicito) {
+            return;
+        }
+
+        if (tipo === 'caractere') {
+            // Aceita um caractere ou um texto de uma letra (issue #1537).
+            const valorResolvido = this.resolverValor(valor);
+            if (!valorCompativelComTipo(tipo, valorResolvido)) {
+                throw new ErroEmTempoDeExecucao(
+                    simbolo,
+                    `${descricao} '${simbolo.lexema}' é do tipo '${tipo}' e não pode receber um valor do tipo '${descreverTipoValor(valorResolvido)}'.`
+                );
+            }
             return;
         }
 

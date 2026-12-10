@@ -46,6 +46,8 @@ import {
     MetodoPrimitiva,
     ObjetoDeleguaClasse,
     ObjetoPadrao,
+    Caractere,
+    caractereParaTexto,
     OBJETO_BASE,
     ReferenciaMontao,
     SuperProxy,
@@ -276,7 +278,11 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
      */
     private paraTextoTupla(tupla: Tupla, visitados: Set<unknown>): string {
         const elementosTexto = elementosDaTupla(tupla).map((elemento) =>
-            typeof elemento === 'string' ? `"${elemento}"` : this.paraTexto(elemento, visitados)
+            typeof elemento === 'string'
+                ? `"${elemento}"`
+                : elemento instanceof Caractere
+                  ? `'${elemento.conteudo}'`
+                  : this.paraTexto(elemento, visitados)
         );
         return `(${elementosTexto.join(', ')})`;
     }
@@ -322,6 +328,7 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
         if (objeto.valor instanceof ObjetoPadrao) return objeto.valor.paraTexto();
         if (objeto instanceof Literal) return objeto.paraTextoSaida();
         if (objeto instanceof Tupla) return this.paraTextoTupla(objeto, visitados);
+        if (objeto instanceof Caractere) return objeto.conteudo;
         if (
             objeto instanceof ObjetoDeleguaClasse ||
             objeto instanceof DeleguaFuncao ||
@@ -369,6 +376,12 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
 
                 if (elemento instanceof Tupla) {
                     retornoVetor += this.paraTextoTupla(elemento, visitados) + ', ';
+                    continue;
+                }
+
+                // Caracteres dentro de estruturas são escritos entre aspas simples (issue #1537).
+                if (elemento instanceof Caractere) {
+                    retornoVetor += `'${elemento.conteudo}', `;
                     continue;
                 }
 
@@ -946,7 +959,10 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
             paraCada.vetorOuDicionario.tipo === 'texto' ||
             typeof valorVetorOuDicionarioResolvido === 'string'
         ) {
-            valorVetorOuDicionarioResolvido = valorVetorOuDicionarioResolvido.split('');
+            // Cada elemento de um texto é um caractere (issue #1537).
+            valorVetorOuDicionarioResolvido = valorVetorOuDicionarioResolvido
+                .split('')
+                .map((letra: string) => new Caractere(letra));
         }
 
         if (!Array.isArray(valorVetorOuDicionarioResolvido)) {
@@ -1180,7 +1196,8 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
                 );
             }
 
-            return objeto.charAt(valorIndice);
+            // O elemento de um texto é um caractere (issue #1537).
+            return new Caractere(objeto.charAt(valorIndice));
         }
 
         return Promise.reject(
@@ -1430,7 +1447,8 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
             variavelObjeto = (variavelObjeto as any).valor;
         }
 
-        const objeto = this.resolverValor(variavelObjeto);
+        // Métodos de um caractere são os de texto (issue #1537).
+        const objeto = caractereParaTexto(this.resolverValor(variavelObjeto));
 
         if (objeto === null || objeto === undefined) {
             return Promise.reject(
@@ -1514,7 +1532,7 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
             return expressao.nomeMetodo in objeto.componentes ? objeto.componentes[expressao.nomeMetodo] : null;
         }
 
-        let tipoObjeto = variavelObjeto.tipo;
+        let tipoObjeto = variavelObjeto.tipo === 'caractere' ? 'texto' : variavelObjeto.tipo;
         // Variáveis de iteração de 'para cada' (e argumentos vindos delas) são
         // definidas como 'qualquer': o tipo real vem do valor.
         if (tipoObjeto === null || tipoObjeto === undefined || tipoObjeto === tipoDeDadosDelegua.QUALQUER) {
@@ -1671,7 +1689,8 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
             variavelObjeto = retornoQuebra.valor;
         }
 
-        const objeto = this.resolverValor(variavelObjeto, true);
+        // Métodos de um caractere são os de texto (issue #1537).
+        const objeto = caractereParaTexto(this.resolverValor(variavelObjeto, true));
 
         if (objeto === null || objeto === undefined) {
             return Promise.reject(
@@ -1824,7 +1843,7 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
             return expressao.simbolo.lexema in objeto.componentes ? objeto.componentes[expressao.simbolo.lexema] : null;
         }
 
-        let tipoObjeto = variavelObjeto.tipo;
+        let tipoObjeto = variavelObjeto.tipo === 'caractere' ? 'texto' : variavelObjeto.tipo;
         // Variáveis de iteração de 'para cada' (e argumentos vindos delas) são
         // definidas como 'qualquer': o tipo real vem do valor.
         if (tipoObjeto === null || tipoObjeto === undefined || tipoObjeto === tipoDeDadosDelegua.QUALQUER) {
@@ -2001,7 +2020,8 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
             variavelObjeto = (variavelObjeto as RetornoQuebra).valor;
         }
 
-        const objeto = this.resolverValor(variavelObjeto);
+        // Métodos de um caractere são os de texto (issue #1537).
+        const objeto = caractereParaTexto(this.resolverValor(variavelObjeto));
 
         if (objeto === null || objeto === undefined) {
             return Promise.reject(
@@ -2068,7 +2088,7 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
             return expressao.nomePropriedade in objeto.componentes ? objeto.componentes[expressao.nomePropriedade] : null;
         }
 
-        let tipoObjeto = variavelObjeto.tipo;
+        let tipoObjeto = variavelObjeto.tipo === 'caractere' ? 'texto' : variavelObjeto.tipo;
         // Variáveis de iteração de 'para cada' (e argumentos vindos delas) são
         // definidas como 'qualquer': o tipo real vem do valor.
         if (tipoObjeto === null || tipoObjeto === undefined || tipoObjeto === tipoDeDadosDelegua.QUALQUER) {
@@ -2393,7 +2413,7 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
      * do valor atual (issue #1505). Nos demais casos, devolve `undefined`.
      */
     private tipoEmExecucaoParaTipoDe(variavel: Variavel): string | undefined {
-        const tiposEscalares = ['número', 'numero', 'inteiro', 'real', 'longo', 'texto', 'lógico', 'logico'];
+        const tiposEscalares = ['número', 'numero', 'inteiro', 'real', 'longo', 'texto', 'caractere', 'lógico', 'logico'];
         if (!tiposEscalares.includes(variavel.tipo)) {
             return undefined;
         }

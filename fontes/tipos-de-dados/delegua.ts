@@ -1,4 +1,5 @@
 export default {
+    CARACTERE: 'caractere',
     DICIONARIO: 'dicionario',
     DICIONÁRIO: 'dicionário',
     FUNCAO: 'funcao',
@@ -19,6 +20,7 @@ export default {
     TUPLA: 'tupla',
     VAZIO: 'vazio',
     VETOR: 'vetor',
+    VETOR_CARACTERE: 'caractere[]',
     VETOR_INTEIRO: 'inteiro[]',
     VETOR_LOGICO: 'logico[]',
     VETOR_LÓGICO: 'lógico[]',

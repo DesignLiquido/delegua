@@ -64,6 +64,7 @@ import { PilhaVariaveis } from './pilha-variaveis';
 import primitivasTexto from '../bibliotecas/primitivas-texto';
 import primitivasVetor from '../bibliotecas/primitivas-vetor';
 import { Extensao } from '../declaracoes/extensao';
+import { ehUmCaractere } from '../interpretador/estruturas/caractere';
 
 /**
  * O Analisador Semântico de Delégua.
@@ -214,10 +215,24 @@ export class AnalisadorSemantico extends AnalisadorSemanticoBase {
             }
             if (declaracao.inicializador instanceof Literal) {
                 const literal = declaracao.inicializador as Literal;
-                if (declaracao.tipo === 'texto' && literal.tipo !== 'texto') {
+                const tipoLiteral = this.tipoParaVerificacao(literal.tipo);
+                if (declaracao.tipo === 'texto' && tipoLiteral !== 'texto') {
                     this.erro(
                         declaracao.simbolo,
                         `Atribuição inválida para '${declaracao.simbolo.lexema}': é esperado um valor do tipo texto. Atual: ${literal.tipo}.`
+                    );
+                }
+                // Uma variável `caractere` aceita um caractere ou um texto de uma letra (issue #1537).
+                if (
+                    declaracao.tipo === 'caractere' &&
+                    !(
+                        literal.tipo === 'caractere' ||
+                        (typeof literal.valor === 'string' && ehUmCaractere(literal.valor))
+                    )
+                ) {
+                    this.erro(
+                        declaracao.simbolo,
+                        `Atribuição inválida para '${declaracao.simbolo.lexema}': é esperado um único caractere. Atual: ${literal.tipo}.`
                     );
                 }
                 if (
@@ -625,7 +640,7 @@ export class AnalisadorSemantico extends AnalisadorSemanticoBase {
                 let valorLiteral = typeof (expressao.valor as Literal).valor;
                 if (!['qualquer'].includes(valor.tipo)) {
                     if (valorLiteral === 'string') {
-                        if (valor.tipo != 'texto') {
+                        if (this.tipoParaVerificacao(valor.tipo) != 'texto') {
                             this.erro(simboloAlvo, `Esperado tipo '${valor.tipo}' na atribuição.`);
                             return Promise.resolve();
                         }
@@ -778,7 +793,8 @@ export class AnalisadorSemantico extends AnalisadorSemanticoBase {
                             tiposNumericos.includes(tipo);
 
                         if (
-                            condicaoLiteral.tipo !== tipo &&
+                            this.tipoParaVerificacao(condicaoLiteral.tipo) !==
+                                this.tipoParaVerificacao(tipo) &&
                             !ambosSaoNumericos &&
                             tipo !== 'qualquer'
                         ) {
@@ -2203,9 +2219,51 @@ export class AnalisadorSemantico extends AnalisadorSemanticoBase {
         // Verifica variáveis não usadas ao final
         this.verificarVariaveisNaoUsadas();
 
+        this.verificarTextosEntreAspasSimples(declaracoes);
+
         return {
             diagnosticos: this.diagnosticos,
         } as RetornoAnalisadorSemanticoInterface;
+    }
+
+    /**
+     * Aspas simples são para um único caractere, e aspas duplas para textos
+     * (issue #1537). Literais entre aspas simples que não têm exatamente um
+     * caractere, como `'abc'` ou `''`, continuam sendo textos, mas geram um aviso.
+     * @param {Declaracao[]} declaracoes As declarações analisadas.
+     */
+    private verificarTextosEntreAspasSimples(declaracoes: Declaracao[]): void {
+        const visitados = new Set<object>();
+        const pendentes: unknown[] = [...declaracoes];
+
+        while (pendentes.length > 0) {
+            const atual = pendentes.pop();
+            if (atual === null || typeof atual !== 'object' || visitados.has(atual)) {
+                continue;
+            }
+
+            visitados.add(atual);
+
+            if (
+                atual instanceof Literal &&
+                atual.delimitadorTexto === "'" &&
+                typeof atual.valor === 'string' &&
+                !ehUmCaractere(atual.valor)
+            ) {
+                this.aviso(
+                    {
+                        lexema: `'${atual.valor}'`,
+                        tipo: 'TEXTO',
+                        linha: atual.linha,
+                        hashArquivo: atual.hashArquivo,
+                    } as SimboloInterface,
+                    `Aspas simples são para um único caractere. Use aspas duplas para textos: "${atual.valor}".`,
+                    'SEMANTICO_TEXTO_ENTRE_ASPAS_SIMPLES'
+                );
+            }
+
+            pendentes.push(...Object.values(atual));
+        }
     }
 }
 

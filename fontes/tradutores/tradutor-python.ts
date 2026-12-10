@@ -570,6 +570,8 @@ export class TradutorPython implements TradutorInterface<Declaracao> {
         textoArgumentos = textoArgumentos.slice(0, -2);
 
         switch (variavel.simbolo.lexema) {
+            // Caractere (issue #1537).
+            case 'caractere':
             case 'texto':
                 return `str(${textoArgumentos})`;
             case 'real':

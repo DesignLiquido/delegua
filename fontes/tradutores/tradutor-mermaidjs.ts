@@ -924,6 +924,8 @@ export class TradutorMermaidJs implements TradutorInterface<Declaracao>, Visitan
         switch (expressao.tipo) {
             case 'lógico':
                 return Promise.resolve(expressao.valor ? 'verdadeiro' : 'falso');
+            // Caractere (issue #1537).
+            case 'caractere':
             case 'texto':
                 return Promise.resolve(`\\'${expressao.valor}\\'`);
             default:

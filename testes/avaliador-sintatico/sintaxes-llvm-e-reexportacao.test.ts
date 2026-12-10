@@ -250,8 +250,8 @@ describe('Importação para re-exportação', () => {
 
         expect(formatado.split('\n')).toEqual(
             expect.arrayContaining([
-                "importar { dobro, triplo } de './a' para re-exportacao",
-                "importar tudo como m de './b'",
+                'importar { dobro, triplo } de "./a" para re-exportacao',
+                'importar tudo como m de "./b"',
             ])
         );
     });
