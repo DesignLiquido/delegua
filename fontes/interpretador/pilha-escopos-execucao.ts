@@ -1,4 +1,5 @@
 import { DescritorTipoClasse, DeleguaFuncao, ReferenciaMontao } from './estruturas';
+import { nomeClasseDoValor, valorCompativelComTipoClasse } from './compatibilidade-classes';
 import { ErroEmTempoDeExecucao } from '../excecoes';
 import { SimboloInterface, VariavelInterface } from '../interfaces';
 import { EscopoExecucaoInterface } from '../interfaces/escopo-execucao';
@@ -97,13 +98,10 @@ export class PilhaEscoposExecucao implements PilhaEscoposExecucaoInterface {
     }
 
     definirVariavel(nomeVariavel: string, valor: any, tipo?: string, tipoExplicito?: boolean) {
-        const variavel = this.pilha[this.pilha.length - 1].espacoMemoria.valores[nomeVariavel];
-
+        // Uma redeclaração no mesmo escopo substitui a anterior, inclusive o tipo (issue #1505).
         let tipoVariavel: string;
         let subtipo: string = undefined;
-        if (variavel && variavel.hasOwnProperty('tipo')) {
-            tipoVariavel = variavel.tipo;
-        } else if (valor && valor.constructor === DeleguaFuncao) {
+        if (valor && valor.constructor === DeleguaFuncao) {
             tipoVariavel = 'função';
             if (tipo !== undefined) {
                 tipoVariavel = `função<${tipo}>`;
@@ -152,24 +150,92 @@ export class PilhaEscoposExecucao implements PilhaEscoposExecucaoInterface {
             );
         }
 
-        if (variavel.tipoExplicito && variavel.tipo !== 'qualquer') {
-            const tipoDoValor = inferirTipoVariavel(valor);
-            if (!this.tiposCompativeis(variavel.tipo, tipoDoValor as string)) {
-                throw new ErroEmTempoDeExecucao(
-                    simbolo,
-                    `Variável '${simbolo.lexema}' é do tipo '${variavel.tipo}' e não pode receber um valor do tipo '${tipoDoValor}'.`
-                );
+        espacoMemoriaAncestral.valores[simbolo.lexema] = this.novoValorVariavel(simbolo, variavel, valor);
+    }
+
+    /**
+     * Procura uma classe declarada pelo nome, do escopo mais interno ao mais externo.
+     * @param {string} nome O nome da classe.
+     * @returns {DescritorTipoClasse | undefined} A classe, ou `undefined` se o nome não é de uma classe.
+     */
+    private buscarClasse(nome: string): DescritorTipoClasse | undefined {
+        for (let i = 1; i <= this.pilha.length; i++) {
+            const elemento = this.pilha[this.pilha.length - i].espacoMemoria.valores[nome];
+            if (elemento === undefined) {
+                continue;
             }
+
+            if (elemento instanceof DescritorTipoClasse) {
+                return elemento;
+            }
+
+            return elemento?.valor instanceof DescritorTipoClasse ? elemento.valor : undefined;
         }
 
-        espacoMemoriaAncestral.valores[simbolo.lexema] = {
-            valor,
-            tipo:
-                variavel.tipo === 'nulo' && !variavel.tipoExplicito
-                    ? (inferirTipoVariavel(valor) as string)
-                    : variavel.tipo || (inferirTipoVariavel(valor) as string),
+        return undefined;
+    }
+
+    /**
+     * Verifica um valor atribuído a uma variável com tipo explícito escalar ou de classe.
+     */
+    private verificarAtribuicaoTipoExplicito(
+        simbolo: SimboloInterface,
+        tipo: string,
+        valor: unknown
+    ): void {
+        const compativelComClasse = valorCompativelComTipoClasse(tipo, valor, (nome) =>
+            this.buscarClasse(nome)
+        );
+        if (compativelComClasse === true) {
+            return;
+        }
+
+        const tipoDoValor = nomeClasseDoValor(valor) ?? (inferirTipoVariavel(valor) as string);
+        if (compativelComClasse === false || !this.tiposCompativeis(tipo, tipoDoValor)) {
+            throw new ErroEmTempoDeExecucao(
+                simbolo,
+                `Variável '${simbolo.lexema}' é do tipo '${tipo}' e não pode receber um valor do tipo '${tipoDoValor}'.`
+            );
+        }
+    }
+
+    /**
+     * Monta o novo registro de uma variável que recebe um valor por inteiro (sem índice).
+     * Com tipo explícito, o valor é verificado e convertido para o tipo, e `nulo` é
+     * sempre aceito. Sem tipo explícito, a variável passa a ter o tipo do novo valor,
+     * sem conversão (issue #1505).
+     */
+    private novoValorVariavel(
+        simbolo: SimboloInterface,
+        variavel: VariavelInterface,
+        valor: unknown
+    ): VariavelInterface {
+        if (!variavel.tipoExplicito || variavel.tipo === 'qualquer') {
+            return {
+                valor,
+                tipo: inferirTipoVariavel(valor) as string,
+                imutavel: false,
+                tipoExplicito: variavel.tipoExplicito,
+            };
+        }
+
+        if (valor === null || valor === undefined) {
+            return { valor: null, tipo: variavel.tipo, imutavel: false, tipoExplicito: true };
+        }
+
+        if (ehTipoComposto(variavel.tipo)) {
+            // Vetores e dicionários: verifica também elementos, chaves e
+            // valores, em qualquer profundidade (issue #1507).
+            this.verificarAtribuicaoTipoComposto(simbolo, variavel.tipo, valor, undefined);
+        } else {
+            this.verificarAtribuicaoTipoExplicito(simbolo, variavel.tipo, valor);
+        }
+
+        return {
+            valor: this.converterValor(variavel.tipo, valor),
+            tipo: variavel.tipo,
             imutavel: false,
-            tipoExplicito: variavel.tipoExplicito,
+            tipoExplicito: true,
         };
     }
 
@@ -210,47 +276,22 @@ export class PilhaEscoposExecucao implements PilhaEscoposExecucaoInterface {
                     );
                 }
 
-                if (variavel.tipoExplicito && ehTipoComposto(variavel.tipo)) {
-                    // Vetores e dicionários: verifica também elementos, chaves e
-                    // valores, em qualquer profundidade (issue #1507). Com índice
-                    // (`v[0] = x`), verifica apenas o elemento atribuído.
-                    this.verificarAtribuicaoTipoComposto(simbolo, variavel.tipo, valor, indice);
-                } else if (variavel.tipoExplicito && variavel.tipo !== 'qualquer') {
-                    const tipoDoValor = inferirTipoVariavel(valor);
-                    if (!this.tiposCompativeis(variavel.tipo, tipoDoValor as string)) {
-                        throw new ErroEmTempoDeExecucao(
-                            simbolo,
-                            `Variável '${simbolo.lexema}' é do tipo '${variavel.tipo}' e não pode receber um valor do tipo '${tipoDoValor}'.`
-                        );
-                    }
+                if (indice === undefined || indice === null) {
+                    espacoMemoria.valores[simbolo.lexema] = this.novoValorVariavel(simbolo, variavel, valor);
+                    return;
                 }
 
-                const tipoAtual =
-                    variavel && variavel.hasOwnProperty('tipo') ? variavel.tipo : null;
-                const deveLiberarTipo = tipoAtual === 'nulo' && !variavel.tipoExplicito;
-                const tipoInferido =
-                    tipoAtual && !deveLiberarTipo ? tipoAtual : inferirTipoVariavel(valor);
-                const tipo = (tipoInferido || 'objeto').toLowerCase() as TipoInferencia;
+                // Atribuição por índice (`v[0] = x`): em tipos compostos, verifica
+                // apenas o elemento atribuído (issue #1507).
+                if (variavel.tipoExplicito && ehTipoComposto(variavel.tipo)) {
+                    this.verificarAtribuicaoTipoComposto(simbolo, variavel.tipo, valor, indice);
+                }
 
-                const valorResolvido = this.converterValor(tipo, valor);
-
-                if (indice !== undefined && indice !== null) {
-                    let variavelValor = variavel.valor;
-                    if (variavelValor instanceof Array || variavelValor instanceof Object) {
-                        variavelValor[indice] = valorResolvido;
-                    } else {
-                        throw new ErroEmTempoDeExecucao(
-                            simbolo,
-                            'Variável não é um vetor ou dicionário.'
-                        );
-                    }
+                const variavelValor = variavel.valor;
+                if (variavelValor instanceof Array || variavelValor instanceof Object) {
+                    variavelValor[indice] = valor;
                 } else {
-                    espacoMemoria.valores[simbolo.lexema] = {
-                        valor: valorResolvido,
-                        tipo,
-                        imutavel: false,
-                        tipoExplicito: variavel.tipoExplicito,
-                    };
+                    throw new ErroEmTempoDeExecucao(simbolo, 'Variável não é um vetor ou dicionário.');
                 }
 
                 return;

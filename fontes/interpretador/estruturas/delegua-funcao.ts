@@ -224,6 +224,16 @@ export class DeleguaFuncao extends Chamavel {
         );
     }
 
+    /**
+     * Tipos de parâmetro que, como em variáveis com tipo explícito, são verificados
+     * e convertidos quando o parâmetro recebe novos valores na função.
+     * @param {string | undefined} tipo O tipo anotado do parâmetro.
+     * @returns {boolean} Se o parâmetro deve ser registrado com tipo explícito.
+     */
+    protected ehTipoParametroVerificavel(tipo: string | undefined): boolean {
+        return tipo !== undefined && (tiposVerificaveisEmExecucao.includes(tipo) || ehTipoComposto(tipo));
+    }
+
     protected async resolverAmbiente(
         visitante: InterpretadorInterface,
         argumentos: Array<ArgumentoInterface>
@@ -297,6 +307,15 @@ export class DeleguaFuncao extends Chamavel {
                         valor: valorFinal,
                         tipo: inferirTipoVariavel(valorFinal),
                         imutavel: true,
+                    };
+                } else if (this.ehTipoParametroVerificavel(parametro.tipoDado)) {
+                    // Parâmetro com tipo anotado segue as regras de variáveis com tipo
+                    // explícito também quando recebe novos valores na função (issue #1505).
+                    ambiente.valores[nome] = {
+                        valor: valorFinal,
+                        tipo: parametro.tipoDado,
+                        imutavel: false,
+                        tipoExplicito: true,
                     };
                 } else {
                     ambiente.valores[nome] = valorFinal;

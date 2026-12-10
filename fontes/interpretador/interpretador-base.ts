@@ -98,6 +98,7 @@ import { PilhaEscoposExecucao } from './pilha-escopos-execucao';
 import { ContinuarQuebra, obterQuebra, Quebra, RetornoQuebra, SustarQuebra } from '../quebras';
 import { PilhaEscoposExecucaoInterface } from '../interfaces/pilha-escopos-execucao-interface';
 import { inferirTipoVariavel } from '../inferenciador';
+import { nomeClasseDoValor, valorCompativelComTipoClasse } from './compatibilidade-classes';
 import { MetodoPrimitiva } from './estruturas/metodo-primitiva';
 import { ArgumentoInterface } from './argumento-interface';
 
@@ -2673,7 +2674,12 @@ export class InterpretadorBase implements InterpretadorInterface {
         valor: unknown,
         descricao: 'Variável' | 'Constante'
     ): void {
-        if (!tipoExplicito || !ehTipoComposto(tipo)) {
+        if (!tipoExplicito) {
+            return;
+        }
+
+        if (!ehTipoComposto(tipo)) {
+            this.verificarTipoClasseDeclarado(simbolo, tipo, valor, descricao);
             return;
         }
 
@@ -2682,6 +2688,36 @@ export class InterpretadorBase implements InterpretadorInterface {
             throw new ErroEmTempoDeExecucao(
                 simbolo,
                 `${descricao} '${simbolo.lexema}' é do tipo '${tipo}' e não pode receber um valor do tipo '${descreverTipoValor(valor, resolver)}'.`
+            );
+        }
+    }
+
+    /**
+     * Verifica o valor inicial de uma variável ou constante cujo tipo anotado é
+     * uma classe: são aceitas instâncias da classe ou de suas subclasses, e `nulo` (issue #1505).
+     */
+    protected verificarTipoClasseDeclarado(
+        simbolo: SimboloInterface,
+        tipo: string,
+        valor: unknown,
+        descricao: 'Variável' | 'Constante'
+    ): void {
+        const valorResolvido = this.resolverValor(valor);
+        const compativel = valorCompativelComTipoClasse(tipo, valorResolvido, (nome: string) => {
+            try {
+                const elemento = this.pilhaEscoposExecucao.obterVariavelPorNome(nome);
+                return elemento?.valor instanceof DescritorTipoClasse ? elemento.valor : undefined;
+            } catch (_erro: unknown) {
+                return undefined;
+            }
+        });
+
+        if (compativel === false) {
+            const tipoDoValor =
+                nomeClasseDoValor(valorResolvido) ?? (inferirTipoVariavel(valorResolvido) as string);
+            throw new ErroEmTempoDeExecucao(
+                simbolo,
+                `${descricao} '${simbolo.lexema}' é do tipo '${tipo}' e não pode receber um valor do tipo '${tipoDoValor}'.`
             );
         }
     }
