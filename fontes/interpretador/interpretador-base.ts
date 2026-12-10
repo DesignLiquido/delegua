@@ -1,3 +1,9 @@
+import {
+    descreverTipoValor,
+    ehTipoComposto,
+    valorCompativelComTipo,
+    verificarElementoTipoComposto,
+} from './conversao-tipos';
 import { paraTextoComMetodoDeClasse } from './texto-objeto';
 import { construtosDaTupla, ehTupla, elementosDaTupla } from './tuplas';
 import { ehDicionario, elementosDoPar, paresDoDicionario } from './pares-dicionario';
@@ -2599,6 +2605,13 @@ export class InterpretadorBase implements InterpretadorInterface {
      */
     visitarDeclaracaoConst(declaracao: Const): any {
         return encadear(this.avaliacaoDeclaracaoVarOuConst(declaracao), (valorFinal: any) => {
+            this.verificarTipoCompostoDeclarado(
+                declaracao.simbolo,
+                declaracao.tipo,
+                declaracao.tipoExplicito,
+                valorFinal,
+                'Constante'
+            );
             this.pilhaEscoposExecucao.definirConstante(
                 declaracao.simbolo.lexema,
                 valorFinal,
@@ -2610,6 +2623,36 @@ export class InterpretadorBase implements InterpretadorInterface {
                 tipoExplicito: declaracao.tipoExplicito,
             };
         });
+    }
+
+    /**
+     * Verifica o valor inicial de uma variável ou constante declarada com tipo
+     * composto (`inteiro[]`, `inteiro[][]`, `dicionario<texto, inteiro>`),
+     * inclusive os elementos, as chaves e os valores (issue #1507).
+     * @param {SimboloInterface} simbolo O símbolo da variável ou constante.
+     * @param {string} tipo O tipo declarado.
+     * @param {boolean} tipoExplicito Se o tipo foi declarado explicitamente.
+     * @param {unknown} valor O valor inicial.
+     * @param {string} descricao `Variável` ou `Constante`, para a mensagem de erro.
+     */
+    protected verificarTipoCompostoDeclarado(
+        simbolo: SimboloInterface,
+        tipo: string,
+        tipoExplicito: boolean,
+        valor: unknown,
+        descricao: 'Variável' | 'Constante'
+    ): void {
+        if (!tipoExplicito || !ehTipoComposto(tipo)) {
+            return;
+        }
+
+        const resolver = (valorOriginal: unknown): unknown => this.resolverValor(valorOriginal);
+        if (!valorCompativelComTipo(tipo, valor, resolver)) {
+            throw new ErroEmTempoDeExecucao(
+                simbolo,
+                `${descricao} '${simbolo.lexema}' é do tipo '${tipo}' e não pode receber um valor do tipo '${descreverTipoValor(valor, resolver)}'.`
+            );
+        }
     }
 
     /**
@@ -2653,6 +2696,41 @@ export class InterpretadorBase implements InterpretadorInterface {
         return new DeleguaFuncao(null, funcaoConstruto).capturarEscopo(this.pilhaEscoposExecucao);
     }
 
+    /**
+     * Em uma atribuição por índice (`v[0] = x`, `d["a"] = x`) a uma variável
+     * declarada com tipo composto (`inteiro[]`, `dicionario<texto, inteiro>`),
+     * verifica o tipo do elemento atribuído e, em dicionários, o da chave (issue #1507).
+     * @returns {ErroEmTempoDeExecucao | undefined} O erro, se a atribuição é inválida.
+     */
+    protected verificarElementoAtribuidoPorIndice(
+        expressao: AtribuicaoPorIndice,
+        objeto: unknown,
+        indice: unknown,
+        valor: unknown
+    ): ErroEmTempoDeExecucao | undefined {
+        if (!(expressao.objeto instanceof Variavel)) {
+            return undefined;
+        }
+
+        const variavelAlvo = objeto as VariavelInterface;
+        if (!variavelAlvo?.tipoExplicito || !ehTipoComposto(variavelAlvo.tipo)) {
+            return undefined;
+        }
+
+        const mensagemErro = verificarElementoTipoComposto(
+            expressao.objeto.simbolo.lexema,
+            variavelAlvo.tipo,
+            this.resolverValor(indice),
+            valor,
+            (valorOriginal: unknown) => this.resolverValor(valorOriginal)
+        );
+        if (mensagemErro === undefined) {
+            return undefined;
+        }
+
+        return new ErroEmTempoDeExecucao(expressao.objeto.simbolo, mensagemErro, expressao.linha);
+    }
+
     async visitarExpressaoAtribuicaoPorIndice(expressao: AtribuicaoPorIndice): Promise<any> {
         const promises = await Promise.all([
             this.avaliar(expressao.objeto),
@@ -2672,6 +2750,11 @@ export class InterpretadorBase implements InterpretadorInterface {
                     expressao.linha
                 )
             );
+        }
+
+        const erroTipoComposto = this.verificarElementoAtribuidoPorIndice(expressao, objeto, indice, valor);
+        if (erroTipoComposto !== undefined) {
+            return Promise.reject(erroTipoComposto);
         }
 
         objeto = this.resolverValor(objeto);
@@ -3326,6 +3409,14 @@ export class InterpretadorBase implements InterpretadorInterface {
             if (tipoResolvido.startsWith('função<') && tipoResolvido.endsWith('>')) {
                 tipoResolvido = tipoResolvido.slice('função<'.length, -1);
             }
+
+            this.verificarTipoCompostoDeclarado(
+                declaracao.simbolo,
+                tipoResolvido,
+                declaracao.tipoExplicito,
+                valorFinal,
+                'Variável'
+            );
 
             if (!declaracao.tipoExplicito && tipoResolvido === tipoDeDadosDelegua.QUALQUER && valorFinal instanceof Array) {
                 tipoResolvido = inferirTipoVariavel(valorFinal) as string;

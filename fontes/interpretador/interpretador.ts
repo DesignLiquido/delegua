@@ -2090,6 +2090,11 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
             );
         }
 
+        const erroTipoComposto = this.verificarElementoAtribuidoPorIndice(expressao, objeto, indice, valor);
+        if (erroTipoComposto !== undefined) {
+            return Promise.reject(erroTipoComposto);
+        }
+
         objeto = this.resolverValor(objeto);
         indice = this.resolverValor(indice);
 

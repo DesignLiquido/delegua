@@ -68,12 +68,19 @@ function* buscarRetornosEmSe(construtoSe: Se): Generator<Retorna> {
  * @returns O mesmo conjunto, com as grafias de número unificadas.
  */
 /**
- * `dicionario` e `dicionário` são grafias do mesmo tipo.
+ * `dicionario` e `dicionário` são grafias do mesmo tipo, que pode ainda trazer
+ * os tipos da chave e do valor, como em `dicionario<texto, inteiro>` (issue #1507).
  * @param tipo O tipo a verificar.
  * @returns Verdadeiro se o tipo é dicionário, em qualquer das grafias.
  */
 export function ehTipoDicionario(tipo: string | undefined | null): boolean {
-    return tipo === 'dicionário' || tipo === 'dicionario';
+    if (!tipo) return false;
+    return (
+        tipo === 'dicionário' ||
+        tipo === 'dicionario' ||
+        tipo.startsWith('dicionário<') ||
+        tipo.startsWith('dicionario<')
+    );
 }
 
 export function unificarGrafiasNumero(tipos: Set<string>): Set<string> {

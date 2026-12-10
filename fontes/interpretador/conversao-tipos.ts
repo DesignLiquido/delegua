@@ -94,3 +94,223 @@ export function valorPadraoParaTipo(tipo?: string): any {
             return null;
     }
 }
+
+/**
+ * Descrição de um tipo composto anotado: vetor (`inteiro[]`, `vetor`) ou
+ * dicionário (`dicionario`, `dicionario<texto, inteiro>`).
+ */
+export type DescricaoTipoComposto =
+    | { categoria: 'vetor'; elemento: string }
+    | { categoria: 'dicionário'; chave: string; valor: string };
+
+/**
+ * Decompõe um tipo anotado composto (issue #1507).
+ * @param {string} tipo O tipo anotado.
+ * @returns {DescricaoTipoComposto | undefined} A descrição, ou `undefined` se o tipo não é composto.
+ */
+export function decomporTipoComposto(tipo: string): DescricaoTipoComposto | undefined {
+    if (tipo.endsWith('[]')) {
+        return { categoria: 'vetor', elemento: tipo.slice(0, -2) };
+    }
+
+    if (tipo === 'vetor') {
+        return { categoria: 'vetor', elemento: 'qualquer' };
+    }
+
+    if (tipo === 'dicionario' || tipo === 'dicionário') {
+        return { categoria: 'dicionário', chave: 'qualquer', valor: 'qualquer' };
+    }
+
+    const generico = /^dicion[aá]rio<(.*)>$/.exec(tipo);
+    if (generico) {
+        // Separa chave e valor pela vírgula de primeiro nível, pois o tipo do
+        // valor pode ser outro dicionário: `dicionario<texto, dicionario<texto, inteiro>>`.
+        let profundidade = 0;
+        for (let i = 0; i < generico[1].length; i++) {
+            const caractere = generico[1][i];
+            if (caractere === '<') profundidade++;
+            else if (caractere === '>') profundidade--;
+            else if (caractere === ',' && profundidade === 0) {
+                return {
+                    categoria: 'dicionário',
+                    chave: generico[1].slice(0, i).trim(),
+                    valor: generico[1].slice(i + 1).trim(),
+                };
+            }
+        }
+    }
+
+    return undefined;
+}
+
+/**
+ * Verifica se um tipo anotado é composto (vetor ou dicionário).
+ * @param {string | undefined} tipo O tipo anotado.
+ * @returns {boolean} Verdadeiro se o tipo é composto.
+ */
+export function ehTipoComposto(tipo: string | undefined): boolean {
+    return tipo !== undefined && decomporTipoComposto(tipo) !== undefined;
+}
+
+function ehDicionarioEmExecucao(valor: unknown): valor is Record<string, unknown> {
+    return (
+        valor !== null &&
+        typeof valor === 'object' &&
+        !Array.isArray(valor) &&
+        (valor as object).constructor === Object
+    );
+}
+
+/**
+ * Verifica um valor elementar (número, texto, lógico) contra um tipo elementar.
+ * Tipos não elementares (classes, interfaces, funções etc.) não são verificados.
+ */
+function valorElementarCompativel(tipo: string, valor: unknown): boolean {
+    if (tiposNumericos.includes(tipo)) {
+        return typeof valor === 'number' || typeof valor === 'bigint';
+    }
+
+    if (tiposLogicos.includes(tipo)) {
+        return typeof valor === 'boolean';
+    }
+
+    if (tipo === 'texto') {
+        return typeof valor === 'string';
+    }
+
+    return true;
+}
+
+/**
+ * Chaves de dicionários são guardadas como texto: `{1: "a"}` guarda a chave "1".
+ * Por isso, a chave é compatível com um tipo numérico se for um número escrito
+ * como texto, e com lógico se for `verdadeiro` ou `falso`.
+ */
+function chaveCompativel(tipo: string, chave: string): boolean {
+    if (tiposNumericos.includes(tipo)) {
+        const numero = Number(chave);
+        if (chave.trim() === '' || Number.isNaN(numero)) return false;
+        return tipo === 'inteiro' || tipo === 'longo' ? Number.isInteger(numero) : true;
+    }
+
+    if (tiposLogicos.includes(tipo)) {
+        return chave === 'verdadeiro' || chave === 'falso';
+    }
+
+    return true;
+}
+
+/**
+ * Verifica se um valor é compatível com um tipo anotado, inclusive os elementos
+ * de vetores e as chaves e valores de dicionários, em qualquer profundidade
+ * (`inteiro[][]`, `dicionario<texto, inteiro[]>`) (issue #1507). `nulo` é aceito
+ * em qualquer posição.
+ * @param {string} tipo O tipo anotado.
+ * @param {unknown} valor O valor.
+ * @param {(valor: unknown) => unknown} resolver Resolve referências (ex.: ao montão) antes da verificação.
+ * @returns {boolean} Verdadeiro se o valor é compatível.
+ */
+export function valorCompativelComTipo(
+    tipo: string,
+    valor: unknown,
+    resolver: (valor: unknown) => unknown = (valorOriginal) => valorOriginal
+): boolean {
+    const valorResolvido = resolver(valor);
+    if (valorResolvido === null || valorResolvido === undefined || tipo === 'qualquer') {
+        return true;
+    }
+
+    const composto = decomporTipoComposto(tipo);
+    if (composto === undefined) {
+        return valorElementarCompativel(tipo, valorResolvido);
+    }
+
+    if (composto.categoria === 'vetor') {
+        return (
+            Array.isArray(valorResolvido) &&
+            valorResolvido.every((elemento) =>
+                valorCompativelComTipo(composto.elemento, elemento, resolver)
+            )
+        );
+    }
+
+    return (
+        ehDicionarioEmExecucao(valorResolvido) &&
+        Object.entries(valorResolvido).every(
+            ([chave, valorDicionario]) =>
+                chaveCompativel(composto.chave, chave) &&
+                valorCompativelComTipo(composto.valor, valorDicionario, resolver)
+        )
+    );
+}
+
+/**
+ * Descreve o tipo de um valor para mensagens de erro de tipos compostos, como
+ * `texto[]`, `vetor` (elementos de tipos diferentes) ou `dicionário`.
+ * @param {unknown} valor O valor.
+ * @param {(valor: unknown) => unknown} resolver Resolve referências antes da descrição.
+ * @returns {string} A descrição do tipo.
+ */
+export function descreverTipoValor(
+    valor: unknown,
+    resolver: (valor: unknown) => unknown = (valorOriginal) => valorOriginal
+): string {
+    const valorResolvido = resolver(valor);
+    if (valorResolvido === null || valorResolvido === undefined) return 'nulo';
+
+    if (Array.isArray(valorResolvido)) {
+        const tiposElementos = new Set(
+            valorResolvido.map((elemento) => descreverTipoValor(elemento, resolver))
+        );
+        return tiposElementos.size === 1 ? `${tiposElementos.values().next().value}[]` : 'vetor';
+    }
+
+    if (ehDicionarioEmExecucao(valorResolvido)) return 'dicionário';
+
+    switch (typeof valorResolvido) {
+        case 'number':
+            return 'número';
+        case 'bigint':
+            return 'longo';
+        case 'string':
+            return 'texto';
+        case 'boolean':
+            return 'lógico';
+        default:
+            return 'objeto';
+    }
+}
+
+/**
+ * Verifica a atribuição de um elemento (`v[0] = x`) ou do valor de uma chave
+ * (`d["a"] = x`) em uma variável de tipo composto (issue #1507).
+ * @param {string} nome O nome da variável, para a mensagem de erro.
+ * @param {string} tipo O tipo composto declarado da variável.
+ * @param {unknown} indice O índice ou a chave.
+ * @param {unknown} valor O valor atribuído.
+ * @param {(valor: unknown) => unknown} resolver Resolve referências antes da verificação.
+ * @returns {string | undefined} A mensagem de erro, ou `undefined` se a atribuição é válida.
+ */
+export function verificarElementoTipoComposto(
+    nome: string,
+    tipo: string,
+    indice: unknown,
+    valor: unknown,
+    resolver: (valor: unknown) => unknown = (valorOriginal) => valorOriginal
+): string | undefined {
+    const composto = decomporTipoComposto(tipo);
+    if (composto === undefined) {
+        return undefined;
+    }
+
+    if (composto.categoria === 'dicionário' && !chaveCompativel(composto.chave, String(indice))) {
+        return `Chaves de '${nome}' devem ser do tipo '${composto.chave}', e não '${descreverTipoValor(indice)}'.`;
+    }
+
+    const tipoElemento = composto.categoria === 'vetor' ? composto.elemento : composto.valor;
+    if (!valorCompativelComTipo(tipoElemento, valor, resolver)) {
+        return `Elementos de '${nome}' devem ser do tipo '${tipoElemento}', e não '${descreverTipoValor(valor, resolver)}'.`;
+    }
+
+    return undefined;
+}
