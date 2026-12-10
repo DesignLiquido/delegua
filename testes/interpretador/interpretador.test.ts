@@ -5110,7 +5110,8 @@ describe('Interpretador', () => {
                         'função<vazio>',
                         'qualquer',
                         'número',
-                        'texto',
+                        // `'2'`: um único caractere entre aspas simples (issue #1537).
+                        'caractere',
                         'número',
                         'número',
                         'Teste',

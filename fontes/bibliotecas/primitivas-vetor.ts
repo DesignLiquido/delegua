@@ -1,9 +1,21 @@
-import { DeleguaFuncao } from '../interpretador/estruturas';
+import { caractereParaTexto, DeleguaFuncao } from '../interpretador/estruturas';
 import { InterpretadorInterface, PrimitivaInterface, SimboloInterface } from '../interfaces';
 import { InformacaoElementoSintatico } from '../informacao-elemento-sintatico';
 import { Literal, SeletorTuplas, Tupla, TuplaN } from '../construtos';
 import { ValorLiteral } from '../construtos/literal';
 import { ErroEmTempoDeExecucao } from '../excecoes';
+
+/**
+ * Posição de um elemento no vetor. Um caractere é igual ao texto de mesma
+ * letra, como em `["a"].inclui('a')` (issue #1537).
+ * @param {unknown[]} vetor O vetor.
+ * @param {unknown} elemento O elemento procurado.
+ * @returns {number} A posição, ou -1 se o elemento não está no vetor.
+ */
+function indiceDoElemento(vetor: unknown[], elemento: unknown): number {
+    const procurado = caractereParaTexto(elemento);
+    return vetor.findIndex((atual) => caractereParaTexto(atual) === procurado);
+}
 
 const primitivas = {
     adicionar: {
@@ -243,7 +255,7 @@ const primitivas = {
             interpretador: InterpretadorInterface,
             vetor: Array<any>,
             elemento: any
-        ): Promise<any> => Promise.resolve(vetor.includes(elemento)),
+        ): Promise<any> => Promise.resolve(indiceDoElemento(vetor, elemento) !== -1),
         assinaturaFormato: 'vetor.inclui(elemento: qualquer)',
         documentacao:
             '# `vetor.inclui(elemento)` \n \n' +
@@ -457,7 +469,7 @@ const primitivas = {
             vetor: Array<any>,
             elemento: any
         ): Promise<any> => {
-            const index = vetor.indexOf(elemento);
+            const index = indiceDoElemento(vetor, elemento);
             if (index !== -1) vetor.splice(index, 1);
             return Promise.resolve(vetor);
         },

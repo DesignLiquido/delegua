@@ -1,6 +1,7 @@
 import { Literal } from './construtos/literal';
 import { Tupla } from './construtos/tupla';
 import { Vetor } from './construtos/vetor';
+import { Caractere } from './interpretador/estruturas/caractere';
 import { Classe } from './declaracoes/classe';
 import { DeleguaFuncao } from './interpretador/estruturas/delegua-funcao';
 import { DescritorTipoClasse } from './interpretador/estruturas/descritor-tipo-classe';
@@ -17,6 +18,8 @@ export type TipoInferencia =
     | 'cadeia'
     | 'caracter'
     | 'caracter[]'
+    | 'caractere'
+    | 'caractere[]'
     | 'dicionário'
     | 'função'
     | 'inteiro'
@@ -76,6 +79,8 @@ function inferirVetor(vetor: Array<any>): TipoInferencia {
             return 'número[]';
         case 'string':
             return 'texto[]';
+        case Caractere:
+            return 'caractere[]';
         case 'object':
             const tiposObjetosEmVetor = new Set(vetor.map((elemento) => (elemento as any).tipo));
             if (tiposObjetosEmVetor.size > 1) {
@@ -109,6 +114,8 @@ export function inferirTipoVariavel(variavel: any): TipoInferencia | TipoNativoS
         case String:
         case 'string':
             return 'texto';
+        case Caractere:
+            return 'caractere';
         case Number:
         case 'number':
             return 'número';

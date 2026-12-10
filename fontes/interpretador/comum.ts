@@ -262,6 +262,8 @@ export function carregarBibliotecasGlobais(pilhaEscoposExecucao: PilhaEscoposExe
 
     definir('texto', new FuncaoPadrao(1, bibliotecaGlobal.texto));
 
+    definir('caractere', new FuncaoPadrao(1, bibliotecaGlobal.caractere));
+
     definir('todos', new FuncaoPadrao(1, bibliotecaGlobal.todos));
 
     definir(

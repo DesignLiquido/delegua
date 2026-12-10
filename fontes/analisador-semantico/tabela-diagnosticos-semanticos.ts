@@ -40,6 +40,11 @@ export const TABELA_AVISOS_SEMANTICOS: EntradaTabelaDiagnosticoSemanticoInterfac
         padroesMensagem: [/nao utilizada/i, /n(?:ao|\u00e3o) utilizada/i, /nunca (?:\u00e9 )?usada/i],
     },
     {
+        codigoDiagnostico: 'SEMANTICO_TEXTO_ENTRE_ASPAS_SIMPLES',
+        descricao: 'Texto entre aspas simples: aspas simples sao para um unico caractere.',
+        padroesMensagem: [/aspas simples s(?:ao|\u00e3o) para um (?:u|\u00fa)nico caractere/i],
+    },
+    {
         codigoDiagnostico: 'SEMANTICO_AVISO_GENERICO',
         descricao: 'Aviso semantico nao categorizado.',
         padroesMensagem: [],

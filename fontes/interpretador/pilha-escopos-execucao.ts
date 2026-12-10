@@ -13,6 +13,7 @@ import {
     descreverTipoValor,
     ehTipoComposto,
     tiposCompativeis,
+    textoUnicoParaCaractere,
     valorCompativelComTipo,
     verificarElementoTipoComposto,
 } from './conversao-tipos';
@@ -190,7 +191,10 @@ export class PilhaEscoposExecucao implements PilhaEscoposExecucaoInterface {
             return;
         }
 
-        const tipoDoValor = nomeClasseDoValor(valor) ?? (inferirTipoVariavel(valor) as string);
+        // Um texto de uma letra é aceito por uma variável `caractere` (issue #1537).
+        const valorVerificado = textoUnicoParaCaractere(tipo, valor);
+        const tipoDoValor =
+            nomeClasseDoValor(valorVerificado) ?? (inferirTipoVariavel(valorVerificado) as string);
         if (compativelComClasse === false || !this.tiposCompativeis(tipo, tipoDoValor)) {
             throw new ErroEmTempoDeExecucao(
                 simbolo,

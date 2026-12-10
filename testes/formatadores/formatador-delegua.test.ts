@@ -246,6 +246,32 @@ describe('Formatadores > Delégua', () => {
             expect(resultado).toContain("var a = 'um'");
             expect(resultado).toContain('var b = "dois"');
         });
+
+        it('Aspas duplas são o padrão', async () => {
+            const resultadoLexador = lexador.mapear(["var x = 'abc'"], -1);
+            const resultadoAvaliacaoSintatica = await avaliadorSintatico.analisar(resultadoLexador, -1);
+
+            const resultado = formatador.formatar(resultadoAvaliacaoSintatica.declaracoes);
+
+            expect(resultado).toContain('var x = "abc"');
+        });
+
+        it('Caractere mantém aspas simples e texto de uma letra mantém aspas duplas', async () => {
+            const formatadorAspasSimples = new FormatadorDelegua(quebraLinha, 4, {
+                delimitadorTexto: 'aspas-simples',
+            });
+            const resultadoLexador = lexador.mapear(["var c = 'a'", 'var t = "b"', 'var u = "abc"'], -1);
+            const resultadoAvaliacaoSintatica = await avaliadorSintatico.analisar(resultadoLexador, -1);
+
+            const resultadoSimples = formatadorAspasSimples.formatar(resultadoAvaliacaoSintatica.declaracoes);
+            expect(resultadoSimples).toContain("var c = 'a'");
+            expect(resultadoSimples).toContain('var t = "b"');
+            expect(resultadoSimples).toContain("var u = 'abc'");
+
+            const resultadoDuplas = formatador.formatar(resultadoAvaliacaoSintatica.declaracoes);
+            expect(resultadoDuplas).toContain("var c = 'a'");
+            expect(resultadoDuplas).toContain('var t = "b"');
+        });
     });
     
     it('Funções', async () => {
@@ -570,12 +596,13 @@ describe('Formatadores > Delégua', () => {
             expect(linhasResultado[1]).toContain("para var i = 1; i <= n; i = i + 1 {");
             expect(linhasResultado[2]).toBe("    var resultado: texto");
             expect(linhasResultado[3]).toBe("    se (i % 3 == 0) {");
-            expect(linhasResultado[4]).toBe("        resultado = resultado + 'Fizz'");
+            // Textos usam aspas duplas por padrão; `'\\n'` é um caractere e mantém aspas simples (issue #1537).
+            expect(linhasResultado[4]).toBe('        resultado = resultado + "Fizz"');
             expect(linhasResultado[5]).toBe("    }");
             expect(linhasResultado[6]).toBe("    se (i % 5 == 0) {");
-            expect(linhasResultado[7]).toBe("        resultado = resultado + 'Buzz'");
+            expect(linhasResultado[7]).toBe('        resultado = resultado + "Buzz"');
             expect(linhasResultado[8]).toBe("    }");
-            expect(linhasResultado[9]).toBe("    se (resultado == '') {");
+            expect(linhasResultado[9]).toBe('    se (resultado == "") {');
             expect(linhasResultado[10]).toBe("        escreva(i, '\\n')");
             expect(linhasResultado[11]).toBe("    } senão {");
             expect(linhasResultado[12]).toBe("        escreva(resultado, '\\n')");

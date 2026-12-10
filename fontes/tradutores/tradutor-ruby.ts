@@ -574,6 +574,8 @@ export class TradutorRuby implements TradutorInterface<Declaracao> {
         textoArgumentos = textoArgumentos.slice(0, -2);
 
         switch (variavel.simbolo.lexema) {
+            // Caractere (issue #1537).
+            case 'caractere':
             case 'texto':
                 return `(${textoArgumentos}).to_s`;
             case 'real':

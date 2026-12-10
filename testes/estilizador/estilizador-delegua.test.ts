@@ -185,7 +185,7 @@ describe('Estilizador Delégua', () => {
                 quebraLinha: '\n',
             });
 
-            expect(resultado).toContain("var eita_fff = ''");
+            expect(resultado).toContain('var eita_fff = ""');
         });
     });
 
@@ -874,8 +874,8 @@ describe('Estilizador Delégua', () => {
             });
 
             // Strings originais devem estar intactas (sem quebra interna)
-            expect(resultado).toContain("'primeiro, valor'");
-            expect(resultado).toContain("'segundo, valor'");
+            expect(resultado).toContain('"primeiro, valor"');
+            expect(resultado).toContain('"segundo, valor"');
         });
 
         it('Linha sem ponto de quebra válido é preservada intacta', async () => {

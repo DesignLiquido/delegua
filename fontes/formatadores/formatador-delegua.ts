@@ -78,6 +78,7 @@ import { InicioAlgoritmo } from '../declaracoes/inicio-algoritmo';
 import { ConstrutoInterface, VisitanteDeleguaInterface } from '../interfaces';
 import { OpcoesFormatadorDeleguaInterface } from '../interfaces/formatador';
 import { DelimitadorTextoFormatacao } from '../tipos';
+import { ehUmCaractere } from '../interpretador/estruturas/caractere';
 
 import tiposDeSimbolos from '../tipos-de-simbolos/delegua';
 
@@ -106,7 +107,8 @@ export class FormatadorDelegua implements VisitanteDeleguaInterface {
         this.codigoFormatado = '';
         this.devePularLinha = true;
         this.deveIndentar = true;
-        this.delimitadorTexto = opcoes.delimitadorTexto || 'aspas-simples';
+        // Aspas simples são para caracteres, e aspas duplas para textos (issue #1537).
+        this.delimitadorTexto = opcoes.delimitadorTexto || 'aspas-duplas';
     }
 
     visitarDeclaracaoAjuda(declaracao: Ajuda): Promise<any> | void {
@@ -253,6 +255,17 @@ export class FormatadorDelegua implements VisitanteDeleguaInterface {
     }
 
     private obterDelimitadorTexto(expressao: Literal): "'" | '"' {
+        // O delimitador define o tipo de um literal de uma letra: `'a'` é um
+        // caractere, e `"a"` é um texto. Por isso, nesses casos, o delimitador
+        // não depende da opção de formatação (issue #1537).
+        if (expressao.tipo === 'caractere') {
+            return "'";
+        }
+
+        if (typeof expressao.valor === 'string' && ehUmCaractere(expressao.valor)) {
+            return '"';
+        }
+
         if (this.delimitadorTexto === 'aspas-duplas') {
             return '"';
         }

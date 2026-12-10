@@ -1,3 +1,5 @@
+import { Caractere, ehUmCaractere } from './estruturas/caractere';
+
 /**
  * Regras de compatibilidade e conversão de valores para tipos anotados,
  * compartilhadas entre variáveis com tipo explícito (`var x: inteiro`) e
@@ -11,7 +13,7 @@ export const tiposLogicos = ['logico', 'lógico'];
  * Tipos cuja compatibilidade é verificada em tempo de execução para
  * parâmetros e retornos de funções.
  */
-export const tiposVerificaveisEmExecucao = [...tiposNumericos, ...tiposLogicos, 'texto'];
+export const tiposVerificaveisEmExecucao = [...tiposNumericos, ...tiposLogicos, 'texto', 'caractere'];
 
 /**
  * Verifica se um valor de um tipo pode ser atribuído a um destino de outro tipo.
@@ -24,7 +26,24 @@ export function tiposCompativeis(tipoDestino: string, tipoValor: string): boolea
     if (tipoDestino === tipoValor) return true;
     if (tiposNumericos.includes(tipoDestino) && tiposNumericos.includes(tipoValor)) return true;
     if (tiposLogicos.includes(tipoDestino) && tiposLogicos.includes(tipoValor)) return true;
+    // Um caractere pode ser usado onde se espera um texto (issue #1537).
+    if (tipoDestino === 'texto' && tipoValor === 'caractere') return true;
     return false;
+}
+
+/**
+ * Um texto de exatamente um caractere atribuído a um destino do tipo `caractere`
+ * é convertido para `Caractere` (issue #1537). Outros valores não são alterados.
+ * @param {string | undefined} tipoDestino O tipo anotado do destino.
+ * @param {T} valor O valor.
+ * @returns {T | Caractere} O valor, convertido se for o caso.
+ */
+export function textoUnicoParaCaractere<T>(tipoDestino: string | undefined, valor: T): T | Caractere {
+    if (tipoDestino === 'caractere' && typeof valor === 'string' && ehUmCaractere(valor)) {
+        return new Caractere(valor);
+    }
+
+    return valor;
 }
 
 /**
@@ -63,6 +82,8 @@ export function converterValorParaTipo(tipo: string, valor: any): any {
             return Number(valor);
         case 'texto':
             return String(valor);
+        case 'caractere':
+            return textoUnicoParaCaractere(tipo, valor);
         default:
             return valor;
     }
@@ -175,7 +196,11 @@ function valorElementarCompativel(tipo: string, valor: unknown): boolean {
     }
 
     if (tipo === 'texto') {
-        return typeof valor === 'string';
+        return typeof valor === 'string' || valor instanceof Caractere;
+    }
+
+    if (tipo === 'caractere') {
+        return valor instanceof Caractere || (typeof valor === 'string' && ehUmCaractere(valor));
     }
 
     return true;
@@ -266,6 +291,7 @@ export function descreverTipoValor(
     }
 
     if (ehDicionarioEmExecucao(valorResolvido)) return 'dicionário';
+    if (valorResolvido instanceof Caractere) return 'caractere';
 
     switch (typeof valorResolvido) {
         case 'number':

@@ -250,6 +250,8 @@ export class TradutorAssemblyScript {
                 return argumentos.length > 0 ? `Math.trunc(${argumentos[0]})` : null;
             case 'numero':
                 return argumentos.length > 0 ? `Number(${argumentos[0]})` : null;
+            // Caractere (issue #1537).
+            case 'caractere':
             case 'texto':
                 return argumentos.length > 0 ? `String(${argumentos[0]})` : null;
             case 'longo':
@@ -352,6 +354,8 @@ export class TradutorAssemblyScript {
 
     resolveTipoDeclaracaoVarEContante(tipo: string): string {
         switch (tipo) {
+            // Caractere (issue #1537).
+            case 'caractere':
             case 'texto':
                 return ': string';
             case 'inteiro':

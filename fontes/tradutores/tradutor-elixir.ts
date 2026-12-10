@@ -175,6 +175,8 @@ export class TradutorElixir implements TradutorInterface<Declaracao>, VisitanteC
 
     protected mapearTipoParaTypespec(tipo: string | undefined): string {
         switch (tipo) {
+            // Caractere (issue #1537).
+            case 'caractere':
             case 'texto':
                 return 'String.t()';
             case 'numero':

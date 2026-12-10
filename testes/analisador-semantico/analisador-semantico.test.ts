@@ -24,9 +24,49 @@ describe('Analisador semântico', () => {
         analisadorSemantico = new AnalisadorSemantico();
     });
 
+    describe('Aspas simples e caractere', () => {
+        it('Texto com mais de um caractere entre aspas simples gera aviso', async () => {
+            const retornoLexador = lexador.mapear(["var x = 'abc'", 'escreva(x)'], -1);
+            const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
+            const retornoAnalisadorSemantico = await analisadorSemantico.analisar(
+                retornoAvaliadorSintatico.declaracoes
+            );
+
+            expect(retornoAnalisadorSemantico.diagnosticos).toHaveLength(1);
+            expect(retornoAnalisadorSemantico.diagnosticos[0].severidade).toBe(DiagnosticoSeveridade.AVISO);
+            expect(retornoAnalisadorSemantico.diagnosticos[0].mensagem).toBe(
+                'Aspas simples são para um único caractere. Use aspas duplas para textos: "abc".'
+            );
+        });
+
+        it('Caractere entre aspas simples e texto entre aspas duplas não geram diagnósticos', async () => {
+            const retornoLexador = lexador.mapear(["var c = 'a'", 'var t = "abc"', 'escreva(c + t)'], -1);
+            const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
+            const retornoAnalisadorSemantico = await analisadorSemantico.analisar(
+                retornoAvaliadorSintatico.declaracoes
+            );
+
+            expect(retornoAnalisadorSemantico.diagnosticos).toHaveLength(0);
+        });
+
+        it('Variável caractere declarada com texto de vários caracteres gera erro', async () => {
+            const retornoLexador = lexador.mapear(['var c: caractere = "abc"'], -1);
+            const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
+            const retornoAnalisadorSemantico = await analisadorSemantico.analisar(
+                retornoAvaliadorSintatico.declaracoes
+            );
+
+            const erros = retornoAnalisadorSemantico.diagnosticos.filter(
+                (diagnostico) => diagnostico.severidade === DiagnosticoSeveridade.ERRO
+            );
+            expect(erros).toHaveLength(1);
+            expect(erros[0].mensagem).toContain('é esperado um único caractere');
+        });
+    });
+
     describe('Cenários de diagnósticos zerados', () => {
         it('Olá Mundo', async () => {
-            const retornoLexador = lexador.mapear(["escreva('Olá mundo')"], -1);
+            const retornoLexador = lexador.mapear(['escreva("Olá mundo")'], -1);
             const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
             const retornoAnalisadorSemantico = await analisadorSemantico.analisar(
                 retornoAvaliadorSintatico.declaracoes
@@ -116,8 +156,8 @@ describe('Analisador semântico', () => {
                 [
                     'var a: inteiro = 1',
                     'a = 123',
-                    "var b: texto = 'abc'",
-                    "b = 'cde'",
+                    'var b: texto = "abc"',
+                    'b = "cde"',
                     'var f: inteiro[] = [0, 2]',
                     'f = [3, 4]',
                     "var g: texto[] = ['a', 'b']",
@@ -136,7 +176,7 @@ describe('Analisador semântico', () => {
 
         it('Atribuindo variável após declaração', async () => {
             const retornoLexador = lexador.mapear(
-                ['var variavel1: texto', "variavel1 = 'teste'"],
+                ['var variavel1: texto', 'variavel1 = "teste"'],
                 -1
             );
             const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
@@ -314,7 +354,7 @@ describe('Analisador semântico', () => {
                         '        retorna "Planeta Kyron"',
                         '    }',
                         '}',
-                        'escreva(\'O ${achePlaneta("x:42;y:84")} é para onde temos que ir!\')',
+                        'escreva("O ${achePlaneta(\\"x:42;y:84\\")} é para onde temos que ir!")',
                     ],
                     -1
                 );
@@ -345,8 +385,8 @@ describe('Analisador semântico', () => {
             const retornoLexador = lexador.mapear(
                 [
                     'var a: inteiro = 123',
-                    "a = 'abc'",
-                    "var b: texto = 'abc'",
+                    'a = "abc"',
+                    'var b: texto = "abc"',
                     'b = 123',
                     'var f: inteiro[] = [0, 2]',
                     'f = 1',
@@ -354,7 +394,7 @@ describe('Analisador semântico', () => {
                     "g = '2'",
                     'var h: inteiro = 1',
                     'h = [1, 2, 3]',
-                    "var i: texto = 'abc'",
+                    'var i: texto = "abc"',
                     "i = ['1', '2']",
                     'var j: inteiro[] = [1, 2]',
                     "j = ['3', '4']",
@@ -536,7 +576,7 @@ describe('Analisador semântico', () => {
             const retornoLexador = lexador.mapear(
                 [
                     'funcao facaAlgumaCoisa() { escreva(123) }',
-                    "var opcao = leia('Digite a opção desejada: ')",
+                    'var opcao = leia("Digite a opção desejada: ")',
                     'escolha opcao {',
                     '   caso 0:',
                     '   caso 1: // Avisar aqui que tipo de `opcao` não é o mesmo tipo do literal 1',
@@ -593,7 +633,7 @@ describe('Analisador semântico', () => {
 
         it('Leia por padrão retorna texto', async () => {
             const retornoLexador = lexador.mapear(
-                ["var opcao: inteiro = leia('Digite a opção desejada: ')"],
+                ['var opcao: inteiro = leia("Digite a opção desejada: ")'],
                 -1
             );
             const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
@@ -793,7 +833,7 @@ describe('Analisador semântico', () => {
                     'função f(a: texto, b: inteiro, c: texto, d) {',
                     '    escreva(a + b)',
                     '}',
-                    "f(1, 'teste0', 'teste1', 2)",
+                    'f(1, "teste0", "teste1", 2)',
                 ],
                 -1
             );
@@ -996,7 +1036,7 @@ describe('Analisador semântico', () => {
                         '  retorna verdadeiro;            ',
                         '}                                ',
                         'enquanto (funcaoExistente()) {   ',
-                        "    escreva('teste');            ",
+                        '    escreva("teste");            ',
                         '    sustar;                      ',
                         '}                                ',
                     ],
@@ -1097,7 +1137,7 @@ describe('Analisador semântico', () => {
             it('verificar operações aritméticas', async () => {
                 const retornoLexador = lexador.mapear(
                     [
-                        "var x = 'texto';                   ",
+                        'var x = "texto";                   ',
                         'var y = 2;                         ',
                         'enquanto (x + y < 10) {sustar;}    ',
                         'enquanto (x - y < 10) {sustar;}    ',
@@ -1166,7 +1206,7 @@ describe('Analisador semântico', () => {
         describe('Cenários de diagnósticos zerados', () => {
             it('Sucesso - falhar com variável definida com valor válido', async () => {
                 const retornoLexador = lexador.mapear(
-                    ["const valor = 'teste'      ", "falhar 'falhar ' + valor   "],
+                    ['const valor = "teste"      ', 'falhar "falhar " + valor   '],
                     -1
                 );
                 const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
@@ -1272,7 +1312,7 @@ describe('Analisador semântico', () => {
 
             it('Sucesso - variável tipo texto inicializada na declaração', async () => {
                 const retornoLexador = lexador.mapear(
-                    ['classe Teste {}', "var teste: Texto = 'abc';", 'escreva(teste); '],
+                    ['classe Teste {}', 'var teste: Texto = "abc";', 'escreva(teste); '],
                     -1
                 );
                 const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
@@ -1285,7 +1325,7 @@ describe('Analisador semântico', () => {
 
             it('Sucesso - variável tipo texto inicializada após declaração', async () => {
                 const retornoLexador = lexador.mapear(
-                    ['classe Teste {}', 'var teste: Texto;', "teste = 'abc';", 'escreva(teste); '],
+                    ['classe Teste {}', 'var teste: Texto;', 'teste = "abc";', 'escreva(teste); '],
                     -1
                 );
                 const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
