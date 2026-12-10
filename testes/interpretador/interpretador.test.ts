@@ -4568,7 +4568,7 @@ describe('Interpretador', () => {
                         'var n1 = 1;',
                         'var n2 = 1;',
                         'var resultado = 0',
-                        'var n1 = leia("teste 1");',
+                        'var n1 = numero(leia("teste 1"));',
                         'enquanto verdadeiro {',
                         '    var menu = leia("Digite a opção: 1 - Multiplicacao / 2 - Divisao / 3 - Soma / 4 - Subtração");',
                         '    se menu == "1" {',
@@ -6217,6 +6217,116 @@ describe('Interpretador', () => {
 
                 expect(retornoInterpretador.erros).toHaveLength(0);
                 expect(_saidas[0]).toBe('42');
+            });
+        });
+
+        describe('Conferência de tipo na atribuição (issue #1505)', () => {
+            const executar = async (codigo: string[]) => {
+                const retornoLexador = lexador.mapear(codigo, -1);
+                const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
+                expect(retornoAvaliadorSintatico.erros).toHaveLength(0);
+                return await interpretador.interpretar(retornoAvaliadorSintatico.declaracoes);
+            };
+
+            it('variável com tipo de classe aceita instâncias da classe, de subclasses e nulo', async () => {
+                const retornoInterpretador = await executar([
+                    'classe P { }',
+                    'classe Q herda P { }',
+                    'var p: P = P()',
+                    'p = P()',
+                    'p = Q()',
+                    'p = nulo',
+                    'escreva(p)',
+                    'var q: P = nulo',
+                    'q = Q()',
+                    'escreva("ok")',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['nulo', 'ok']);
+            });
+
+            it('variável com tipo explícito aceita nulo em reatribuição', async () => {
+                const retornoInterpretador = await executar([
+                    'var t: texto = nulo',
+                    't = "a"',
+                    't = nulo',
+                    'escreva(t)',
+                    'var i: inteiro = 1',
+                    'i = nulo',
+                    'escreva(i)',
+                    'var v: inteiro[] = nulo',
+                    'v = []',
+                    'v = [2]',
+                    'escreva(v)',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['nulo', 'nulo', '[2]']);
+            });
+
+            it('redeclaração substitui o tipo anterior', async () => {
+                const retornoInterpretador = await executar([
+                    'var m = 1',
+                    'var m = "t"',
+                    'escreva(m)',
+                    'var n: inteiro = 1',
+                    'var n: texto = "u"',
+                    'escreva(n)',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['t', 'u']);
+            });
+
+            it('variável sem tipo explícito assume o tipo do novo valor, sem conversão', async () => {
+                const retornoInterpretador = await executar([
+                    'var c = inteiro("3")',
+                    'c = 2.5',
+                    'escreva(c)',
+                    'var a = 1',
+                    'a = 2.5',
+                    'escreva(a)',
+                    'a = "x"',
+                    'escreva(a)',
+                    'escreva(tipo de a)',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['2.5', '2.5', 'x', 'texto']);
+            });
+
+            it('real atribuído a inteiro explícito é truncado, inclusive em parâmetros', async () => {
+                const retornoInterpretador = await executar([
+                    'var d: inteiro = 1',
+                    'd = 2.5',
+                    'escreva(d)',
+                    'funcao f(a: inteiro) { a = 3.7 escreva(a) }',
+                    'f(1)',
+                    'funcao g(v: inteiro[]) { v = [5] escreva(v) }',
+                    'g([1])',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['2', '3', '[5]']);
+            });
+
+            it.each([
+                [['classe P { }', 'var p: P = 1'], "Variável 'p' é do tipo 'P' e não pode receber um valor do tipo 'número'."],
+                [['classe P { }', 'const p: P = "a"'], "Constante 'p' é do tipo 'P' e não pode receber um valor do tipo 'texto'."],
+                [['classe P { }', 'var p: P = P()', 'p = 1'], "Variável 'p' é do tipo 'P' e não pode receber um valor do tipo 'número'."],
+                [
+                    ['classe P { }', 'classe Q { }', 'var p: P = P()', 'p = Q()'],
+                    "Variável 'p' é do tipo 'P' e não pode receber um valor do tipo 'Q'.",
+                ],
+                [['classe P { }', 'classe Q { }', 'var p: P = Q()'], "Variável 'p' é do tipo 'P' e não pode receber um valor do tipo 'Q'."],
+                [['classe P { }', 'var i: inteiro = 1', 'i = P()'], "Variável 'i' é do tipo 'inteiro' e não pode receber um valor do tipo 'P'."],
+                [['funcao f(a: inteiro) { a = "x" }', 'f(1)'], "Variável 'a' é do tipo 'inteiro' e não pode receber um valor do tipo 'texto'."],
+                [['funcao f(v: inteiro[]) { v = ["a"] }', 'f([1])'], "Variável 'v' é do tipo 'inteiro[]' e não pode receber um valor do tipo 'texto[]'."],
+            ])('Erro em %j', async (codigo: string[], mensagem: string) => {
+                const retornoInterpretador = await executar(codigo);
+                expect(retornoInterpretador.erros).toHaveLength(1);
+                expect(retornoInterpretador.erros[0].erroInterno.mensagem).toBe(mensagem);
             });
         });
 

@@ -1,3 +1,4 @@
+import { tiposCompativeis } from './conversao-tipos';
 import { construtosDaTupla, ehTupla, elementosDaTupla } from './tuplas';
 import { ehDicionario, elementosDoPar, paresDoDicionario } from './pares-dicionario';
 import { valorPadraoParaTipo } from './conversao-tipos';
@@ -144,7 +145,9 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
             alvoVariavel.simbolo
         );
 
-        if (variavelResolvida.valor instanceof ReferenciaMontao) {
+        // Sem índice, a variável recebe um novo valor por inteiro, e não deve
+        // sobrescrever o vetor ou dicionário que está no montão.
+        if (variavelResolvida.valor instanceof ReferenciaMontao && indice !== null && indice !== undefined) {
             const referenciaMontao = this.montao.obterReferencia(
                 this.hashArquivoDeclaracaoAtual,
                 this.linhaDeclaracaoAtual,
@@ -2348,6 +2351,41 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
         return this.avaliar(expressao.expressaoSenao);
     }
 
+    /**
+     * Para `tipo de` em variável sem tipo explícito: se o tipo deduzido na análise
+     * é escalar (número, texto ou lógico) e o valor atual é de outro tipo escalar
+     * incompatível (por exemplo, `var a = 1` seguido de `a = "x"`), devolve o tipo
+     * do valor atual (issue #1505). Nos demais casos, devolve `undefined`.
+     */
+    private tipoEmExecucaoParaTipoDe(variavel: Variavel): string | undefined {
+        const tiposEscalares = ['número', 'numero', 'inteiro', 'real', 'longo', 'texto', 'lógico', 'logico'];
+        if (!tiposEscalares.includes(variavel.tipo)) {
+            return undefined;
+        }
+
+        let registro: VariavelInterface;
+        try {
+            registro = this.pilhaEscoposExecucao.obterValorVariavel(variavel.simbolo);
+        } catch (_erro: unknown) {
+            return undefined;
+        }
+
+        if (!registro || typeof registro !== 'object' || !('valor' in registro) || registro.tipoExplicito) {
+            return undefined;
+        }
+
+        if (registro.valor === null || registro.valor === undefined) {
+            return undefined;
+        }
+
+        const tipoValor = inferirTipoVariavel(registro.valor) as string;
+        if (!tiposEscalares.includes(tipoValor) || tiposCompativeis(variavel.tipo, tipoValor)) {
+            return undefined;
+        }
+
+        return tipoValor;
+    }
+
     override async visitarExpressaoTipoDe(expressao: TipoDe): Promise<string> {
         let valorTipoDe = expressao.valor;
 
@@ -2394,6 +2432,13 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
                 const alvoTipoDe = await this.avaliar(valorTipoDe);
                 return `tipo de<${alvoTipoDe}>`;
             case Variavel:
+                // Variáveis sem tipo explícito assumem o tipo de cada novo valor
+                // (issue #1505): o tipo em execução prevalece sobre o deduzido na análise.
+                const tipoEmExecucao = this.tipoEmExecucaoParaTipoDe(valorTipoDe as Variavel);
+                if (tipoEmExecucao !== undefined) {
+                    return tipoEmExecucao;
+                }
+
                 const tipoEstatico = valorTipoDe.tipo;
                 if (tipoEstatico !== 'qualquer') return tipoEstatico;
 
