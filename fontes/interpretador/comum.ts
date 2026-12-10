@@ -6,8 +6,9 @@ import { DescritorTipoClasse } from './estruturas/descritor-tipo-classe';
 import { ObjetoDeleguaClasse } from './estruturas/objeto-delegua-classe';
 import { AcessoIntervaloVariavel, Leia, SeletorTuplas, Tupla, TuplaN } from '../construtos';
 import { construtosDaTupla, ehTupla } from './tuplas';
-import { InterpretadorInterface } from '../interfaces';
+import { ConstrutoInterface, InterpretadorInterface } from '../interfaces';
 import { ErroEmTempoDeExecucao } from '../excecoes';
+import { inteiroDeIntervalo } from './indices-vetor';
 
 import * as bibliotecaGlobal from '../bibliotecas/biblioteca-global';
 
@@ -37,10 +38,23 @@ export async function visitarExpressaoAcessoIntervaloVariavel(
         );
     }
 
+    // Limites e passo devem ser inteiros (issue #1502).
+    const avaliarInteiro = async (construto: ConstrutoInterface): Promise<number> => {
+        const valor = inteiroDeIntervalo(interpretador.resolverValor(await interpretador.avaliar(construto)));
+        if (valor === undefined) {
+            throw new ErroEmTempoDeExecucao(
+                expressao.simboloFechamento,
+                'Somente inteiros podem ser usados nos limites e no passo de um intervalo.',
+                expressao.linha
+            );
+        }
+
+        return valor;
+    };
+
     let passo = 1;
     if (expressao.indicePasso) {
-        const resPasso = await interpretador.avaliar(expressao.indicePasso);
-        passo = interpretador.resolverValor(resPasso);
+        passo = await avaliarInteiro(expressao.indicePasso);
     }
 
     if (passo === 0) {
@@ -53,15 +67,13 @@ export async function visitarExpressaoAcessoIntervaloVariavel(
 
     let inicio = passo > 0 ? 0 : tamanho - 1;
     if (expressao.indiceInicio) {
-        const resInicio = await interpretador.avaliar(expressao.indiceInicio);
-        inicio = interpretador.resolverValor(resInicio);
+        inicio = await avaliarInteiro(expressao.indiceInicio);
         if (inicio < 0) inicio = tamanho + inicio;
     }
 
     let fim = passo > 0 ? tamanho : -1;
     if (expressao.indiceFim) {
-        const resFim = await interpretador.avaliar(expressao.indiceFim);
-        fim = interpretador.resolverValor(resFim);
+        fim = await avaliarInteiro(expressao.indiceFim);
         if (fim < 0) fim = tamanho + fim;
     }
 

@@ -1,3 +1,4 @@
+import { resolverIndiceEscritaVetor } from './indices-vetor';
 import { tiposCompativeis } from './conversao-tipos';
 import { construtosDaTupla, ehTupla, elementosDaTupla } from './tuplas';
 import { ehDicionario, elementosDoPar, paresDoDicionario } from './pares-dicionario';
@@ -145,18 +146,37 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
             alvoVariavel.simbolo
         );
 
-        // Sem índice, a variável recebe um novo valor por inteiro, e não deve
-        // sobrescrever o vetor ou dicionário que está no montão.
-        if (variavelResolvida.valor instanceof ReferenciaMontao && indice !== null && indice !== undefined) {
-            const referenciaMontao = this.montao.obterReferencia(
-                this.hashArquivoDeclaracaoAtual,
-                this.linhaDeclaracaoAtual,
-                variavelResolvida.valor.endereco
-            );
-            referenciaMontao[indice] = valorResolvido;
-        } else {
-            // Se não for montão, usa o comportamento padrão da Pilha
+        // Sem índice, a variável recebe um novo valor por inteiro.
+        if (indice === null || indice === undefined) {
             super.atribuirVariavel(alvoVariavel, valorResolvido, indice);
+            return;
+        }
+
+        const ehReferenciaMontao = variavelResolvida.valor instanceof ReferenciaMontao;
+        const conteiner = ehReferenciaMontao
+            ? this.montao.obterReferencia(
+                  this.hashArquivoDeclaracaoAtual,
+                  this.linhaDeclaracaoAtual,
+                  variavelResolvida.valor.endereco
+              )
+            : variavelResolvida.valor;
+
+        // Vetores: mesmas regras da leitura, inclusive índices negativos em
+        // atribuições compostas como `v[-1] += 5` (issue #1502).
+        let indiceEscrita = indice;
+        if (Array.isArray(conteiner)) {
+            const indiceResolvido = resolverIndiceEscritaVetor(conteiner.length, indice);
+            if (typeof indiceResolvido === 'string') {
+                throw new ErroEmTempoDeExecucao(alvoVariavel.simbolo, indiceResolvido, alvoVariavel.linha);
+            }
+
+            indiceEscrita = indiceResolvido;
+        }
+
+        if (ehReferenciaMontao) {
+            conteiner[indiceEscrita] = valorResolvido;
+        } else {
+            super.atribuirVariavel(alvoVariavel, valorResolvido, indiceEscrita);
         }
     }
 
@@ -2137,18 +2157,20 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
         }
 
         if (Array.isArray(objeto)) {
-            if (indice < 0 && objeto.length !== 0) {
-                while (indice < 0) {
-                    indice += objeto.length;
-                }
+            // Mesmas regras da leitura: índice inteiro, negativos a partir do fim,
+            // e só posições existentes (issue #1502).
+            const indiceEscrita = resolverIndiceEscritaVetor(objeto.length, indice);
+            if (typeof indiceEscrita === 'string') {
+                return Promise.reject(
+                    new ErroEmTempoDeExecucao(
+                        (expressao.objeto as Variavel).simbolo,
+                        indiceEscrita,
+                        expressao.linha
+                    )
+                );
             }
 
-            while (objeto.length < indice) {
-                objeto.push(null);
-            }
-
-            objeto[indice] = valor;
-            // this.pilhaEscoposExecucao.atribuirVariavel((expressao.objeto as any).simbolo, objeto);
+            objeto[indiceEscrita] = valor;
         } else if (
             (objeto && objeto.constructor === Object) ||
             objeto instanceof ObjetoDeleguaClasse ||

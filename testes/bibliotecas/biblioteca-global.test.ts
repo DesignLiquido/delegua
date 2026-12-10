@@ -301,7 +301,7 @@ describe('Biblioteca Global', () => {
             const codigo = [
                 "var original = []",
                 "var copia = clonar(original)",
-                "copia[0] = 1",
+                "copia.adicionar(1)",
                 "escreva(tamanho(original))"
             ];
             let _saida = "";
