@@ -14,6 +14,11 @@ export class Atribuir<TTipoSimbolo extends string = string> implements Construto
     valor: ConstrutoInterface;
     simboloOperador?: SimboloInterface<TTipoSimbolo>;
 
+    /**
+     * Uma atribuição usada como valor (`1 + (x = 6)`) tem o tipo do valor atribuído (issue #1500).
+     */
+    tipo: string;
+
     constructor(
         hashArquivo: number,
         alvo: ConstrutoInterface,
@@ -26,6 +31,7 @@ export class Atribuir<TTipoSimbolo extends string = string> implements Construto
 
         this.alvo = alvo;
         this.valor = valor;
+        this.tipo = valor?.tipo || 'qualquer';
 
         if (indice !== undefined) {
             if (!Atribuir.alvoSuportaIndice(alvo)) {

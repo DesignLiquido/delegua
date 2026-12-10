@@ -2178,7 +2178,7 @@ export class AvaliadorSintatico
             );
         }
 
-        if (esquerdo.tipo === 'vetor' || (esquerdo.tipo as string).endsWith('[]')) {
+        if (esquerdo.tipo === 'vetor' || !!esquerdo.tipo?.endsWith('[]')) {
             if (['dicionario', 'dicionário', 'nulo'].includes(direito.tipo as string)) {
                 throw this.erro(
                     operador,
@@ -2187,7 +2187,7 @@ export class AvaliadorSintatico
             }
         }
 
-        if (direito.tipo === 'vetor' || (direito.tipo as string).endsWith('[]')) {
+        if (direito.tipo === 'vetor' || !!direito.tipo?.endsWith('[]')) {
             if (['dicionario', 'dicionário', 'nulo'].includes(esquerdo.tipo as string)) {
                 throw this.erro(
                     operador,
@@ -2461,7 +2461,8 @@ export class AvaliadorSintatico
      * Sobrescreve o método da base para usar seTernario() em vez de ou().
      */
     override async tupla(): Promise<ConstrutoInterface> {
-        let expressao = await this.seTernario();
+        // Entre parênteses, uma atribuição pode ser usada como valor: `1 + (x = 6)` (issue #1500).
+        let expressao = await this.atribuir();
 
         // Se não há vírgula, retorna a expressão simples
         if (!this.verificarSeSimboloAtualEIgualA(tiposDeSimbolos.VIRGULA)) {
@@ -2546,7 +2547,8 @@ export class AvaliadorSintatico
             )
         ) {
             const igual = this.simbolos[this.atual - 1];
-            const valor = await this.seTernario();
+            // Atribuição encadeada, associativa à direita: `x = a = 7` (issue #1500).
+            const valor = await this.atribuir();
 
             switch (expressao.constructor) {
                 case Variavel:
