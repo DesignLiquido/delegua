@@ -15,6 +15,9 @@ import { ErroEmTempoDeExecucao } from '../../../excecoes';
 import * as comum from './comum';
 
 export class InterpretadorPituguesComDepuracao extends InterpretadorComDepuracao {
+    // Textos em vetores são escritos entre aspas simples, como no Python.
+    protected override delimitadorTextoEmVetor = "'";
+
     override async visitarExpressaoAcessoMetodo(expressao: AcessoMetodo): Promise<any> {
         return comum.visitarExpressaoAcessoMetodo(this, expressao);
     }

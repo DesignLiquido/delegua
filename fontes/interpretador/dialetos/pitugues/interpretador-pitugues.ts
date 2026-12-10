@@ -34,6 +34,9 @@ import { RegistroTestes } from '../../../bibliotecas/testes/registro-testes';
 import { construirModuloDeTestes } from '../../../bibliotecas/testes/modulo-testes';
 
 export class InterpretadorPitugues extends Interpretador {
+    // Textos em vetores são escritos entre aspas simples, como no Python.
+    protected override delimitadorTextoEmVetor = "'";
+
     constructor(
         diretorioBase: string,
         performance = false,

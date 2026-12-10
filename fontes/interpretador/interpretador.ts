@@ -120,6 +120,13 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
     acumularRetornos = false;
     registroTestes: RegistroTestes = new RegistroTestes();
 
+    /**
+     * Aspas usadas na escrita de textos dentro de vetores. Delégua usa aspas
+     * duplas, como em tuplas e dicionários (issue #1533). Dialetos que seguem
+     * a escrita do Python (Pituguês) usam aspas simples.
+     */
+    protected delimitadorTextoEmVetor: string = '"';
+
     constructor(
         diretorioBase: string,
         performance = false,
@@ -398,7 +405,7 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
                 }
                 retornoVetor +=
                     typeof elemento === 'string'
-                        ? `'${elemento}', `
+                        ? `${this.delimitadorTextoEmVetor}${elemento}${this.delimitadorTextoEmVetor}, `
                         : `${this.paraTexto(elemento, visitados)}, `;
             }
 

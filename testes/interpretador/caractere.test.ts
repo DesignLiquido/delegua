@@ -126,7 +126,7 @@ describe('Tipo caractere (issue #1537)', () => {
                     "escreva(\"abc\".inclui('b'), \"a,b\".dividir(','), \"abc\".encontrar('c'))",
                     "escreva('a'.tamanho(), tamanho('a'))",
                 ],
-                ['A', "verdadeiro ['a', 'b'] 2", '1 1'],
+                ['A', 'verdadeiro ["a", "b"] 2', '1 1'],
             ],
             [
                 'pertencimento',
@@ -143,7 +143,7 @@ describe('Tipo caractere (issue #1537)', () => {
                     "var outro = { 'c': 3 }",
                     'escreva(outro["c"], outro.chaves())',
                 ],
-                ['1', '2', "3 ['c']"],
+                ['1', '2', '3 ["c"]'],
             ],
             [
                 'conversões',
