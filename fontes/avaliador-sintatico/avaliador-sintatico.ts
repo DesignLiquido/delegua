@@ -244,119 +244,120 @@ export class AvaliadorSintatico
         registrarPrimitiva(this.primitivasConhecidas, 'vetor', primitivasVetor);
     }
 
+    /**
+     * Analisa uma anotação de tipo a partir do símbolo atual. Por convenção, ao
+     * final o símbolo atual é o último símbolo da anotação.
+     * Aceita tipos elementares, classes, interfaces, vetores de qualquer
+     * profundidade (`inteiro[][]`), `funcao<...>` e `dicionario<chave, valor>` (issue #1507).
+     * @returns {string} O tipo, como texto (ex.: `dicionario<texto, inteiro[]>`).
+     */
     protected verificarDefinicaoTipoAtual(): string {
-        const tipos = [...Object.values(tipoDeDadosDelegua)];
+        const tipo = this.analisarAnotacaoTipo();
+        this.atual--;
+        return tipo;
+    }
 
-        if (this.simbolos[this.atual].lexema in this.tiposDefinidosEmCodigo) {
-            const nomeBase = this.simbolos[this.atual].lexema;
-            if (this.verificarTipoProximoSimbolo(tiposDeSimbolos.COLCHETE_ESQUERDO)) {
-                this.avancarEDevolverAnterior(); // avança do tipo para '['
-                if (!this.verificarTipoProximoSimbolo(tiposDeSimbolos.COLCHETE_DIREITO)) {
-                    throw this.erro(
-                        this.simbolos[this.atual],
-                        `Esperado símbolo de fechamento do vetor: ']'. Atual: ${this.simbolos[this.atual].lexema}`
-                    );
-                }
-                this.avancarEDevolverAnterior(); // avança de '[' para ']'
-                return `${nomeBase}[]`;
+    /**
+     * Analisa uma anotação de tipo, consumindo todos os seus símbolos.
+     * @returns {string} O tipo, como texto.
+     */
+    protected analisarAnotacaoTipo(): string {
+        let tipo = this.analisarTipoBaseAnotacao();
+
+        while (this.verificarTipoSimboloAtual(tiposDeSimbolos.COLCHETE_ESQUERDO)) {
+            if (!this.verificarTipoProximoSimbolo(tiposDeSimbolos.COLCHETE_DIREITO)) {
+                const simboloSeguinte = this.simbolos[this.atual + 1] ?? this.simbolos[this.atual];
+                throw this.erro(
+                    simboloSeguinte,
+                    `Esperado símbolo de fechamento do vetor: ']'. Atual: ${simboloSeguinte.lexema}`
+                );
             }
-            return nomeBase;
+
+            this.avancarEDevolverAnterior(); // '['
+            this.avancarEDevolverAnterior(); // ']'
+            tipo = `${tipo}[]`;
         }
 
-        if (this.simbolos[this.atual].lexema in this.interfacesDeclaradas) {
-            return this.simbolos[this.atual].lexema;
-        }
+        return tipo;
+    }
 
+    /**
+     * Analisa a parte de uma anotação de tipo antes de eventuais `[]`.
+     * @returns {string} O tipo base, como texto.
+     */
+    private analisarTipoBaseAnotacao(): string {
         const lexemaOriginal = this.simbolos[this.atual].lexema;
+
+        if (lexemaOriginal in this.tiposDefinidosEmCodigo || lexemaOriginal in this.interfacesDeclaradas) {
+            this.avancarEDevolverAnterior();
+            return lexemaOriginal;
+        }
+
         // `decimal` é sinônimo de `real` como nome de tipo; `real` é o nome
         // preferido e é o único usado internamente a partir daqui.
         const lexemaElementarBruto = lexemaOriginal.toLowerCase();
         const lexemaElementar = lexemaElementarBruto === 'decimal' ? 'real' : lexemaElementarBruto;
-        const tipoElementarResolvido = tipos.find((tipo) => tipo === lexemaElementar);
+        const tipoElementarResolvido = Object.values(tipoDeDadosDelegua).find(
+            (tipo) => tipo === lexemaElementar
+        );
+        this.avancarEDevolverAnterior();
+
+        // Tipos não reconhecidos (ex.: anotações vindas de módulos externos ainda
+        // não resolvidos) são mantidos como escritos.
         if (!tipoElementarResolvido) {
-            // Mantém o avaliador sintático sincronizado mesmo com tipos não reconhecidos
-            // (ex.: anotações vindas de módulos externos ainda não resolvidos).
-            // Assim evitamos que o próximo token (como '[') seja interpretado
-            // como início de outra produção e gere erros encadeados.
-            if (this.verificarTipoProximoSimbolo(tiposDeSimbolos.COLCHETE_ESQUERDO)) {
-                this.avancarEDevolverAnterior();
-
-                if (!this.verificarTipoProximoSimbolo(tiposDeSimbolos.COLCHETE_DIREITO)) {
-                    throw this.erro(
-                        this.simbolos[this.atual],
-                        `Esperado símbolo de fechamento do vetor: ']'. Atual: ${this.simbolos[this.atual].lexema}`
-                    );
-                }
-
-                this.avancarEDevolverAnterior();
-                return `${lexemaOriginal}[]`;
-            }
-
             return lexemaOriginal;
         }
 
         if (
             (tipoElementarResolvido === 'funcao' || tipoElementarResolvido === 'função') &&
-            this.verificarTipoProximoSimbolo(tiposDeSimbolos.MENOR)
+            this.verificarSeSimboloAtualEIgualA(tiposDeSimbolos.MENOR)
         ) {
-            this.avancarEDevolverAnterior(); // avança por 'funcao'
-            this.avancarEDevolverAnterior(); // avança por '<'
-
             const tiposParametros: string[] = [];
             do {
-                tiposParametros.push(this.simbolos[this.atual].lexema);
-                this.avancarEDevolverAnterior();
+                tiposParametros.push(this.analisarAnotacaoTipo());
             } while (this.verificarSeSimboloAtualEIgualA(tiposDeSimbolos.VIRGULA));
-            // this.atual aponta para '>'
+            this.consumirFechamentoTipoGenerico(tipoElementarResolvido);
 
-            const tipoFuncaoGenerico = `${tipoElementarResolvido}<${tiposParametros.join(', ')}>`;
-
-            if (this.verificarTipoProximoSimbolo(tiposDeSimbolos.COLCHETE_ESQUERDO)) {
-                this.avancarEDevolverAnterior(); // avança por '>'
-                // this.atual aponta para '['
-                if (!this.verificarTipoProximoSimbolo(tiposDeSimbolos.COLCHETE_DIREITO)) {
-                    throw this.erro(
-                        this.simbolos[this.atual],
-                        `Esperado símbolo de fechamento do vetor: ']'. Atual: ${this.simbolos[this.atual].lexema}`
-                    );
-                }
-                this.avancarEDevolverAnterior(); // avança por '['
-                // this.atual aponta para ']'
-                return `${tipoFuncaoGenerico}[]`;
-            }
-
-            return tipoFuncaoGenerico;
+            return `${tipoElementarResolvido}<${tiposParametros.join(', ')}>`;
         }
 
-        if (this.verificarTipoProximoSimbolo(tiposDeSimbolos.COLCHETE_ESQUERDO)) {
-            const tiposVetores = [
-                'funcao[]',
-                'função[]',
-                'inteiro[]',
-                'logico[]',
-                'lógico[]',
-                'longo[]',
-                'numero[]',
-                'número[]',
-                'qualquer[]',
-                'real[]',
-                'texto[]',
-            ];
-            this.avancarEDevolverAnterior();
+        if (
+            ehTipoDicionario(tipoElementarResolvido) &&
+            this.verificarSeSimboloAtualEIgualA(tiposDeSimbolos.MENOR)
+        ) {
+            const tipoChave = this.analisarAnotacaoTipo();
+            this.consumir(
+                tiposDeSimbolos.VIRGULA,
+                "Esperado ',' entre os tipos da chave e do valor do dicionário."
+            );
+            const tipoValor = this.analisarAnotacaoTipo();
+            this.consumirFechamentoTipoGenerico(tipoElementarResolvido);
 
-            if (!this.verificarTipoProximoSimbolo(tiposDeSimbolos.COLCHETE_DIREITO)) {
-                throw this.erro(
-                    this.simbolos[this.atual],
-                    `Esperado símbolo de fechamento do vetor: ']'. Atual: ${this.simbolos[this.atual].lexema}`
-                );
-            }
-
-            const tipoVetor = tiposVetores.find((tipo) => tipo === `${lexemaElementar}[]`);
-            this.avancarEDevolverAnterior();
-            return tipoVetor as TipoInferencia;
+            return `${tipoElementarResolvido}<${tipoChave}, ${tipoValor}>`;
         }
 
-        return tipoElementarResolvido as TipoInferencia;
+        return tipoElementarResolvido;
+    }
+
+    /**
+     * Consome o `>` que fecha um tipo genérico, como `dicionario<texto, inteiro>`.
+     * Em tipos aninhados, como `dicionario<texto, dicionario<texto, inteiro>>`, o
+     * léxico produz `>>`: este método consome apenas o primeiro `>`, deixando o
+     * segundo para o tipo externo.
+     * @param {string} nomeTipo O nome do tipo genérico, para a mensagem de erro.
+     */
+    private consumirFechamentoTipoGenerico(nomeTipo: string): void {
+        const simboloAtual = this.simbolos[this.atual];
+        if (simboloAtual?.tipo === tiposDeSimbolos.MAIOR_MAIOR) {
+            this.simbolos[this.atual] = {
+                ...simboloAtual,
+                tipo: tiposDeSimbolos.MAIOR,
+                lexema: '>',
+            } as SimboloInterface;
+            return;
+        }
+
+        this.consumir(tiposDeSimbolos.MAIOR, `Esperado '>' ao final do tipo '${nomeTipo}'.`);
     }
 
     protected async construtoAjuda(): Promise<AjudaComoConstruto> {
@@ -498,6 +499,8 @@ export class AvaliadorSintatico
                     this.simbolos[this.atual],
                     `Esperado parêntese esquerdo após colchete esquerdo para definição de chave de dicionário. Atual: ${this.simbolos[this.atual].tipo}.`
                 );
+            case tiposDeSimbolos.NULO:
+                throw this.erro(this.simbolos[this.atual], "'nulo' não pode ser usado como chave de dicionário.");
             default:
                 throw this.erro(
                     this.simbolos[this.atual],
@@ -4240,9 +4243,12 @@ export class AvaliadorSintatico
 
                 const inicializador = inicializadores[indice];
 
-                const informacaoSintatica = ehTipoDicionario(tipo)
-                    ? this.resolverInformacaoElementoSintaticoDeDicionario(inicializador as Dicionario)
-                    : new InformacaoElementoSintatico(identificador.lexema, tipoInferido);
+                // Com um dicionário literal, as chaves conhecidas são registradas.
+                // Com outro valor (como `nulo`), vale o tipo declarado.
+                const informacaoSintatica =
+                    ehTipoDicionario(tipo) && inicializador instanceof Dicionario
+                        ? this.resolverInformacaoElementoSintaticoDeDicionario(inicializador)
+                        : new InformacaoElementoSintatico(identificador.lexema, tipoInferido);
 
                 this.pilhaEscopos.definirInformacoesVariavel(
                     identificador.lexema,
@@ -4400,16 +4406,16 @@ export class AvaliadorSintatico
                 inicializadores[indice] = this.garantirTipoReal(inicializadores[indice]);
             }
 
-            if (!ehTipoDicionario(tipo)) {
+            const inicializadorConstante = inicializadores[indice];
+            if (ehTipoDicionario(tipo) && inicializadorConstante instanceof Dicionario) {
+                this.pilhaEscopos.definirInformacoesVariavel(
+                    identificador.lexema,
+                    this.resolverInformacaoElementoSintaticoDeDicionario(inicializadorConstante)
+                );
+            } else {
                 this.pilhaEscopos.definirInformacoesVariavel(
                     identificador.lexema,
                     new InformacaoElementoSintatico(identificador.lexema, tipo)
-                );
-            } else {
-                const inicializadorDicionario = inicializadores[indice] as Dicionario;
-                this.pilhaEscopos.definirInformacoesVariavel(
-                    identificador.lexema,
-                    this.resolverInformacaoElementoSintaticoDeDicionario(inicializadorDicionario)
                 );
             }
 
@@ -4878,15 +4884,9 @@ export class AvaliadorSintatico
             'Esperado identificador para nome de propriedade.'
         );
         this.consumir(tiposDeSimbolos.DOIS_PONTOS, 'Esperado dois-pontos após nome de propriedade.');
-        const tipoPropriedade = this.avancarEDevolverAnterior();
-        // `decimal` é sinônimo de `real` como nome de tipo; `real` é o nome preferido.
-        let nomeTipoPropriedade =
-            tipoPropriedade.lexema.toLowerCase() === 'decimal' ? 'real' : tipoPropriedade.lexema;
-        if (this.verificarTipoSimboloAtual(tiposDeSimbolos.COLCHETE_ESQUERDO)) {
-            this.avancarEDevolverAnterior();
-            this.consumir(tiposDeSimbolos.COLCHETE_DIREITO, "Esperado ']' após '[' na definição do tipo de propriedade.");
-            nomeTipoPropriedade = `${nomeTipoPropriedade}[]`;
-        }
+        // Mesma análise de anotações de tipo de variáveis e parâmetros, inclusive
+        // `inteiro[][]` e `dicionario<texto, inteiro>` (issue #1507).
+        const nomeTipoPropriedade = this.analisarAnotacaoTipo();
 
         const prop = new PropriedadeClasse(
             nomePropriedade,

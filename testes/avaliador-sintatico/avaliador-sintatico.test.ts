@@ -3398,7 +3398,7 @@ describe('Avaliador sintático - erros adicionais', () => {
     it.each([
         [['var x: inteiro[ = 1'], "Esperado símbolo de fechamento do vetor: ']'."],
         [['var v = [1]', 'var d = {v: 1}'], 'Tipo número[] de identificador v não é válido como chave de dicionário.'],
-        [['var d = {nulo: 1}'], 'Símbolo NULO inesperado ou inválido como chave de dicionário.'],
+        [['var d = {nulo: 1}'], "'nulo' não pode ser usado como chave de dicionário."],
         [['para cada 1 em [1] { }'], 'Identificador de iteração deve ser ou um par chave-valor, ou um nome de variável.'],
         [['para cada x [1] { }'], "Esperado palavras reservadas 'em' ou 'de' após variável de iteração em instrução 'para cada'."],
         [['var n = 5', 'para cada x em n { }'], "Variável ou constante em 'para cada' não é iterável. Tipo resolvido: número."],

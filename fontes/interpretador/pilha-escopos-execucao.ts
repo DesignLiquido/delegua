@@ -7,7 +7,14 @@ import { Simbolo } from '../lexador';
 import { TipoInferencia, inferirTipoVariavel } from '../inferenciador';
 
 import tipoDeDadosDelegua from '../tipos-de-dados/delegua';
-import { converterValorParaTipo, tiposCompativeis } from './conversao-tipos';
+import {
+    converterValorParaTipo,
+    descreverTipoValor,
+    ehTipoComposto,
+    tiposCompativeis,
+    valorCompativelComTipo,
+    verificarElementoTipoComposto,
+} from './conversao-tipos';
 
 
 export class PilhaEscoposExecucao implements PilhaEscoposExecucaoInterface {
@@ -166,6 +173,31 @@ export class PilhaEscoposExecucao implements PilhaEscoposExecucaoInterface {
         };
     }
 
+    /**
+     * Verifica uma atribuição a variável de tipo composto. Sem índice, o valor
+     * substitui a variável e é verificado por inteiro. Com índice, o valor é um
+     * elemento (de vetor) ou o valor de uma chave (de dicionário).
+     */
+    private verificarAtribuicaoTipoComposto(
+        simbolo: SimboloInterface,
+        tipo: string,
+        valor: unknown,
+        indice: unknown
+    ): void {
+        let mensagemErro: string | undefined;
+        if (indice === undefined || indice === null) {
+            if (!valorCompativelComTipo(tipo, valor)) {
+                mensagemErro = `Variável '${simbolo.lexema}' é do tipo '${tipo}' e não pode receber um valor do tipo '${descreverTipoValor(valor)}'.`;
+            }
+        } else {
+            mensagemErro = verificarElementoTipoComposto(simbolo.lexema, tipo, indice, valor);
+        }
+
+        if (mensagemErro !== undefined) {
+            throw new ErroEmTempoDeExecucao(simbolo, mensagemErro);
+        }
+    }
+
     atribuirVariavel(simbolo: SimboloInterface, valor: any, indice?: number) {
         for (let i = 1; i <= this.pilha.length; i++) {
             const espacoMemoria = this.pilha[this.pilha.length - i].espacoMemoria;
@@ -178,7 +210,12 @@ export class PilhaEscoposExecucao implements PilhaEscoposExecucaoInterface {
                     );
                 }
 
-                if (variavel.tipoExplicito && variavel.tipo !== 'qualquer') {
+                if (variavel.tipoExplicito && ehTipoComposto(variavel.tipo)) {
+                    // Vetores e dicionários: verifica também elementos, chaves e
+                    // valores, em qualquer profundidade (issue #1507). Com índice
+                    // (`v[0] = x`), verifica apenas o elemento atribuído.
+                    this.verificarAtribuicaoTipoComposto(simbolo, variavel.tipo, valor, indice);
+                } else if (variavel.tipoExplicito && variavel.tipo !== 'qualquer') {
                     const tipoDoValor = inferirTipoVariavel(valor);
                     if (!this.tiposCompativeis(variavel.tipo, tipoDoValor as string)) {
                         throw new ErroEmTempoDeExecucao(

@@ -15,7 +15,10 @@ import { ErroEmTempoDeExecucao } from '../../excecoes';
 import { SimboloInterface } from '../../interfaces';
 import {
     converterValorParaTipo,
+    descreverTipoValor,
+    ehTipoComposto,
     tiposCompativeis,
+    valorCompativelComTipo,
     tiposVerificaveisEmExecucao,
 } from '../conversao-tipos';
 
@@ -155,6 +158,16 @@ export class DeleguaFuncao extends Chamavel {
         simbolo: SimboloInterface,
         mensagemErro: (tipoValor: string) => string
     ): any {
+        // Tipos compostos (`inteiro[]`, `dicionario<texto, inteiro>`): cada elemento,
+        // chave e valor é verificado, sem conversão (issue #1507).
+        if (tipo && ehTipoComposto(tipo)) {
+            const resolver = (valorOriginal: unknown) => visitante.resolverValor(valorOriginal);
+            if (!valorCompativelComTipo(tipo, valor, resolver)) {
+                throw new ErroEmTempoDeExecucao(simbolo, mensagemErro(descreverTipoValor(valor, resolver)));
+            }
+            return valor;
+        }
+
         if (!tipo || !tiposVerificaveisEmExecucao.includes(tipo)) {
             return valor;
         }

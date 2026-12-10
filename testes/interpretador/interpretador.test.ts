@@ -6220,6 +6220,118 @@ describe('Interpretador', () => {
             });
         });
 
+        describe('Tipos compostos (issue #1507)', () => {
+            const executar = async (codigo: string[]) => {
+                const retornoLexador = lexador.mapear(codigo, -1);
+                const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
+                expect(retornoAvaliadorSintatico.erros).toHaveLength(0);
+                return await interpretador.interpretar(retornoAvaliadorSintatico.declaracoes);
+            };
+
+            const executarComErro = async (codigo: string[], mensagem: string) => {
+                const retornoInterpretador = await executar(codigo);
+                expect(retornoInterpretador.erros).toHaveLength(1);
+                expect(retornoInterpretador.erros[0].erroInterno.mensagem).toBe(mensagem);
+            };
+
+            it('dicionario<K, V>: declaração, acesso, atribuição por chave e nulo', async () => {
+                const retornoInterpretador = await executar([
+                    'var x: dicionario<texto, inteiro> = {"a": 1}',
+                    'x["b"] = 2',
+                    'escreva(x["a"] + x["b"])',
+                    'escreva(tipo de x)',
+                    'var y: dicionário<texto, real> = nulo',
+                    'escreva(y)',
+                    'y = {"pi": 3.14}',
+                    'escreva(y["pi"])',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['3', 'dicionário', 'nulo', '3.14']);
+            });
+
+            it('vetores de vetores e dicionários aninhados (>>)', async () => {
+                const retornoInterpretador = await executar([
+                    'var m: inteiro[][] = [[1, 2], [3, 4]]',
+                    'escreva(m[1][0])',
+                    'var d: dicionario<texto, dicionario<texto, inteiro[]>> = {"a": {"b": [5, 6]}}',
+                    'escreva(d["a"]["b"][1])',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['3', '6']);
+            });
+
+            it('parâmetros, retornos, propriedades de classe e tipos de função', async () => {
+                const retornoInterpretador = await executar([
+                    'funcao soma(v: inteiro[]): inteiro { var t = 0 para cada x em v { t = t + x } retorna t }',
+                    'escreva(soma([1, 2, 3]))',
+                    'funcao contar(d: dicionario<texto, inteiro>): dicionario<texto, inteiro> { retorna d }',
+                    'escreva(contar({"a": 1})["a"])',
+                    'classe C { m: dicionario<texto, real> }',
+                    'var c = C()',
+                    'c.m = {"x": 1.5}',
+                    'escreva(c.m["x"])',
+                    'var f: funcao<inteiro[], texto> = funcao(v: inteiro[]): texto { retorna texto(v[0]) }',
+                    'escreva(f([7]))',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['6', '1', '1.5', '7']);
+            });
+
+            it('reatribuição com valor compatível', async () => {
+                const retornoInterpretador = await executar([
+                    'var v: inteiro[] = [1]',
+                    'v = [2, 3]',
+                    'v = []',
+                    'v[0] = 4',
+                    'escreva(v)',
+                    'var d: dicionario<inteiro, texto> = {}',
+                    'd = {1: "um"}',
+                    'd[2] = "dois"',
+                    'escreva(d[2])',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['[4]', 'dois']);
+            });
+
+            it.each([
+                [['var v: inteiro[] = ["a"]'], "Variável 'v' é do tipo 'inteiro[]' e não pode receber um valor do tipo 'texto[]'."],
+                [['var v: inteiro[] = [1]', 'v = ["a"]'], "Variável 'v' é do tipo 'inteiro[]' e não pode receber um valor do tipo 'texto[]'."],
+                [['var v: inteiro[] = [1]', 'v[0] = "a"'], "Elementos de 'v' devem ser do tipo 'inteiro', e não 'texto'."],
+                [['var m: inteiro[][] = [[1], [2, "b"]]'], "Variável 'm' é do tipo 'inteiro[][]' e não pode receber um valor do tipo 'vetor'."],
+                [['const c: texto[] = [1]'], "Constante 'c' é do tipo 'texto[]' e não pode receber um valor do tipo 'número[]'."],
+                [
+                    ['var d: dicionario<texto, inteiro> = {"a": "b"}'],
+                    "Variável 'd' é do tipo 'dicionario<texto, inteiro>' e não pode receber um valor do tipo 'dicionário'.",
+                ],
+                [
+                    ['var d: dicionario<inteiro, texto> = {"a": "b"}'],
+                    "Variável 'd' é do tipo 'dicionario<inteiro, texto>' e não pode receber um valor do tipo 'dicionário'.",
+                ],
+                [
+                    ['var d: dicionario<texto, inteiro> = {"a": 1}', 'd["b"] = "c"'],
+                    "Elementos de 'd' devem ser do tipo 'inteiro', e não 'texto'.",
+                ],
+                [
+                    ['var d: dicionario<inteiro, texto> = {}', 'd["a"] = "b"'],
+                    "Chaves de 'd' devem ser do tipo 'inteiro', e não 'texto'.",
+                ],
+                [
+                    ['funcao f(v: inteiro[]) { }', 'f(["a"])'],
+                    "O argumento 'v' da função 'f' é do tipo 'inteiro[]' e não pode receber um valor do tipo 'texto[]'.",
+                ],
+                [
+                    ['funcao f(): texto[] { retorna [1] }', 'f()'],
+                    "A função 'f' deve retornar um valor do tipo 'texto[]', mas retornou um valor do tipo 'número[]'.",
+                ],
+            ])('Erro em %j', async (codigo: string[], mensagem: string) => {
+                await executarComErro(codigo, mensagem);
+            });
+        });
+
         describe('Resolução de nomes (issue #1508)', () => {
             const executar = async (codigo: string[]) => {
                 const retornoLexador = lexador.mapear(codigo, -1);
