@@ -10041,6 +10041,57 @@ describe('Interpretador', () => {
                 expect(_saidas).toHaveLength(1);
                 expect(_saidas[0]).toBe('fim');
             });
+
+            describe('Issue #1504', () => {
+                const executar = async (codigo: string[]) => {
+                    const retornoLexador = lexador.mapear(codigo, -1);
+                    const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
+                    expect(retornoAvaliadorSintatico.erros).toHaveLength(0);
+                    return await interpretador.interpretar(retornoAvaliadorSintatico.declaracoes);
+                };
+
+                it('caso com variável ou constante casa pelo valor', async () => {
+                    const retornoInterpretador = await executar([
+                        'var alvo = 2',
+                        'const outro = 3',
+                        'escolha (3 - 1) {',
+                        '  caso alvo:',
+                        '    escreva("casou")',
+                        '  padrao:',
+                        '    escreva("padrao")',
+                        '}',
+                        'escolha (3) {',
+                        '  caso alvo:',
+                        '    escreva("alvo")',
+                        '  caso outro:',
+                        '    escreva("outro")',
+                        '}',
+                    ]);
+
+                    expect(retornoInterpretador.erros).toHaveLength(0);
+                    expect(_saidas).toEqual(['casou', 'outro']);
+                });
+
+                it('var no padrao e no caso', async () => {
+                    const retornoInterpretador = await executar([
+                        'escolha (1) {',
+                        '  caso 2:',
+                        '    escreva("a")',
+                        '  padrao:',
+                        '    var x = 3',
+                        '    escreva(x)',
+                        '}',
+                        'escolha (2) {',
+                        '  caso 2:',
+                        '    var y = 4',
+                        '    escreva(y)',
+                        '}',
+                    ]);
+
+                    expect(retornoInterpretador.erros).toHaveLength(0);
+                    expect(_saidas).toEqual(['3', '4']);
+                });
+            });
         });
 
         describe('Acesso a índice negativo em vetor', () => {
