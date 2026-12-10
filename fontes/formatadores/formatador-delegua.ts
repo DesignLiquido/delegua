@@ -7,6 +7,7 @@ import {
     Agrupamento,
     AjudaComoConstruto,
     ArgumentoReferenciaFuncao,
+    AtribuicaoMultipla,
     AtribuicaoPorIndice,
     Atribuir,
     Binario,
@@ -468,6 +469,22 @@ export class FormatadorDelegua implements VisitanteDeleguaInterface {
             this.codigoFormatado += ` = `;
             this.formatarDeclaracaoOuConstruto(expressao.valor);
         }
+
+        if (this.devePularLinha) {
+            this.codigoFormatado += `${this.quebraLinha}`;
+        }
+    }
+
+    visitarExpressaoAtribuicaoMultipla(expressao: AtribuicaoMultipla) {
+        expressao.alvos.forEach((alvo, indice) => {
+            if (indice > 0) this.codigoFormatado += ', ';
+            this.formatarDeclaracaoOuConstruto(alvo);
+        });
+        this.codigoFormatado += ' = ';
+        expressao.valores.forEach((valor, indice) => {
+            if (indice > 0) this.codigoFormatado += ', ';
+            this.formatarDeclaracaoOuConstruto(valor);
+        });
 
         if (this.devePularLinha) {
             this.codigoFormatado += `${this.quebraLinha}`;
@@ -1108,6 +1125,9 @@ export class FormatadorDelegua implements VisitanteDeleguaInterface {
                 this.visitarExpressaoArgumentoReferenciaFuncao(
                     declaracaoOuConstruto as ArgumentoReferenciaFuncao
                 );
+                break;
+            case AtribuicaoMultipla:
+                this.visitarExpressaoAtribuicaoMultipla(declaracaoOuConstruto as AtribuicaoMultipla);
                 break;
             case AtribuicaoPorIndice:
                 this.visitarExpressaoAtribuicaoPorIndice(

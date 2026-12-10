@@ -1370,3 +1370,16 @@ describe('Tradutor Delégua -> Ruby (divisão inteira, resto e atribuição comp
         }
     });
 });
+
+describe('TradutorRuby - atribuição múltipla (issue #1508)', () => {
+    it('traduz atribuição múltipla simultânea', async () => {
+        const retornoAvaliadorSintatico = await new AvaliadorSintatico().analisar(
+            new Lexador().mapear(["var a, b = 1, 2", "a, b = b, a"], -1),
+            -1
+        );
+        expect(retornoAvaliadorSintatico.erros).toHaveLength(0);
+
+        const resultado = await new TradutorRuby().traduzir(retornoAvaliadorSintatico.declaracoes);
+        expect(resultado).toContain("a, b = b, a");
+    });
+});

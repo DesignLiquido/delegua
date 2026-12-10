@@ -7,6 +7,7 @@ export * from './acesso-propriedade';
 export * from './agrupamento';
 export * from './ajuda-como-construto';
 export * from './argumento-referencia-funcao';
+export * from './atribuicao-multipla';
 export * from './atribuicao-por-indice';
 export * from './atribuicao-por-indices-matriz';
 export * from './atribuir';

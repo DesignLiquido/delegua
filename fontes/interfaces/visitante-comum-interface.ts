@@ -7,6 +7,7 @@ import {
     AcessoPropriedade,
     Agrupamento,
     ArgumentoReferenciaFuncao,
+    AtribuicaoMultipla,
     AtribuicaoPorIndice,
     AtribuicaoPorIndicesMatriz,
     Atribuir,
@@ -100,6 +101,12 @@ export interface VisitanteComumInterface {
     visitarExpressaoArgumentoReferenciaFuncao(
         expressao: ArgumentoReferenciaFuncao
     ): Promise<any> | void;
+    /**
+     * Opcional para não quebrar visitantes de outros pacotes (dialetos,
+     * formatadores, compiladores) que implementam esta interface diretamente
+     * e cujas linguagens não produzem atribuição múltipla (issue #1508).
+     */
+    visitarExpressaoAtribuicaoMultipla?(expressao: AtribuicaoMultipla): Promise<unknown> | void;
     visitarExpressaoAtribuicaoPorIndice(expressao: AtribuicaoPorIndice): Promise<any> | void;
     visitarExpressaoAtribuicaoPorIndicesMatriz(
         expressao: AtribuicaoPorIndicesMatriz

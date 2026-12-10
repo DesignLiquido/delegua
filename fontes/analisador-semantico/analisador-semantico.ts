@@ -1,4 +1,5 @@
 ﻿import {
+    AtribuicaoMultipla,
     AcessoIndiceVariavel,
     AcessoMetodo,
     AcessoMetodoOuPropriedade,
@@ -527,6 +528,20 @@ export class AnalisadorSemantico extends AnalisadorSemanticoBase {
         }
 
         return Promise.resolve();
+    }
+
+    /**
+     * Atribuição múltipla (`a, b = 10, 20`): cada par de alvo e valor passa
+     * pelas mesmas verificações de uma atribuição simples, como constantes e
+     * tipos (issue #1508).
+     * @param {AtribuicaoMultipla} expressao A atribuição múltipla.
+     */
+    override async visitarExpressaoAtribuicaoMultipla(expressao: AtribuicaoMultipla): Promise<void> {
+        for (const [indice, alvo] of expressao.alvos.entries()) {
+            await this.visitarExpressaoDeAtribuicao(
+                new Atribuir(expressao.hashArquivo, alvo, expressao.valores[indice])
+            );
+        }
     }
 
     visitarExpressaoDeAtribuicao(expressao: Atribuir): Promise<any> {

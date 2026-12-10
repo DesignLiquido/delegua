@@ -6,6 +6,7 @@ import {
     Agrupamento,
     ArgumentoReferenciaFuncao,
     AtribuicaoPorIndice,
+    AtribuicaoMultipla,
     Atribuir,
     Binario,
     Chamada,
@@ -358,6 +359,16 @@ export class TradutorRuby implements TradutorInterface<Declaracao> {
             atribuicaoPorIndice.valor
         );
         return `${objeto}[${indice}] = ${valor}`;
+    }
+
+    /**
+     * Atribuição múltipla: `a, b = b, a`, com a mesma semântica de Delégua
+     * (Ruby avalia todo o lado direito antes das atribuições).
+     */
+    traduzirConstrutoAtribuicaoMultipla(atribuicao: AtribuicaoMultipla): string {
+        const alvos = atribuicao.alvos.map((alvo) => this.dicionarioConstrutos.get(alvo.constructor)(alvo));
+        const valores = atribuicao.valores.map((valor) => this.dicionarioConstrutos.get(valor.constructor)(valor));
+        return `${alvos.join(', ')} = ${valores.join(', ')}`;
     }
 
     traduzirConstrutoAtribuir(atribuir: Atribuir): string {
@@ -923,6 +934,7 @@ export class TradutorRuby implements TradutorInterface<Declaracao> {
         [Agrupamento, this.traduzirConstrutoAgrupamento.bind(this)],
         [ArgumentoReferenciaFuncao, this.traduzirConstrutoArgumentoReferenciaFuncao.bind(this)],
         [AtribuicaoPorIndice, this.traduzirConstrutoAtribuicaoPorIndice.bind(this)],
+        [AtribuicaoMultipla, this.traduzirConstrutoAtribuicaoMultipla.bind(this)],
         [Atribuir, this.traduzirConstrutoAtribuir.bind(this)],
         [Binario, this.traduzirConstrutoBinario.bind(this)],
         [Chamada, this.traduzirConstrutoChamada.bind(this)],

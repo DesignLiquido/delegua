@@ -1085,7 +1085,7 @@ describe('Tradutor Delégua -> Elixir (casos adicionais)', () => {
     it.each([
         [
             ['funcao f(a, b) { retorna a + b }', 'funcao g(h) { retorna h(1, 2) }', 'escreva(g(f))'],
-            ['defmodule Main do', 'def f(a, b) do', 'def g(h) do', 'IO.puts(Main.g(f))'],
+            ['defmodule Main do', 'def f(a, b) do', 'def g(h) do', 'h.(1, 2)', 'IO.puts(Main.g(f))'],
         ],
         [['var f = funcao(a: inteiro, b: texto) { retorna a }', 'escreva(f(1, "a"))'], ['f = fn a, b -> a end']],
         [['funcao g(): texto { se verdadeiro { retorna "a" } }'], ['def g() do', 'if true do']],
@@ -1145,5 +1145,18 @@ describe('Tradutor Delégua -> Elixir (divisão inteira, resto e atribuição co
         for (const esperado of esperados) {
             expect(resultado).toContain(esperado);
         }
+    });
+});
+
+describe('TradutorElixir - atribuição múltipla (issue #1508)', () => {
+    it('traduz atribuição múltipla simultânea', async () => {
+        const retornoAvaliadorSintatico = await new AvaliadorSintatico().analisar(
+            new Lexador().mapear(["var a, b = 1, 2", "a, b = b, a"], -1),
+            -1
+        );
+        expect(retornoAvaliadorSintatico.erros).toHaveLength(0);
+
+        const resultado = await new TradutorElixir().traduzir(retornoAvaliadorSintatico.declaracoes);
+        expect(resultado).toContain("{a, b} = {b, a}");
     });
 });

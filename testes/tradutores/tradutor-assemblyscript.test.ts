@@ -1649,3 +1649,16 @@ describe('Tradutor Delégua -> AssemblyScript (divisão inteira, resto e atribui
         }
     });
 });
+
+describe('TradutorAssemblyScript - atribuição múltipla (issue #1508)', () => {
+    it('traduz atribuição múltipla simultânea', async () => {
+        const retornoAvaliadorSintatico = await new AvaliadorSintatico().analisar(
+            new Lexador().mapear(["var a, b = 1, 2", "a, b = b, a + 1"], -1),
+            -1
+        );
+        expect(retornoAvaliadorSintatico.erros).toHaveLength(0);
+
+        const resultado = await new TradutorAssemblyScript().traduzir(retornoAvaliadorSintatico.declaracoes);
+        expect(resultado).toContain("{ const __atribuicaoMultipla0 = b; const __atribuicaoMultipla1 = a + 1; a = __atribuicaoMultipla0; b = __atribuicaoMultipla1; }");
+    });
+});

@@ -6,6 +6,7 @@ import {
     Agrupamento,
     ArgumentoReferenciaFuncao,
     AtribuicaoPorIndice,
+    AtribuicaoMultipla,
     Atribuir,
     Binario,
     Chamada,
@@ -1329,6 +1330,22 @@ export class TradutorAssemblyScript {
         }
     }
 
+    /**
+     * Atribuição múltipla: AssemblyScript não tem desestruturação, então os
+     * valores são guardados em constantes temporárias antes das atribuições,
+     * preservando a semântica simultânea de Delégua (`a, b = b, a` troca os valores).
+     */
+    traduzirConstrutoAtribuicaoMultipla(atribuicao: AtribuicaoMultipla): string {
+        const partes: string[] = [];
+        atribuicao.valores.forEach((valor, indice) => {
+            partes.push(`const __atribuicaoMultipla${indice} = ${this.dicionarioConstrutos.get(valor.constructor)(valor)};`);
+        });
+        atribuicao.alvos.forEach((alvo, indice) => {
+            partes.push(`${this.dicionarioConstrutos.get(alvo.constructor)(alvo)} = __atribuicaoMultipla${indice};`);
+        });
+        return `{ ${partes.join(' ')} }`;
+    }
+
     traduzirConstrutoAtribuir(atribuir: Atribuir): string {
         // Atribuição composta: o valor é um `Binario` cujo lado esquerdo é o alvo completo,
         // inclusive com o índice, se houver.
@@ -1434,6 +1451,7 @@ export class TradutorAssemblyScript {
         [Agrupamento, this.traduzirConstrutoAgrupamento.bind(this)],
         [ArgumentoReferenciaFuncao, this.traduzirConstrutoArgumentoReferenciaFuncao.bind(this)],
         [AtribuicaoPorIndice, this.traduzirConstrutoAtribuicaoPorIndice.bind(this)],
+        [AtribuicaoMultipla, this.traduzirConstrutoAtribuicaoMultipla.bind(this)],
         [Atribuir, this.traduzirConstrutoAtribuir.bind(this)],
         [Binario, this.traduzirConstrutoBinario.bind(this)],
         [Chamada, this.traduzirConstrutoChamada.bind(this)],

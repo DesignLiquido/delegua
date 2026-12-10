@@ -6220,6 +6220,145 @@ describe('Interpretador', () => {
             });
         });
 
+        describe('Resolução de nomes (issue #1508)', () => {
+            const executar = async (codigo: string[]) => {
+                const retornoLexador = lexador.mapear(codigo, -1);
+                const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
+                expect(retornoAvaliadorSintatico.erros).toHaveLength(0);
+                return await interpretador.interpretar(retornoAvaliadorSintatico.declaracoes);
+            };
+
+            it('tipo de parâmetro não vaza para variável externa de mesmo nome', async () => {
+                const retornoInterpretador = await executar([
+                    'var s = 1',
+                    'funcao vaza(s: texto) { }',
+                    'escreva(tipo de s)',
+                    'classe C { m(t: texto) { } }',
+                    'var t = 2',
+                    'escreva(tipo de t)',
+                    'funcao usa(s: texto) { retorna s.aparar() }',
+                    'escreva(usa("  a  "))',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['número', 'número', 'a']);
+            });
+
+            it('parâmetro pode ser usado no valor padrão do parâmetro seguinte', async () => {
+                const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(
+                    lexador.mapear(['funcao f(a, b = a) { retorna b }'], -1),
+                    -1
+                );
+
+                expect(retornoAvaliadorSintatico.erros).toHaveLength(0);
+            });
+
+            it('função anônima recursiva', async () => {
+                const retornoInterpretador = await executar([
+                    'var fat = funcao(n) { se (n <= 1) { retorna 1 } retorna n * fat(n - 1) }',
+                    'escreva(fat(5))',
+                    'const fib = funcao(n) { se (n < 2) { retorna n } retorna fib(n - 1) + fib(n - 2) }',
+                    'escreva(fib(10))',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['120', '55']);
+            });
+
+            it('funções aninhadas mutuamente recursivas', async () => {
+                const retornoInterpretador = await executar([
+                    'funcao fora(x) {',
+                    '  funcao par(n) { se (n == 0) { retorna verdadeiro } retorna impar(n - 1) }',
+                    '  funcao impar(n) { se (n == 0) { retorna falso } retorna par(n - 1) }',
+                    '  retorna par(x)',
+                    '}',
+                    'escreva(fora(4))',
+                    'escreva(fora(7))',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['verdadeiro', 'falso']);
+            });
+
+            it('declaração múltipla de constantes infere o tipo de cada uma', async () => {
+                const retornoInterpretador = await executar([
+                    'const c, d = "x", 3.5',
+                    'escreva(tipo de c)',
+                    'escreva(tipo de d)',
+                    'escreva(d + 1)',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['texto', 'real', '4.5']);
+            });
+
+            it('atribuição múltipla a variáveis já declaradas', async () => {
+                const retornoInterpretador = await executar([
+                    'var a, b = 1, 2',
+                    'a, b = 10, 20',
+                    'escreva(a, b)',
+                    'a, b = b, a',
+                    'escreva(a, b)',
+                    'var v = [1]',
+                    'a, v = v, "x"',
+                    'escreva(a, v)',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['10 20', '20 10', '[1] x']);
+            });
+
+            it('atribuição múltipla em escopo interno altera as variáveis externas', async () => {
+                const retornoInterpretador = await executar([
+                    'var x, y = 1, 2',
+                    'funcao trocar() { x, y = y, x }',
+                    'trocar()',
+                    'escreva(x, y)',
+                    'var i, j = 0, 10',
+                    'enquanto (i < j) { i, j = i + 3, j - 3 }',
+                    'escreva(i, j)',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['2 1', '6 4']);
+            });
+
+            it('atribuição múltipla a constante é erro', async () => {
+                const retornoInterpretador = await executar([
+                    'const c = 1',
+                    'var d = 2',
+                    'c, d = 3, 4',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(1);
+                expect(retornoInterpretador.erros[0].erroInterno.mensagem).toBe(
+                    "Constante 'c' não pode receber novos valores."
+                );
+            });
+
+            it.each([
+                [['var a, b = 1, 2', 'a, b = 1'], 'Quantidade de identificadores à esquerda do igual é diferente da quantidade de valores à direita.'],
+                [['var a, b = 1, 2', 'a, b = 1, 2, 3'], 'Quantidade de identificadores à esquerda do igual é diferente da quantidade de valores à direita.'],
+                [['var a, v = 1, [2]', 'a, v[0] = 1, 2'], "Esperado '=' após as variáveis da atribuição múltipla."],
+                [['var a, b = 1, 2', 'a, 3 = 1, 2'], 'Atribuição múltipla aceita apenas variáveis à esquerda do igual.'],
+                [['var a, b = 1, 2', 'a, b'], "Esperado '=' após as variáveis da atribuição múltipla."],
+            ])('atribuição múltipla inválida: %j', async (codigo: string[], mensagem: string) => {
+                const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(lexador.mapear(codigo, -1), -1);
+
+                expect(retornoAvaliadorSintatico.erros.length).toBeGreaterThan(0);
+                expect(retornoAvaliadorSintatico.erros[0].message).toBe(mensagem);
+            });
+
+            it('para com declaração múltipla executa todas as declarações', async () => {
+                const retornoInterpretador = await executar([
+                    'para (var i, j = 0, 10; i < j; i = i + 5) { escreva(i, j) }',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['0 10', '5 10']);
+            });
+        });
+
         describe('escreva e interpolação (issue #1509)', () => {
             const executar = async (codigo: string[]) => {
                 const retornoLexador = lexador.mapear(codigo, -1);

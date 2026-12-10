@@ -39,6 +39,17 @@ describe('Formatadores > Delégua', () => {
             expect(linhasResultado).toHaveLength(6);
         });
         
+        it('Atribuição múltipla a variáveis já declaradas (issue #1508)', async () => {
+            const resultadoLexador = lexador.mapear(['var a, b = 1, 2', 'a,b=b,a+1'], -1);
+
+            const resultadoAvaliacaoSintatica = await avaliadorSintatico.analisar(resultadoLexador, -1);
+            expect(resultadoAvaliacaoSintatica.erros).toHaveLength(0);
+            const resultado = formatador.formatar(resultadoAvaliacaoSintatica.declaracoes);
+            const linhasResultado = resultado.split(quebraLinha);
+
+            expect(linhasResultado).toContain('a, b = b, a + 1');
+        });
+
         it('Atribuições múltiplas', async () => {
             const resultadoLexador = lexador.mapear([
                 "var a, b, c = 1, 2, 3 const d,f,g=4,5,6",

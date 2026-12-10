@@ -56,6 +56,7 @@ import {
     AcessoPropriedade,
     Agrupamento,
     ArgumentoReferenciaFuncao,
+    AtribuicaoMultipla,
     AtribuicaoPorIndice,
     Atribuir,
     Chamada,
@@ -1920,6 +1921,31 @@ export class InterpretadorBase implements InterpretadorInterface {
         });
     }
 
+    /**
+     * Atribuição múltipla, como em `a, b = 10, 20`. É simultânea: todos os
+     * valores são avaliados antes de qualquer variável receber valor, então
+     * `a, b = b, a` troca os valores (issue #1508).
+     * @param {AtribuicaoMultipla} expressao A atribuição múltipla.
+     * @returns {Promise<unknown[]>} Os valores atribuídos.
+     */
+    async visitarExpressaoAtribuicaoMultipla(expressao: AtribuicaoMultipla): Promise<unknown[]> {
+        const valores: unknown[] = [];
+        for (const construtoValor of expressao.valores) {
+            let valor = await this.avaliar(construtoValor);
+            if (valor && valor.hasOwnProperty('valorRetornado')) {
+                valor = valor.valorRetornado;
+            }
+
+            valores.push(this.resolverValor(valor));
+        }
+
+        for (const [indice, alvo] of expressao.alvos.entries()) {
+            this.atribuirVariavel(alvo, valores[indice], null);
+        }
+
+        return valores;
+    }
+
     protected procurarVariavel(simbolo: SimboloInterface): any {
         return this.pilhaEscoposExecucao.obterValorVariavel(simbolo);
     }
@@ -2027,12 +2053,16 @@ export class InterpretadorBase implements InterpretadorInterface {
     }
 
     async visitarDeclaracaoPara(declaracao: Para): Promise<any> {
-        const declaracaoInicializador = Array.isArray(declaracao.inicializador)
-            ? declaracao.inicializador[0]
-            : declaracao.inicializador;
+        // Com declaração múltipla, como em `para (var i, j = 0, 10; ...)`,
+        // o inicializador é uma lista, e todas as declarações são executadas (issue #1508).
+        const declaracoesInicializador = Array.isArray(declaracao.inicializador)
+            ? declaracao.inicializador
+            : [declaracao.inicializador];
 
-        if (declaracaoInicializador !== null && declaracaoInicializador !== undefined) {
-            await this.avaliar(declaracaoInicializador);
+        for (const declaracaoInicializador of declaracoesInicializador) {
+            if (declaracaoInicializador !== null && declaracaoInicializador !== undefined) {
+                await this.avaliar(declaracaoInicializador);
+            }
         }
 
         let retornoExecucao: ResultadoParcialInterpretadorInterface | undefined | null = undefined;
