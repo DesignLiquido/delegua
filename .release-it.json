@@ -6,7 +6,8 @@
     "release": true
   },
   "npm": {
-    "publishPath": "./dist"
+    "publishPath": "./dist",
+    "timeout": 2147483
   },
   "hooks": {
     "before:init": ["yarn empacotar"],
