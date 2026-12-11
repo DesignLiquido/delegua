@@ -16,6 +16,7 @@ import {
     textoUnicoParaCaractere,
     valorCompativelComTipo,
     verificarElementoTipoComposto,
+    descreverIncompatibilidadeTipoComposto,
 } from './conversao-tipos';
 
 
@@ -257,7 +258,10 @@ export class PilhaEscoposExecucao implements PilhaEscoposExecucaoInterface {
         let mensagemErro: string | undefined;
         if (indice === undefined || indice === null) {
             if (!valorCompativelComTipo(tipo, valor)) {
-                mensagemErro = `Variável '${simbolo.lexema}' é do tipo '${tipo}' e não pode receber um valor do tipo '${descreverTipoValor(valor)}'.`;
+                // Aponta o elemento, a chave ou o valor incompatível (issue #1532).
+                mensagemErro =
+                    descreverIncompatibilidadeTipoComposto(simbolo.lexema, tipo, valor) ??
+                    `Variável '${simbolo.lexema}' é do tipo '${tipo}' e não pode receber um valor do tipo '${descreverTipoValor(valor)}'.`;
             }
         } else {
             mensagemErro = verificarElementoTipoComposto(simbolo.lexema, tipo, indice, valor);

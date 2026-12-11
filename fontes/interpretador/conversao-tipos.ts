@@ -308,6 +308,101 @@ export function descreverTipoValor(
 }
 
 /**
+ * Procura, num vetor ou dicionário atribuído por inteiro a uma variável de tipo
+ * composto, o primeiro elemento, chave ou valor incompatível, e descreve o problema
+ * com as mesmas mensagens da atribuição por índice, mais a posição ou a chave
+ * (issue #1532). Estruturas aninhadas são percorridas: o nome passa a ser, por
+ * exemplo, `m[1]` ou `d["a"]`.
+ * @param {string} nome O nome da variável, para a mensagem de erro.
+ * @param {string} tipo O tipo composto declarado.
+ * @param {unknown} valor O valor atribuído.
+ * @param {(valor: unknown) => unknown} resolver Resolve referências antes da verificação.
+ * @returns {string | undefined} A mensagem de erro, ou `undefined` se o valor não é
+ * um vetor ou dicionário da categoria do tipo (nesse caso, vale a mensagem geral)
+ * ou se nenhum elemento incompatível foi encontrado.
+ */
+export function descreverIncompatibilidadeTipoComposto(
+    nome: string,
+    tipo: string,
+    valor: unknown,
+    resolver: (valor: unknown) => unknown = (valorOriginal) => valorOriginal
+): string | undefined {
+    const composto = decomporTipoComposto(tipo);
+    const valorResolvido = resolver(valor);
+    if (composto === undefined) {
+        return undefined;
+    }
+
+    const descreverElemento = (
+        nomeElemento: string,
+        tipoElemento: string,
+        elemento: unknown,
+        localizacao: string
+    ): string | undefined => {
+        if (valorCompativelComTipo(tipoElemento, elemento, resolver)) {
+            return undefined;
+        }
+
+        // Um vetor ou dicionário aninhado do tipo esperado é percorrido, para
+        // apontar o elemento incompatível lá dentro.
+        const aninhado = descreverIncompatibilidadeTipoComposto(nomeElemento, tipoElemento, elemento, resolver);
+        if (aninhado !== undefined) {
+            return aninhado;
+        }
+
+        return (
+            `Elementos de '${nome}' devem ser do tipo '${tipoElemento}', ` +
+            `e não '${descreverTipoValor(elemento, resolver)}' (${localizacao}).`
+        );
+    };
+
+    if (composto.categoria === 'vetor') {
+        if (!Array.isArray(valorResolvido)) {
+            return undefined;
+        }
+
+        for (let posicao = 0; posicao < valorResolvido.length; posicao++) {
+            const mensagem = descreverElemento(
+                `${nome}[${posicao}]`,
+                composto.elemento,
+                valorResolvido[posicao],
+                `posição ${posicao}`
+            );
+            if (mensagem !== undefined) {
+                return mensagem;
+            }
+        }
+
+        return undefined;
+    }
+
+    if (!ehDicionarioEmExecucao(valorResolvido)) {
+        return undefined;
+    }
+
+    for (const [chave, valorDicionario] of Object.entries(valorResolvido)) {
+        if (!chaveCompativel(composto.chave, chave)) {
+            return (
+                `Chaves de '${nome}' devem ser do tipo '${composto.chave}', ` +
+                `e não '${descreverTipoValor(chave)}' (chave "${chave}").`
+            );
+        }
+
+        const mensagem = descreverElemento(
+            `${nome}["${chave}"]`,
+            composto.valor,
+            valorDicionario,
+            `chave "${chave}"`
+        );
+        if (mensagem !== undefined) {
+            return mensagem;
+        }
+    }
+
+    return undefined;
+}
+
+/**
  * Verifica a atribuição de um elemento (`v[0] = x`) ou do valor de uma chave
  * (`d["a"] = x`) em uma variável de tipo composto (issue #1507).
  * @param {string} nome O nome da variável, para a mensagem de erro.
