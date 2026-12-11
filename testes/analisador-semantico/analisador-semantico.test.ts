@@ -65,6 +65,19 @@ describe('Analisador semântico', () => {
     });
 
     describe('Cenários de diagnósticos zerados', () => {
+        it('Elementos de tupla acessados por nome (issue #1531)', async () => {
+            const retornoLexador = lexador.mapear(
+                ['var t = (1, 2)', 'var u = tupla([1, 2, 3])', 'escreva(t.primeiro, t.segundo, u.terceiro)'],
+                -1
+            );
+            const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
+            const retornoAnalisadorSemantico = await analisadorSemantico.analisar(
+                retornoAvaliadorSintatico.declaracoes
+            );
+
+            expect(retornoAnalisadorSemantico.diagnosticos).toHaveLength(0);
+        });
+
         it('Olá Mundo', async () => {
             const retornoLexador = lexador.mapear(['escreva("Olá mundo")'], -1);
             const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);

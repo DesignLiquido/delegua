@@ -6891,6 +6891,42 @@ describe('Interpretador', () => {
                 return await interpretador.interpretar(retornoAvaliadorSintatico.declaracoes);
             };
 
+            it('elementos de qualquer tupla podem ser acessados por nome (issue #1531)', async () => {
+                const retornoInterpretador = await executar([
+                    'var t = (1, 2)',
+                    'escreva(t.primeiro, t.segundo)',
+                    'var u = tupla([1, 2, 3])',
+                    'escreva(u.primeiro, u.terceiro)',
+                    'var w = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)',
+                    'escreva(w.setimo, w.sétimo, w.decimo, w.décimo, w[10])',
+                    'escreva(("a", "b").segundo.maiusculo())',
+                    'var p = [(1, "x")]',
+                    'escreva(p.segundo)',
+                    'var lista = []',
+                    'lista.adicionar((2, "y"))',
+                    'escreva(lista[0].segundo)',
+                    'var c = clonar(tupla([1, 2]))',
+                    'escreva(c.segundo)',
+                    'para cada par em { "a": 1 } {',
+                    '    escreva(par.primeiro, par.segundo, par[0], par[1])',
+                    '}',
+                    'var dentro = ((1, 2), 3)',
+                    'escreva(dentro.primeiro.segundo)',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['1 2', '1 3', '7 7 10 10 11', 'B', 'x', 'y', '2', 'a 1 a 1', '2']);
+            });
+
+            it('acesso por nome a elemento que a tupla não tem é erro (issue #1531)', async () => {
+                const retornoInterpretador = await executar(['var t = (1, 2, 3)', 'escreva(t.quarto)']);
+
+                expect(retornoInterpretador.erros).toHaveLength(1);
+                expect(retornoInterpretador.erros[0].erroInterno.mensagem).toBe(
+                    "A tupla possui 3 elementos e não tem o elemento 'quarto'."
+                );
+            });
+
             it('para cada sobre tupla', async () => {
                 const retornoInterpretador = await executar([
                     'var t = (1, 2)',

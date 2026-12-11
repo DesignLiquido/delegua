@@ -93,3 +93,30 @@ export function elementosDaTupla(tupla: Tupla): unknown[] {
         elemento instanceof Literal ? elemento.valor : elemento
     );
 }
+
+/**
+ * Nomes dos elementos de uma tupla, na ordem: `t.primeiro` equivale a `t[0]`
+ * (issue #1531). Valem para qualquer tupla, de tamanho fixo ou `TuplaN`.
+ * Elementos depois do décimo são acessados apenas por índice.
+ */
+const nomesElementosTupla: string[][] = [
+    ['primeiro'],
+    ['segundo'],
+    ['terceiro'],
+    ['quarto'],
+    ['quinto'],
+    ['sexto'],
+    ['setimo', 'sétimo'],
+    ['oitavo'],
+    ['nono'],
+    ['decimo', 'décimo'],
+];
+
+/**
+ * Obtém a posição do elemento de tupla correspondente a um nome (`primeiro` é 0).
+ * @param {string} nome O nome acessado.
+ * @returns {number} A posição, ou -1 se o nome não é de elemento de tupla.
+ */
+export function posicaoElementoNomeadoTupla(nome: string): number {
+    return nomesElementosTupla.findIndex((nomes) => nomes.includes(nome));
+}

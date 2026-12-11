@@ -1,6 +1,6 @@
 import { resolverIndiceEscritaVetor } from './indices-vetor';
 import { tiposCompativeis } from './conversao-tipos';
-import { construtosDaTupla, ehTupla, elementosDaTupla } from './tuplas';
+import { construtosDaTupla, ehTupla, elementosDaTupla, posicaoElementoNomeadoTupla } from './tuplas';
 import { ehDicionario, elementosDoPar, paresDoDicionario } from './pares-dicionario';
 import { valorPadraoParaTipo } from './conversao-tipos';
 import {
@@ -1484,6 +1484,11 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
         }
 
         if (objeto instanceof TuplaN || objeto.constructor === TuplaN || objeto instanceof Tupla) {
+            const posicaoNomeada = posicaoElementoNomeadoTupla(expressao.nomeMetodo);
+            if (posicaoNomeada >= 0) {
+                return this.elementoNomeadoDaTupla(objeto, posicaoNomeada, expressao.nomeMetodo, expressao.linha);
+            }
+
             const metodoDePrimitivaTupla = primitivasTupla[expressao.nomeMetodo];
             if (metodoDePrimitivaTupla) {
                 return new MetodoPrimitiva(
@@ -1789,6 +1794,11 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
         }
 
         if (objeto instanceof TuplaN || objeto.constructor === TuplaN || objeto instanceof Tupla) {
+            const posicaoNomeada = posicaoElementoNomeadoTupla(expressao.simbolo.lexema);
+            if (posicaoNomeada >= 0) {
+                return this.elementoNomeadoDaTupla(objeto, posicaoNomeada, expressao.simbolo.lexema, expressao.linha);
+            }
+
             const metodoDePrimitivaTupla = primitivasTupla[expressao.simbolo.lexema];
             if (metodoDePrimitivaTupla) {
                 return new MetodoPrimitiva(
@@ -2011,6 +2021,28 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
         );
     }
 
+    /**
+     * Obtém o elemento de uma tupla pelo nome (`primeiro`, `segundo` etc.), o mesmo
+     * que o acesso por índice (issue #1531).
+     * @param {Tupla} tupla A tupla.
+     * @param {number} posicao A posição correspondente ao nome.
+     * @param {string} nome O nome acessado, para a mensagem de erro.
+     * @param {number} linha A linha, para a mensagem de erro.
+     * @returns {unknown} O elemento.
+     */
+    private elementoNomeadoDaTupla(tupla: Tupla, posicao: number, nome: string, linha: number): unknown {
+        const elementos = elementosDaTupla(tupla);
+        if (posicao >= elementos.length) {
+            throw new ErroEmTempoDeExecucao(
+                undefined,
+                `A tupla possui ${elementos.length} elementos e não tem o elemento '${nome}'.`,
+                linha
+            );
+        }
+
+        return elementos[posicao];
+    }
+
     override async visitarExpressaoAcessoPropriedade(
         expressao: AcessoPropriedade
     ): Promise<any> {
@@ -2046,6 +2078,11 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
         }
 
         if (objeto instanceof TuplaN || objeto.constructor === TuplaN || objeto instanceof Tupla) {
+            const posicaoNomeada = posicaoElementoNomeadoTupla(expressao.nomePropriedade);
+            if (posicaoNomeada >= 0) {
+                return this.elementoNomeadoDaTupla(objeto, posicaoNomeada, expressao.nomePropriedade, expressao.linha);
+            }
+
             const metodoPrimitivaTupla = primitivasTupla[expressao.nomePropriedade];
             if (metodoPrimitivaTupla) {
                 return new MetodoPrimitiva(

@@ -311,6 +311,11 @@ export class InterpretadorBase implements InterpretadorInterface {
      * @see resolverValor
      */
     protected resolverNomeObjectoAcessado(objetoAcessado: ConstrutoInterface): string {
+        // Tuplas escritas diretamente, como em `(1, 2).primeiro`, não têm nome (issue #1531).
+        if (objetoAcessado instanceof Tupla) {
+            return '';
+        }
+
         switch (objetoAcessado.constructor) {
             // Habilitado somente quando vetores forem repassados para o montão.
             /* case AcessoMetodoOuPropriedade:
