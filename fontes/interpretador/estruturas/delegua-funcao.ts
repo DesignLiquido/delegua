@@ -347,17 +347,31 @@ export class DeleguaFuncao extends Chamavel {
                     }
                 }
 
+                // Variáveis passadas como argumento com tipo composto chegam ainda
+                // embrulhadas em VariavelInterface (`{ valor, tipo, imutavel }`);
+                // desempacotamos antes de criar o registro do parâmetro para evitar
+                // duplo empacotamento, preservando `ReferenciaMontao`.
+                const valorArmazenado =
+                    valorFinal &&
+                    typeof valorFinal === 'object' &&
+                    !(valorFinal instanceof ReferenciaMontao) &&
+                    valorFinal.hasOwnProperty('valor') &&
+                    valorFinal.hasOwnProperty('tipo') &&
+                    valorFinal.hasOwnProperty('imutavel')
+                        ? valorFinal.valor
+                        : valorFinal;
+
                 if (parametro.imutavel || parametro.fixo) {
                     ambiente.valores[nome] = {
-                        valor: valorFinal,
-                        tipo: inferirTipoVariavel(valorFinal),
+                        valor: valorArmazenado,
+                        tipo: inferirTipoVariavel(valorArmazenado),
                         imutavel: true,
                     };
                 } else if (this.ehTipoParametroVerificavel(parametro.tipoDado)) {
                     // Parâmetro com tipo anotado segue as regras de variáveis com tipo
                     // explícito também quando recebe novos valores na função (issue #1505).
                     ambiente.valores[nome] = {
-                        valor: valorFinal,
+                        valor: valorArmazenado,
                         tipo: parametro.tipoDado,
                         imutavel: false,
                         tipoExplicito: true,
