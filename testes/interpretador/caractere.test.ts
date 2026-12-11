@@ -212,7 +212,7 @@ describe('Tipo caractere (issue #1537)', () => {
             [
                 'vetor de caracteres com texto',
                 ["var v: caractere[] = ['a', \"bc\"]"],
-                "Variável 'v' é do tipo 'caractere[]' e não pode receber um valor do tipo 'vetor'.",
+                "Elementos de 'v' devem ser do tipo 'caractere', e não 'texto' (posição 1).",
             ],
             [
                 'conversão de texto de mais de uma letra',

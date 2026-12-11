@@ -16,6 +16,7 @@ import { SimboloInterface } from '../../interfaces';
 import {
     converterValorParaTipo,
     descreverTipoValor,
+    descreverIncompatibilidadeTipoComposto,
     ehTipoComposto,
     tiposCompativeis,
     valorCompativelComTipo,
@@ -150,6 +151,8 @@ export class DeleguaFuncao extends Chamavel {
      * @param valor O valor.
      * @param simbolo O símbolo usado para indicar a posição do erro.
      * @param mensagemErro Função que monta a mensagem de erro a partir do tipo do valor.
+     * @param nomeAlvo Nome do destino (ex.: o parâmetro), para apontar o elemento
+     * incompatível de um vetor ou dicionário (issue #1532).
      * @returns O valor convertido.
      */
     protected verificarEConverterTipo(
@@ -157,14 +160,22 @@ export class DeleguaFuncao extends Chamavel {
         tipo: string | undefined,
         valor: any,
         simbolo: SimboloInterface,
-        mensagemErro: (tipoValor: string) => string
+        mensagemErro: (tipoValor: string) => string,
+        nomeAlvo?: string
     ): any {
         // Tipos compostos (`inteiro[]`, `dicionario<texto, inteiro>`): cada elemento,
         // chave e valor é verificado, sem conversão (issue #1507).
         if (tipo && ehTipoComposto(tipo)) {
             const resolver = (valorOriginal: unknown) => visitante.resolverValor(valorOriginal);
             if (!valorCompativelComTipo(tipo, valor, resolver)) {
-                throw new ErroEmTempoDeExecucao(simbolo, mensagemErro(descreverTipoValor(valor, resolver)));
+                const mensagemEspecifica =
+                    nomeAlvo !== undefined
+                        ? descreverIncompatibilidadeTipoComposto(nomeAlvo, tipo, valor, resolver)
+                        : undefined;
+                throw new ErroEmTempoDeExecucao(
+                    simbolo,
+                    mensagemEspecifica ?? mensagemErro(descreverTipoValor(valor, resolver))
+                );
             }
             return valor;
         }
@@ -321,7 +332,8 @@ export class DeleguaFuncao extends Chamavel {
                     parametro.nome,
                     (tipoValor) =>
                         `O argumento '${nome}' da função '${this.nome || 'anônima'}' é do tipo ` +
-                        `'${parametro.tipoDado}' e não pode receber um valor do tipo '${tipoValor}'.`
+                        `'${parametro.tipoDado}' e não pode receber um valor do tipo '${tipoValor}'.`,
+                    nome
                 );
 
                 if (parametro.fixo) {

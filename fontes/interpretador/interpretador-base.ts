@@ -3,6 +3,7 @@ import {
     ehTipoComposto,
     valorCompativelComTipo,
     verificarElementoTipoComposto,
+    descreverIncompatibilidadeTipoComposto,
 } from './conversao-tipos';
 import { paraTextoComMetodoDeClasse } from './texto-objeto';
 import { construtosDaTupla, ehTupla, elementosDaTupla } from './tuplas';
@@ -2883,9 +2884,11 @@ export class InterpretadorBase implements InterpretadorInterface {
 
         const resolver = (valorOriginal: unknown): unknown => this.resolverValor(valorOriginal);
         if (!valorCompativelComTipo(tipo, valor, resolver)) {
+            // Aponta o elemento, a chave ou o valor incompatível (issue #1532).
             throw new ErroEmTempoDeExecucao(
                 simbolo,
-                `${descricao} '${simbolo.lexema}' é do tipo '${tipo}' e não pode receber um valor do tipo '${descreverTipoValor(valor, resolver)}'.`
+                descreverIncompatibilidadeTipoComposto(simbolo.lexema, tipo, valor, resolver) ??
+                    `${descricao} '${simbolo.lexema}' é do tipo '${tipo}' e não pode receber um valor do tipo '${descreverTipoValor(valor, resolver)}'.`
             );
         }
     }

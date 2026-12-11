@@ -6323,7 +6323,7 @@ describe('Interpretador', () => {
                 [['classe P { }', 'classe Q { }', 'var p: P = Q()'], "Variável 'p' é do tipo 'P' e não pode receber um valor do tipo 'Q'."],
                 [['classe P { }', 'var i: inteiro = 1', 'i = P()'], "Variável 'i' é do tipo 'inteiro' e não pode receber um valor do tipo 'P'."],
                 [['funcao f(a: inteiro) { a = "x" }', 'f(1)'], "Variável 'a' é do tipo 'inteiro' e não pode receber um valor do tipo 'texto'."],
-                [['funcao f(v: inteiro[]) { v = ["a"] }', 'f([1])'], "Variável 'v' é do tipo 'inteiro[]' e não pode receber um valor do tipo 'texto[]'."],
+                [['funcao f(v: inteiro[]) { v = ["a"] }', 'f([1])'], "Elementos de 'v' devem ser do tipo 'inteiro', e não 'texto' (posição 0)."],
             ])('Erro em %j', async (codigo: string[], mensagem: string) => {
                 const retornoInterpretador = await executar(codigo);
                 expect(retornoInterpretador.erros).toHaveLength(1);
@@ -6410,18 +6410,39 @@ describe('Interpretador', () => {
             });
 
             it.each([
-                [['var v: inteiro[] = ["a"]'], "Variável 'v' é do tipo 'inteiro[]' e não pode receber um valor do tipo 'texto[]'."],
-                [['var v: inteiro[] = [1]', 'v = ["a"]'], "Variável 'v' é do tipo 'inteiro[]' e não pode receber um valor do tipo 'texto[]'."],
+                [['var v: inteiro[] = ["a"]'], "Elementos de 'v' devem ser do tipo 'inteiro', e não 'texto' (posição 0)."],
+                [['var v: inteiro[] = [1]', 'v = ["a"]'], "Elementos de 'v' devem ser do tipo 'inteiro', e não 'texto' (posição 0)."],
                 [['var v: inteiro[] = [1]', 'v[0] = "a"'], "Elementos de 'v' devem ser do tipo 'inteiro', e não 'texto'."],
-                [['var m: inteiro[][] = [[1], [2, "b"]]'], "Variável 'm' é do tipo 'inteiro[][]' e não pode receber um valor do tipo 'vetor'."],
-                [['const c: texto[] = [1]'], "Constante 'c' é do tipo 'texto[]' e não pode receber um valor do tipo 'número[]'."],
+                [['var m: inteiro[][] = [[1], [2, "b"]]'], "Elementos de 'm[1]' devem ser do tipo 'inteiro', e não 'texto' (posição 1)."],
+                [['const c: texto[] = [1]'], "Elementos de 'c' devem ser do tipo 'texto', e não 'número' (posição 0)."],
                 [
                     ['var d: dicionario<texto, inteiro> = {"a": "b"}'],
-                    "Variável 'd' é do tipo 'dicionario<texto, inteiro>' e não pode receber um valor do tipo 'dicionário'.",
+                    "Elementos de 'd' devem ser do tipo 'inteiro', e não 'texto' (chave \"a\").",
                 ],
                 [
                     ['var d: dicionario<inteiro, texto> = {"a": "b"}'],
-                    "Variável 'd' é do tipo 'dicionario<inteiro, texto>' e não pode receber um valor do tipo 'dicionário'.",
+                    "Chaves de 'd' devem ser do tipo 'inteiro', e não 'texto' (chave \"a\").",
+                ],
+                // Mensagens específicas em atribuições por inteiro (issue #1532).
+                [['var v: inteiro[] = [1, "a"]'], "Elementos de 'v' devem ser do tipo 'inteiro', e não 'texto' (posição 1)."],
+                [['var v: inteiro[] = [1]', 'v = [1, 2, verdadeiro]'], "Elementos de 'v' devem ser do tipo 'inteiro', e não 'lógico' (posição 2)."],
+                [['var m: inteiro[][] = [[1], 2]'], "Elementos de 'm' devem ser do tipo 'inteiro[]', e não 'número' (posição 1)."],
+                [
+                    ['var d: dicionario<texto, inteiro> = {"a": 1}', 'd = {"a": 1, "b": "c"}'],
+                    "Elementos de 'd' devem ser do tipo 'inteiro', e não 'texto' (chave \"b\").",
+                ],
+                [
+                    ['var d: dicionario<texto, inteiro[]> = {"a": [1, "x"]}'],
+                    "Elementos de 'd[\"a\"]' devem ser do tipo 'inteiro', e não 'texto' (posição 1).",
+                ],
+                [
+                    ['var d: dicionario<texto, dicionario<texto, inteiro>> = {"a": {"b": "c"}}'],
+                    "Elementos de 'd[\"a\"]' devem ser do tipo 'inteiro', e não 'texto' (chave \"b\").",
+                ],
+                [['var v: inteiro[] = 5'], "Variável 'v' é do tipo 'inteiro[]' e não pode receber um valor do tipo 'número'."],
+                [
+                    ['var d: dicionario<texto, inteiro> = [1]'],
+                    "Variável 'd' é do tipo 'dicionario<texto, inteiro>' e não pode receber um valor do tipo 'número[]'.",
                 ],
                 [
                     ['var d: dicionario<texto, inteiro> = {"a": 1}', 'd["b"] = "c"'],
@@ -6433,7 +6454,11 @@ describe('Interpretador', () => {
                 ],
                 [
                     ['funcao f(v: inteiro[]) { }', 'f(["a"])'],
-                    "O argumento 'v' da função 'f' é do tipo 'inteiro[]' e não pode receber um valor do tipo 'texto[]'.",
+                    "Elementos de 'v' devem ser do tipo 'inteiro', e não 'texto' (posição 0).",
+                ],
+                [
+                    ['funcao f(v: inteiro[]) { }', 'f(5)'],
+                    "O argumento 'v' da função 'f' é do tipo 'inteiro[]' e não pode receber um valor do tipo 'número'.",
                 ],
                 [
                     ['funcao f(): texto[] { retorna [1] }', 'f()'],
