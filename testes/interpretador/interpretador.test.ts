@@ -11676,6 +11676,15 @@ describe('Interpretador - casos adicionais', () => {
             ],
             ['30'],
         ],
+        // Primitivas de texto: comecaCom / começaCom e encontrarUltimo / encontrarÚltimo.
+        [
+            [
+                'var s: texto = "um dois um"',
+                'escreva(s.comecaCom("um"), s.começaCom("dois"))',
+                'escreva(s.encontrarUltimo("um"), s.encontrarÚltimo("um", 5), s.encontrarUltimo("x"))',
+            ],
+            ['verdadeiro falso', '8 0 -1'],
+        ],
     ])('Executa %j', async (codigo: string[], saidasEsperadas: string[]) => {
         const { saidas, erros } = await executar(codigo);
         expect(erros).toHaveLength(0);
