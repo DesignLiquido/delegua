@@ -11656,6 +11656,26 @@ describe('Interpretador - casos adicionais', () => {
         [['var v = [1, 2, 3]', 'escreva(v[0:2].tamanho())', 'escreva(v[1:].inverter())'], ['2', '[3, 2]']],
         // Issue #1503: membros de dicionário são verificados só em execução.
         [['var d = {"f": funcao() { retorna 1 }}', 'escreva(d.f())', 'd.f()', 'var r = d.f()', 'escreva(r)'], ['1', '1']],
+        // Parâmetros com tipo composto não devem sofrer duplo empacotamento ao receber variáveis.
+        [
+            [
+                'funcao lerEntrada(entrada: dicionário): texto { var c: texto[] = entrada["caminho"] retorna texto(c.tamanho()) }',
+                'var entradas: vetor = []',
+                'var ent: dicionário = {"caminho": ["a", "b", "c"], "dado": 1}',
+                'entradas.adicionar(ent)',
+                'var item: dicionário = entradas[0]',
+                'escreva(lerEntrada(item))',
+            ],
+            ['3'],
+        ],
+        [
+            [
+                'funcao somar(itens: inteiro[]): inteiro { retorna itens[0] + itens[1] }',
+                'var v: inteiro[] = [10, 20]',
+                'escreva(somar(v))',
+            ],
+            ['30'],
+        ],
     ])('Executa %j', async (codigo: string[], saidasEsperadas: string[]) => {
         const { saidas, erros } = await executar(codigo);
         expect(erros).toHaveLength(0);
