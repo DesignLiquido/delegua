@@ -1,0 +1,33 @@
+// Tipos compostos: vetores de vetores e dicionários com tipos de chave e valor.
+var matriz: numero[][] = [
+    [1, 2, 3],
+    [4, 5, 6],
+    [7, 8, 9]
+];
+
+var somaDiagonal = 0;
+para (var i = 0; i < tamanho(matriz); i++) {
+    somaDiagonal += matriz[i][i];
+}
+escreva("Soma da diagonal: " + texto(somaDiagonal));
+
+var estoque: dicionario<texto, numero> = {
+    "maçã": 10,
+    "banana": 25,
+    "laranja": 7
+};
+
+estoque["maçã"] -= 3;
+estoque["uva"] = 12;
+
+para cada item em estoque {
+    escreva("${item[0]}: ${item[1]}");
+}
+
+// O tipo caractere usa aspas simples; textos usam aspas duplas.
+var inicial: caractere = 'D';
+var nome: texto = "Delégua";
+escreva(nome + " começa com " + inicial);
+
+// Tentar guardar um texto num dicionário de números gera erro:
+// estoque["pera"] = "muitas";

@@ -1,0 +1,26 @@
+// Tuplas agrupam valores de tipos diferentes e não podem ser alteradas.
+var pessoa = ("Ana", 32, verdadeiro);
+
+// primeiro, segundo, terceiro... até décimo funcionam em qualquer tupla
+escreva("Nome: ${pessoa.primeiro}");
+escreva("Idade: ${pessoa.segundo}");
+escreva("Ativa? ${pessoa.terceiro}");
+
+// Também é possível acessar por índice e percorrer com "para cada"
+escreva("Elementos: " + texto(tamanho(pessoa)));
+para cada elemento em pessoa {
+    escreva(elemento);
+}
+
+// Funções podem retornar vários valores de uma vez
+funcao minimoEMaximo(valores) {
+    var ordenados = valores.ordenar();
+    retorna (ordenados[0], ordenados[tamanho(ordenados) - 1]);
+}
+
+var extremos = minimoEMaximo([7, 2, 9, 4]);
+escreva("Mínimo: ${extremos.primeiro}, máximo: ${extremos.segundo}");
+
+// Vetores podem ser convertidos em tuplas
+var cores = ["vermelho", "verde", "azul"].paraTupla();
+escreva(cores);

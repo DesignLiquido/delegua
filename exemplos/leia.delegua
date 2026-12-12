@@ -1,2 +1,2 @@
 var teste = leia()
-escreva('Resultado: ' + teste)
+escreva("Resultado: " + teste)

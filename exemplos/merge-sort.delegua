@@ -1,0 +1,44 @@
+// Ordenação por intercalação (merge sort)
+funcao intercalar(esquerda, direita) {
+  var resultado = [];
+  var i = 0;
+  var j = 0;
+
+  enquanto (i < tamanho(esquerda) e j < tamanho(direita)) {
+    se (esquerda[i] <= direita[j]) {
+      resultado.adicionar(esquerda[i]);
+      i++;
+    } senão {
+      resultado.adicionar(direita[j]);
+      j++;
+    }
+  }
+
+  // Copia o que sobrou de cada metade
+  enquanto (i < tamanho(esquerda)) {
+    resultado.adicionar(esquerda[i]);
+    i++;
+  }
+  enquanto (j < tamanho(direita)) {
+    resultado.adicionar(direita[j]);
+    j++;
+  }
+
+  retorna resultado;
+}
+
+funcao ordenarPorIntercalacao(vetor) {
+  se (tamanho(vetor) <= 1) {
+    retorna vetor;
+  }
+
+  var meio = inteiro(tamanho(vetor) / 2);
+  var esquerda = ordenarPorIntercalacao(vetor.fatiar(0, meio));
+  var direita = ordenarPorIntercalacao(vetor.fatiar(meio));
+
+  retorna intercalar(esquerda, direita);
+}
+
+var vetor = [38, 27, 43, 3, 9, 82, 10];
+escreva("Antes:", vetor);
+escreva("Depois:", ordenarPorIntercalacao(vetor));

@@ -1,0 +1,26 @@
+classe abstrata Animal {
+    abstrato {
+        fazerSom(): texto;
+    }
+
+    apresentar() {
+        escreva("Eu faço: " + isto.fazerSom());
+    }
+}
+
+classe Gato herda Animal {
+    fazerSom(): texto {
+        retorna "Miau!";
+    }
+}
+
+classe Cachorro herda Animal {
+    fazerSom(): texto {
+        retorna "Au Au!";
+    }
+}
+
+var gato = Gato();
+var cachorro = Cachorro();
+gato.apresentar();
+cachorro.apresentar();

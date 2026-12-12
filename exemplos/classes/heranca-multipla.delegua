@@ -1,0 +1,22 @@
+classe Voador {
+    voar() {
+        escreva("Voando!");
+    }
+}
+
+classe Nadador {
+    nadar() {
+        escreva("Nadando!");
+    }
+}
+
+classe Pato herda Voador, Nadador {
+    grasnar() {
+        escreva("Quack!");
+    }
+}
+
+var pato = Pato();
+pato.voar();
+pato.nadar();
+pato.grasnar();

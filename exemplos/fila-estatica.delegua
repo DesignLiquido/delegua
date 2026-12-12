@@ -1,72 +1,66 @@
-var maximoDeElementos = 4;
-var indexInicial = 0;
-var indexFinal = 0;
-
-// Variavel de controle em iterações
-var i = 0;
-
-var filaEstatica = [];
-
-funcao enfileirar (valorEntrada) {
-  se (indexFinal == maximoDeElementos) {
-    escreva("Fila Cheia");
-  } senao {
-    filaEstatica[indexFinal] = valorEntrada;
-    escreva("Valor inserido com sucesso: " + texto(filaEstatica[indexFinal]));
-    indexFinal = indexFinal + 1;
-  }
-}
-
-função desenfileirar() {
-  se (indexInicial == indexFinal) {
-    escreva("Fila Vazia");
-  } senao {
-    para (i = 0; i <= indexFinal; i = i + 1)
-    {
-      se (i + 1 == indexFinal)
-      {
-        indexFinal = indexFinal - 1;
-        escreva("Valor retirado com sucesso.");
-      } senao {
-        filaEstatica[i] = filaEstatica[i+1];
-      }
+// Fila com capacidade fixa: o primeiro a entrar é o primeiro a sair.
+classe FilaEstatica {
+    privado {
+        elementos: numero[];
+        capacidade: numero;
     }
-  }
-}
 
-função mostrar_fila() {
-  se (indexInicial == indexFinal) {
-    escreva("Fila Vazia");
-  } senao {
-    para (var i = 0; i < indexFinal; i = i + 1) {
-      escreva("index " + texto(i));
-      escreva(texto(filaEstatica[i]));
+    construtor(capacidade: numero) {
+        isto.elementos = [];
+        isto.capacidade = capacidade;
     }
-  }
+
+    estaVazia(): logico {
+        retorna tamanho(isto.elementos) == 0;
+    }
+
+    estaCheia(): logico {
+        retorna tamanho(isto.elementos) == isto.capacidade;
+    }
+
+    enfileirar(valor: numero) {
+        se (isto.estaCheia()) {
+            escreva("Fila cheia. Não foi possível inserir " + texto(valor) + ".");
+            retorna;
+        }
+        isto.elementos.adicionar(valor);
+        escreva("Valor inserido com sucesso: " + texto(valor));
+    }
+
+    desenfileirar() {
+        se (isto.estaVazia()) {
+            escreva("Fila vazia.");
+            retorna nulo;
+        }
+        var valor = isto.elementos.removerPrimeiro();
+        escreva("Valor retirado com sucesso: " + texto(valor));
+        retorna valor;
+    }
+
+    mostrar() {
+        se (isto.estaVazia()) {
+            escreva("Fila vazia.");
+            retorna;
+        }
+        para (var i = 0; i < tamanho(isto.elementos); i++) {
+            escreva("Posição " + texto(i) + ": " + texto(isto.elementos[i]));
+        }
+    }
 }
 
-// Demonstração de uso das funções:
-mostrar_fila();
+// Demonstração de uso:
+var fila = FilaEstatica(4);
+fila.mostrar();
 
-var valorEntrada = 2;
-enfileirar(valorEntrada);
+para cada valor em [2, 8, 23, 7] {
+    fila.enfileirar(valor);
+}
+fila.mostrar();
 
-var valorEntrada = 8;
-enfileirar(valorEntrada);
+fila.enfileirar(99); // a fila já está cheia
 
-var valorEntrada = 23;
-enfileirar(valorEntrada);
+fila.desenfileirar();
+fila.mostrar();
 
-var valorEntrada = 7;
-enfileirar(valorEntrada);
-
-mostrar_fila();
-
-desenfileirar();
-
-mostrar_fila();
-
-var valorEntrada = 24;
-enfileirar(valorEntrada);
-
-mostrar_fila();
+fila.enfileirar(24);
+fila.mostrar();

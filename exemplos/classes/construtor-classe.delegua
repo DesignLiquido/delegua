@@ -4,4 +4,4 @@ classe Teste {
   }
 }
 
-var teste = Teste()
+Teste()
