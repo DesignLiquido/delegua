@@ -512,6 +512,80 @@ describe('Lexador', () => {
                     ])
                 );
             });
+
+            describe('Notação científica (issue #1499)', () => {
+                it.each([
+                    ['1e3', 1000, false, 1, 3],
+                    ['1E6', 1000000, false, 1, 3],
+                    ['1e+3', 1000, false, 1, 4],
+                    ['1e-3', 0.001, true, 1, 4],
+                    ['2.5e-3', 0.0025, true, 1, 6],
+                    ['2.5E+3', 2500, true, 1, 6],
+                    ['0e0', 0, false, 1, 3],
+                    ['1e03', 1000, false, 1, 4],
+                ])(
+                    'Reconhece %s como NUMERO com literal %s',
+                    (entrada, literalEsperado, ehNumeroRealEsperado, colunaInicio, colunaFim) => {
+                        const resultado = lexador.mapear([entrada], -1);
+
+                        expect(resultado.erros).toHaveLength(0);
+                        expect(resultado.simbolos).toHaveLength(1);
+                        expect(resultado.simbolos[0]).toEqual(
+                            expect.objectContaining({
+                                tipo: tiposDeSimbolos.NUMERO,
+                                lexema: entrada,
+                                literal: literalEsperado,
+                                ehNumeroReal: ehNumeroRealEsperado,
+                                colunaInicio,
+                                colunaFim,
+                            })
+                        );
+                    }
+                );
+
+                it('Não interfere com operador lógico `e` separado por espaço', () => {
+                    const resultado = lexador.mapear(['1 e 2'], -1);
+
+                    expect(resultado.erros).toHaveLength(0);
+                    expect(resultado.simbolos).toHaveLength(3);
+                    expect(resultado.simbolos[0]).toEqual(
+                        expect.objectContaining({ tipo: tiposDeSimbolos.NUMERO, literal: 1 })
+                    );
+                    expect(resultado.simbolos[1]).toEqual(
+                        expect.objectContaining({ tipo: tiposDeSimbolos.E, lexema: 'e' })
+                    );
+                    expect(resultado.simbolos[2]).toEqual(
+                        expect.objectContaining({ tipo: tiposDeSimbolos.NUMERO, literal: 2 })
+                    );
+                });
+
+                it('Não interfere com literal hexadecimal contendo `e` (0x1e3)', () => {
+                    const resultado = lexador.mapear(['0x1e3'], -1);
+
+                    expect(resultado.erros).toHaveLength(0);
+                    expect(resultado.simbolos).toHaveLength(1);
+                    expect(resultado.simbolos[0]).toEqual(
+                        expect.objectContaining({
+                            tipo: tiposDeSimbolos.NUMERO,
+                            lexema: '0x1e3',
+                            literal: BigInt(0x1e3),
+                        })
+                    );
+                });
+
+                it('Permite chamada de método em número com notação científica', () => {
+                    const resultado = lexador.mapear(['1e3.paraTexto()'], -1);
+
+                    expect(resultado.erros).toHaveLength(0);
+                    expect(resultado.simbolos).toHaveLength(5);
+                    expect(resultado.simbolos[0]).toEqual(
+                        expect.objectContaining({ tipo: tiposDeSimbolos.NUMERO, lexema: '1e3', literal: 1000 })
+                    );
+                    expect(resultado.simbolos[1]).toEqual(
+                        expect.objectContaining({ tipo: tiposDeSimbolos.PONTO })
+                    );
+                });
+            });
         });
 
         describe('Cenários de falha', () => {
@@ -551,6 +625,20 @@ describe('Lexador', () => {
                         'Emojis devem estar envoltos por aspas.'
                     );
                 });
+            });
+
+            describe('Notação científica inválida (issue #1499)', () => {
+                it.each(['1e', '1E', '1e+', '1e-', '2.5e+'])(
+                    'Deve apontar erro léxico para %s',
+                    (entrada) => {
+                        const resultado = lexador.mapear([entrada], -1);
+
+                        expect(resultado.erros).toHaveLength(1);
+                        expect(resultado.erros[0].mensagem).toBe(
+                            `Literal numérico inválido: ${entrada}`
+                        );
+                    }
+                );
             });
         });
     });
