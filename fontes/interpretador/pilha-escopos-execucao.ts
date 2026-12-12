@@ -1,5 +1,5 @@
 import { DescritorTipoClasse, DeleguaFuncao, ReferenciaMontao } from './estruturas';
-import { nomeClasseDoValor, valorCompativelComTipoClasse } from './compatibilidade-classes';
+import { descreverIncompatibilidadeTipoExplicito } from './verificacao-tipo-explicito';
 import { ErroEmTempoDeExecucao } from '../excecoes';
 import { SimboloInterface, VariavelInterface } from '../interfaces';
 import { EscopoExecucaoInterface } from '../interfaces/escopo-execucao';
@@ -13,7 +13,6 @@ import {
     descreverTipoValor,
     ehTipoComposto,
     tiposCompativeis,
-    textoUnicoParaCaractere,
     valorCompativelComTipo,
     verificarElementoTipoComposto,
     descreverIncompatibilidadeTipoComposto,
@@ -185,22 +184,15 @@ export class PilhaEscoposExecucao implements PilhaEscoposExecucaoInterface {
         tipo: string,
         valor: unknown
     ): void {
-        const compativelComClasse = valorCompativelComTipoClasse(tipo, valor, (nome) =>
-            this.buscarClasse(nome)
+        const mensagemErro = descreverIncompatibilidadeTipoExplicito(
+            simbolo.lexema,
+            tipo,
+            valor,
+            'Variável',
+            (nome) => this.buscarClasse(nome)
         );
-        if (compativelComClasse === true) {
-            return;
-        }
-
-        // Um texto de uma letra é aceito por uma variável `caractere` (issue #1537).
-        const valorVerificado = textoUnicoParaCaractere(tipo, valor);
-        const tipoDoValor =
-            nomeClasseDoValor(valorVerificado) ?? (inferirTipoVariavel(valorVerificado) as string);
-        if (compativelComClasse === false || !this.tiposCompativeis(tipo, tipoDoValor)) {
-            throw new ErroEmTempoDeExecucao(
-                simbolo,
-                `Variável '${simbolo.lexema}' é do tipo '${tipo}' e não pode receber um valor do tipo '${tipoDoValor}'.`
-            );
+        if (mensagemErro !== undefined) {
+            throw new ErroEmTempoDeExecucao(simbolo, mensagemErro);
         }
     }
 

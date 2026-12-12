@@ -5,6 +5,7 @@ import {
     verificarElementoTipoComposto,
     descreverIncompatibilidadeTipoComposto,
 } from './conversao-tipos';
+import { descreverIncompatibilidadeTipoExplicito } from './verificacao-tipo-explicito';
 import { paraTextoComMetodoDeClasse } from './texto-objeto';
 import { construtosDaTupla, ehTupla, elementosDaTupla } from './tuplas';
 import { ehDicionario, elementosDoPar, paresDoDicionario } from './pares-dicionario';
@@ -102,7 +103,6 @@ import { ContinuarQuebra, obterQuebra, Quebra, RetornoQuebra, SustarQuebra } fro
 import { PilhaEscoposExecucaoInterface } from '../interfaces/pilha-escopos-execucao-interface';
 import { inferirTipoVariavel } from '../inferenciador';
 import { Simbolo } from '../lexador/simbolo';
-import { nomeClasseDoValor, valorCompativelComTipoClasse } from './compatibilidade-classes';
 import { MetodoPrimitiva } from './estruturas/metodo-primitiva';
 import { ArgumentoInterface } from './argumento-interface';
 
@@ -2851,8 +2851,9 @@ export class InterpretadorBase implements InterpretadorInterface {
 
     /**
      * Verifica o valor inicial de uma variável ou constante declarada com tipo
-     * composto (`inteiro[]`, `inteiro[][]`, `dicionario<texto, inteiro>`),
-     * inclusive os elementos, as chaves e os valores (issue #1507).
+     * explícito: escalar (`inteiro`, `texto`, `lógico`, `caractere` etc., issue #1546),
+     * classe (issue #1505) ou composto (`inteiro[]`, `dicionario<texto, inteiro>`,
+     * issue #1507).
      * @param {SimboloInterface} simbolo O símbolo da variável ou constante.
      * @param {string} tipo O tipo declarado.
      * @param {boolean} tipoExplicito Se o tipo foi declarado explicitamente.
@@ -2866,24 +2867,12 @@ export class InterpretadorBase implements InterpretadorInterface {
         valor: unknown,
         descricao: 'Variável' | 'Constante'
     ): void {
-        if (!tipoExplicito) {
-            return;
-        }
-
-        if (tipo === 'caractere') {
-            // Aceita um caractere ou um texto de uma letra (issue #1537).
-            const valorResolvido = this.resolverValor(valor);
-            if (!valorCompativelComTipo(tipo, valorResolvido)) {
-                throw new ErroEmTempoDeExecucao(
-                    simbolo,
-                    `${descricao} '${simbolo.lexema}' é do tipo '${tipo}' e não pode receber um valor do tipo '${descreverTipoValor(valorResolvido)}'.`
-                );
-            }
+        if (!tipoExplicito || tipo === 'qualquer') {
             return;
         }
 
         if (!ehTipoComposto(tipo)) {
-            this.verificarTipoClasseDeclarado(simbolo, tipo, valor, descricao);
+            this.verificarTipoEscalarOuClasseDeclarado(simbolo, tipo, valor, descricao);
             return;
         }
 
@@ -2900,31 +2889,34 @@ export class InterpretadorBase implements InterpretadorInterface {
 
     /**
      * Verifica o valor inicial de uma variável ou constante cujo tipo anotado é
-     * uma classe: são aceitas instâncias da classe ou de suas subclasses, e `nulo` (issue #1505).
+     * escalar (`inteiro`, `número`, `real`, `longo`, `lógico`, `texto`, `caractere`)
+     * ou uma classe (aceitando instâncias da classe ou de suas subclasses, e `nulo`).
      */
-    protected verificarTipoClasseDeclarado(
+    protected verificarTipoEscalarOuClasseDeclarado(
         simbolo: SimboloInterface,
         tipo: string,
         valor: unknown,
         descricao: 'Variável' | 'Constante'
     ): void {
         const valorResolvido = this.resolverValor(valor);
-        const compativel = valorCompativelComTipoClasse(tipo, valorResolvido, (nome: string) => {
-            try {
-                const elemento = this.pilhaEscoposExecucao.obterVariavelPorNome(nome);
-                return elemento?.valor instanceof DescritorTipoClasse ? elemento.valor : undefined;
-            } catch (_erro: unknown) {
-                return undefined;
-            }
-        });
+        const mensagemErro = descreverIncompatibilidadeTipoExplicito(
+            simbolo.lexema,
+            tipo,
+            valorResolvido,
+            descricao,
+            (nome: string) => {
+                try {
+                    const elemento = this.pilhaEscoposExecucao.obterVariavelPorNome(nome);
+                    return elemento?.valor instanceof DescritorTipoClasse ? elemento.valor : undefined;
+                } catch (_erro: unknown) {
+                    return undefined;
+                }
+            },
+            true
+        );
 
-        if (compativel === false) {
-            const tipoDoValor =
-                nomeClasseDoValor(valorResolvido) ?? (inferirTipoVariavel(valorResolvido) as string);
-            throw new ErroEmTempoDeExecucao(
-                simbolo,
-                `${descricao} '${simbolo.lexema}' é do tipo '${tipo}' e não pode receber um valor do tipo '${tipoDoValor}'.`
-            );
+        if (mensagemErro !== undefined) {
+            throw new ErroEmTempoDeExecucao(simbolo, mensagemErro);
         }
     }
 
@@ -3750,7 +3742,7 @@ export class InterpretadorBase implements InterpretadorInterface {
 
             this.verificarTipoCompostoDeclarado(
                 declaracao.simbolo,
-                tipoResolvido,
+                declaracao.tipo,
                 declaracao.tipoExplicito,
                 valorFinal,
                 'Variável'
