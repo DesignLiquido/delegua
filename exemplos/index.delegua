@@ -1,7 +1,8 @@
-escreva('testando aspas simples');
-escreva('ab' + 'cd');
+// Aspas simples delimitam um único caractere; aspas duplas, textos
+var letra: caractere = 'a';
+escreva(letra);
 
-escreva('testando aspas duplas');
+escreva("testando aspas duplas");
 escreva("ab" + "cd");
 
 // Comentários
@@ -12,12 +13,9 @@ escreva(x);
 var z = "1";
 escreva(z);
 escreva(1 == 1);
-escreva(1 == "1");
-escreva(1 == '1');
+escreva(1 == inteiro("1"));
 
 // Nulo
-var variavel;
-escreva(variavel);
 var nula = nulo;
 escreva(nula);
 
@@ -29,17 +27,17 @@ escreva(variavel0);
 
 var a = 2;
 se (a == 1) {
-  escreva('correspondente 1');
+  escreva("correspondente 1");
 } senao se (a == 2) {
-  escreva('correspondente 2');
+  escreva("correspondente 2");
 } senao {
-  escreva('sem valor correspondente');
+  escreva("sem valor correspondente");
 }
 
 escolha (2) {
-    caso "1":
-        escreva("correspondente à opção 1");
     caso 1:
+        escreva("correspondente à opção 1");
+    caso 2:
         escreva("correspondente à opção 2");
     padrao:
         escreva("Sem opção correspondente");
@@ -61,7 +59,7 @@ escreva(mapear([5, 3], funcaoParaMapear));
 var numeroAleatorio = aleatorio();
 escreva(numeroAleatorio);
 
-var numeroAleatorio = aleatorioEntre(1,9);
+numeroAleatorio = aleatorioEntre(1, 9);
 escreva(numeroAleatorio);
 
 var testeTexto = "111";
@@ -79,7 +77,7 @@ classe Teste {
     escreva(isto);
   }
 }
-var teste = Teste();
+Teste();
 
 // Usando herança
 classe Animal {

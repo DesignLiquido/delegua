@@ -1,4 +1,7 @@
 classe Resposta {
+    codigo: texto
+    statusHttp: numero
+
     enviar(codigo) {
         isto.codigo = codigo
         retorna(isto)

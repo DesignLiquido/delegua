@@ -1,0 +1,28 @@
+interface Forma {
+    area(): numero;
+    perimetro(): numero;
+}
+
+classe Retangulo implementa Forma {
+    privado {
+        largura: numero;
+        altura: numero;
+    }
+
+    construtor(largura: numero, altura: numero) {
+        isto.largura = largura;
+        isto.altura = altura;
+    }
+
+    area(): numero {
+        retorna isto.largura * isto.altura;
+    }
+
+    perimetro(): numero {
+        retorna 2 * (isto.largura + isto.altura);
+    }
+}
+
+var r = Retangulo(5, 3);
+escreva("Área: " + texto(r.area()));
+escreva("Perímetro: " + texto(r.perimetro()));

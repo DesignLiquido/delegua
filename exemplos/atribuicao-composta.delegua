@@ -1,0 +1,22 @@
+// Atribuição composta, incremento e atribuição encadeada
+var x = 2;
+x **= 3;    // x = x ** 3
+escreva("x = ${x}");
+
+x++;
+escreva("Depois de x++: ${x}");
+
+var placar = [0, 0];
+placar[0] += 3;
+placar[1]++;
+escreva("Placar:", placar);
+
+var a = 0;
+var b = 0;
+var c = 0;
+a = b = c = 10;
+escreva("a = ${a}, b = ${b}, c = ${c}");
+
+// A atribuição também pode ser usada como valor
+var total = 0;
+escreva("Total agora vale " + texto(total = total + 5));
