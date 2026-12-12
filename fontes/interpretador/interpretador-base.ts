@@ -2084,10 +2084,10 @@ export class InterpretadorBase implements InterpretadorInterface {
                                 this.pilhaEscoposExecucao.obterValorVariavel(alvoVariavel.simbolo)
                             );
 
-                            if (typeof valorAtual === 'string') {
+                            if (typeof valorAtual === 'string' || valorAtual instanceof Caractere) {
                                 const continuarComValorDireito = (valorDireito: any) => {
                                     if (expressao.simboloOperador.tipo === tiposDeSimbolos.MAIS_IGUAL) {
-                                        if (typeof valorDireito !== 'string') {
+                                        if (typeof valorDireito !== 'string' && !(valorDireito instanceof Caractere)) {
                                             throw new ErroEmTempoDeExecucao(
                                                 expressao.simboloOperador,
                                                 `Operador '+=' não pode concatenar texto com ${typeof valorDireito}. Use conversão explícita.`,
