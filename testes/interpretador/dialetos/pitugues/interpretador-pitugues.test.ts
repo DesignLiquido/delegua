@@ -5055,6 +5055,19 @@ describe('Interpretador (Pituguês)', () => {
                         "Variável 'idade' é do tipo 'inteiro' e não pode receber um valor do tipo 'texto'."
                     );
                 });
+
+                it('Erro ao declarar variável do tipo inteiro com texto (issue #1546)', async () => {
+                    const retornoLexador = lexador.mapear([
+                        'idade: inteiro = "vinte"',
+                    ], -1);
+                    const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
+                    const retornoInterpretador = await interpretador.interpretar(retornoAvaliadorSintatico.declaracoes);
+
+                    expect(retornoInterpretador.erros).toHaveLength(1);
+                    expect(retornoInterpretador.erros[0].erroInterno.mensagem).toBe(
+                        "Variável 'idade' é do tipo 'inteiro' e não pode receber um valor do tipo 'texto'."
+                    );
+                });
             });
 
             describe('Acesso a variáveis e objetos', () => {

@@ -6331,6 +6331,55 @@ describe('Interpretador', () => {
             });
         });
 
+        describe('Conferência de tipo na declaração (issue #1546)', () => {
+            const executar = async (codigo: string[]) => {
+                const retornoLexador = lexador.mapear(codigo, -1);
+                const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
+                expect(retornoAvaliadorSintatico.erros).toHaveLength(0);
+                return await interpretador.interpretar(retornoAvaliadorSintatico.declaracoes);
+            };
+
+            it('declaração com tipo escalar compatível, nulo ou qualquer funciona', async () => {
+                const retornoInterpretador = await executar([
+                    'var i: inteiro = 2.7',
+                    'var r: real = 3',
+                    'var l: longo = 4',
+                    'var semValor: inteiro',
+                    'var comNulo: inteiro = nulo',
+                    'var q: qualquer = "a"',
+                    "var t: texto = 'z'",
+                    'escreva(i)',
+                    'escreva(r)',
+                    'escreva(l)',
+                    'escreva(semValor)',
+                    'escreva(comNulo)',
+                    'escreva(q)',
+                    'escreva(t)',
+                ]);
+
+                expect(retornoInterpretador.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['2', '3', '4', 'nulo', 'nulo', 'a', 'z']);
+            });
+
+            it.each([
+                [['var x: inteiro = "a"', 'escreva(x)'], "Variável 'x' é do tipo 'inteiro' e não pode receber um valor do tipo 'texto'."],
+                [['const x: inteiro = "a"'], "Constante 'x' é do tipo 'inteiro' e não pode receber um valor do tipo 'texto'."],
+                [['var x: número = "a"'], "Variável 'x' é do tipo 'número' e não pode receber um valor do tipo 'texto'."],
+                [['var x: numero = falso'], "Variável 'x' é do tipo 'numero' e não pode receber um valor do tipo 'lógico'."],
+                [['var x: real = "3.5"'], "Variável 'x' é do tipo 'real' e não pode receber um valor do tipo 'texto'."],
+                [['var x: longo = "10"'], "Variável 'x' é do tipo 'longo' e não pode receber um valor do tipo 'texto'."],
+                [['var x: lógico = 1'], "Variável 'x' é do tipo 'lógico' e não pode receber um valor do tipo 'número'."],
+                [['var x: texto = 123'], "Variável 'x' é do tipo 'texto' e não pode receber um valor do tipo 'número'."],
+                [['const t: texto = verdadeiro'], "Constante 't' é do tipo 'texto' e não pode receber um valor do tipo 'lógico'."],
+                [['classe P { }', 'var i: inteiro = P()'], "Variável 'i' é do tipo 'inteiro' e não pode receber um valor do tipo 'P'."],
+                [['var x: inteiro = [1, 2]'], "Variável 'x' é do tipo 'inteiro' e não pode receber um valor do tipo 'vetor'."],
+            ])('Erro em %j', async (codigo: string[], mensagem: string) => {
+                const retornoInterpretador = await executar(codigo);
+                expect(retornoInterpretador.erros).toHaveLength(1);
+                expect(retornoInterpretador.erros[0].erroInterno.mensagem).toBe(mensagem);
+            });
+        });
+
         describe('Tipos compostos (issue #1507)', () => {
             const executar = async (codigo: string[]) => {
                 const retornoLexador = lexador.mapear(codigo, -1);
