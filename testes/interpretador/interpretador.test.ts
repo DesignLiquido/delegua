@@ -11685,6 +11685,43 @@ describe('Interpretador - casos adicionais', () => {
             ],
             ['verdadeiro falso', '8 0 -1'],
         ],
+        // Issue #1543: vetor e dicionário passados por variável a parâmetro com tipo composto.
+        [
+            [
+                'var v = [1, 2]',
+                'funcao f(u: inteiro[]) { escreva(u); escreva(u[0]); u[0]++; escreva(u[0]) }',
+                'f(v)',
+                'escreva(v)',
+            ],
+            ['[1, 2]', '1', '2', '[2, 2]'],
+        ],
+        [
+            [
+                'var x = {"a": 1}',
+                'funcao f(d: dicionario<texto, inteiro>): dicionario<texto, inteiro> { retorna d }',
+                'escreva(f(x))',
+            ],
+            ['{"a":1}'],
+        ],
+        // Issue #1544: operador += com caractere (índice de texto ou literal de caractere).
+        [
+            [
+                'var s = "ab"',
+                'var x = ""',
+                'x += s[0]',
+                "x += 'c'",
+                'escreva(x)',
+            ],
+            ['ac'],
+        ],
+        [
+            [
+                "var c = 'a'",
+                'c += "b"',
+                'escreva(c)',
+            ],
+            ['ab'],
+        ],
     ])('Executa %j', async (codigo: string[], saidasEsperadas: string[]) => {
         const { saidas, erros } = await executar(codigo);
         expect(erros).toHaveLength(0);
