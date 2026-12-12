@@ -619,5 +619,32 @@ describe('Primitivas de texto', () => {
         });
     });
 
+    describe('comecaCom / começaCom', () => {
+        it('deve retornar verdadeiro quando o texto começa com o prefixo', async () => {
+            expect(await primitivasTexto.comecaCom.implementacao(interpretador, 'Olá, mundo!', 'Olá')).toBe(true);
+            expect(await primitivasTexto.começaCom.implementacao(interpretador, 'Olá, mundo!', 'Olá')).toBe(true);
+        });
+
+        it('deve retornar falso quando o texto não começa com o prefixo', async () => {
+            expect(await primitivasTexto.comecaCom.implementacao(interpretador, 'Olá, mundo!', 'mundo')).toBe(false);
+            expect(await primitivasTexto.começaCom.implementacao(interpretador, 'Olá, mundo!', 'mundo')).toBe(false);
+        });
+    });
+
+    describe('encontrarUltimo / encontrarÚltimo', () => {
+        it('deve retornar o índice da última ocorrência', async () => {
+            expect(await primitivasTexto.encontrarUltimo.implementacao(interpretador, 'um dois um', 'um')).toBe(8);
+            expect(await primitivasTexto.encontrarÚltimo.implementacao(interpretador, 'um dois um', 'um')).toBe(8);
+        });
+
+        it('deve respeitar o índice máximo opcional', async () => {
+            expect(await primitivasTexto.encontrarUltimo.implementacao(interpretador, 'um dois um', 'um', 5)).toBe(0);
+            expect(await primitivasTexto.encontrarÚltimo.implementacao(interpretador, 'um dois um', 'um', 5)).toBe(0);
+        });
+
+        it('deve retornar -1 quando não encontra o subtexto', async () => {
+            expect(await primitivasTexto.encontrarUltimo.implementacao(interpretador, 'um dois um', 'três')).toBe(-1);
+        });
+    });
 
 });

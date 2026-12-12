@@ -139,6 +139,60 @@ const primitivas = {
             '\n\n ### Formas de uso \n',
         exemploCodigo: 'texto.apararInicio()',
     },
+    comecaCom: {
+        tipoRetorno: 'lógico',
+        argumentos: [
+            new InformacaoElementoSintatico(
+                'prefixo',
+                'texto',
+                true,
+                [],
+                'O prefixo a ser verificado no início do texto.'
+            ),
+        ],
+        implementacao: (
+            interpretador: InterpretadorInterface,
+            texto: string,
+            prefixo: string
+        ): Promise<boolean> => Promise.resolve(texto.startsWith(prefixo)),
+        assinaturaFormato: 'texto.comecaCom(prefixo: texto)',
+        documentacao:
+            '# `texto.comecaCom(prefixo)` \n \n' +
+            'Verifica se um texto começa com o prefixo especificado e retorna um valor lógico (verdadeiro ou falso).' +
+            '\n\n ## Exemplo de Código\n' +
+            '\n\n```delegua\nvar mensagem = "Olá, bem-vindo ao meu mundo."\n' +
+            'escreva(mensagem.comecaCom("Olá")) // verdadeiro\n' +
+            'escreva(mensagem.comecaCom("mundo")) // falso\n```' +
+            '\n\n ### Formas de uso \n',
+        exemploCodigo: 'texto.comecaCom(prefixo)',
+    },
+    começaCom: {
+        tipoRetorno: 'lógico',
+        argumentos: [
+            new InformacaoElementoSintatico(
+                'prefixo',
+                'texto',
+                true,
+                [],
+                'O prefixo a ser verificado no início do texto.'
+            ),
+        ],
+        implementacao: (
+            interpretador: InterpretadorInterface,
+            texto: string,
+            prefixo: string
+        ): Promise<boolean> => Promise.resolve(texto.startsWith(prefixo)),
+        assinaturaFormato: 'texto.começaCom(prefixo: texto)',
+        documentacao:
+            '# `texto.começaCom(prefixo)` \n \n' +
+            'Verifica se um texto começa com o prefixo especificado e retorna um valor lógico (verdadeiro ou falso).' +
+            '\n\n ## Exemplo de Código\n' +
+            '\n\n```delegua\nvar mensagem = "Olá, bem-vindo ao meu mundo."\n' +
+            'escreva(mensagem.começaCom("Olá")) // verdadeiro\n' +
+            'escreva(mensagem.começaCom("mundo")) // falso\n```' +
+            '\n\n ### Formas de uso \n',
+        exemploCodigo: 'texto.começaCom(prefixo)',
+    },
     concatenar: {
         tipoRetorno: 'texto',
         argumentos: [
@@ -246,6 +300,86 @@ const primitivas = {
             't.encontrar("dois", 4) // -1\n```' +
             '\n\n ### Formas de uso \n',
         exemploCodigo: 'texto.encontre(subtexto, indiceInicio?)',
+    },
+    encontrarUltimo: {
+        tipoRetorno: 'inteiro',
+        argumentos: [
+            new InformacaoElementoSintatico(
+                'subtexto',
+                'texto',
+                true,
+                [],
+                'O texto que deve ser buscado.'
+            ),
+            new InformacaoElementoSintatico(
+                'indiceFim',
+                'número',
+                false,
+                [],
+                '(Opcional) O índice máximo para buscar a última ocorrência.'
+            ),
+        ],
+        implementacao: (
+            interpretador: InterpretadorInterface,
+            texto: string,
+            subtexto: string,
+            indiceFim?: number
+        ): Promise<number> => {
+            if (indiceFim !== undefined) {
+                return Promise.resolve(texto.lastIndexOf(subtexto, indiceFim));
+            }
+            return Promise.resolve(texto.lastIndexOf(subtexto));
+        },
+        assinaturaFormato: 'texto.encontrarUltimo(subtexto: texto, indiceFim?: número)',
+        documentacao:
+            '# `texto.encontrarUltimo(subtexto, indiceFim)` \n \n' +
+            'Retorna o índice da última ocorrência de um subtexto. Retorna -1 caso não encontre.' +
+            '\n\n ## Exemplo de Código\n' +
+            '\n\n```delegua\nvar t = "um dois um"\n' +
+            't.encontrarUltimo("um") // 8\n' +
+            't.encontrarUltimo("três") // -1\n```' +
+            '\n\n ### Formas de uso \n',
+        exemploCodigo: 'texto.encontrarUltimo(subtexto, indiceFim?)',
+    },
+    encontrarÚltimo: {
+        tipoRetorno: 'inteiro',
+        argumentos: [
+            new InformacaoElementoSintatico(
+                'subtexto',
+                'texto',
+                true,
+                [],
+                'O texto que deve ser buscado.'
+            ),
+            new InformacaoElementoSintatico(
+                'indiceFim',
+                'número',
+                false,
+                [],
+                '(Opcional) O índice máximo para buscar a última ocorrência.'
+            ),
+        ],
+        implementacao: (
+            interpretador: InterpretadorInterface,
+            texto: string,
+            subtexto: string,
+            indiceFim?: number
+        ): Promise<number> => {
+            if (indiceFim !== undefined) {
+                return Promise.resolve(texto.lastIndexOf(subtexto, indiceFim));
+            }
+            return Promise.resolve(texto.lastIndexOf(subtexto));
+        },
+        assinaturaFormato: 'texto.encontrarÚltimo(subtexto: texto, indiceFim?: número)',
+        documentacao:
+            '# `texto.encontrarÚltimo(subtexto, indiceFim)` \n \n' +
+            'Retorna o índice da última ocorrência de um subtexto. Retorna -1 caso não encontre.' +
+            '\n\n ## Exemplo de Código\n' +
+            '\n\n```delegua\nvar t = "um dois um"\n' +
+            't.encontrarÚltimo("um") // 8\n' +
+            't.encontrarÚltimo("três") // -1\n```' +
+            '\n\n ### Formas de uso \n',
+        exemploCodigo: 'texto.encontrarÚltimo(subtexto, indiceFim?)',
     },
     fatiar: {
         tipoRetorno: 'texto',
