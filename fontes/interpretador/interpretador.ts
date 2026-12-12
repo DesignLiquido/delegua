@@ -399,6 +399,18 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
                     continue;
                 }
 
+                if (
+                    elemento instanceof ObjetoDeleguaClasse ||
+                    elemento instanceof DeleguaFuncao ||
+                    elemento instanceof DescritorTipoClasse ||
+                    elemento instanceof MetodoPrimitiva ||
+                    elemento instanceof FuncaoPadrao ||
+                    elemento instanceof ObjetoPadrao
+                ) {
+                    retornoVetor += `${elemento.paraTexto()}, `;
+                    continue;
+                }
+
                 if (typeof elemento === 'object') {
                     retornoVetor += `${this.serializarSemEspacos(elemento, visitados)}, `;
                     continue;

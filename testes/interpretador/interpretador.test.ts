@@ -11722,6 +11722,19 @@ describe('Interpretador - casos adicionais', () => {
             ],
             ['ab'],
         ],
+        // Issue #1545: paraTexto() de tupla, vetores de tuplas e vetores de objetos.
+        [
+            ['var t = (1, "a")', 'escreva(t.paraTexto())', 'var d = [(1, "a")]', 'escreva(d.paraTexto())'],
+            ['(1, "a")', '(1, "a")'],
+        ],
+        [
+            ['escreva([(1, 2), (3, 4)])', 'escreva([(1, 2),])', 'escreva([(1 + 2)])'],
+            ['[(1, 2), (3, 4)]', '[(1, 2)]', '[3]'],
+        ],
+        [
+            ['classe P { }', 'escreva([P()])'],
+            ['[<[ P métodos=[] propriedades=[] ]>]'],
+        ],
     ])('Executa %j', async (codigo: string[], saidasEsperadas: string[]) => {
         const { saidas, erros } = await executar(codigo);
         expect(erros).toHaveLength(0);
