@@ -11784,6 +11784,23 @@ describe('Interpretador - casos adicionais', () => {
             ['classe P { }', 'escreva([P()])'],
             ['[<[ P métodos=[] propriedades=[] ]>]'],
         ],
+        // Issue #1499: notação científica no lexador e micro-lexador.
+        [
+            ['var o = 1e3', 'escreva(o)'],
+            ['1000'],
+        ],
+        [
+            [
+                'escreva(1e3)',
+                'escreva(2.5e-3)',
+                'escreva(1E6)',
+                'escreva(1e+3)',
+                'escreva(-1e3)',
+                'escreva(1e2 + 5e1)',
+                'escreva("${1e3}")',
+            ],
+            ['1000', '0.0025', '1000000', '1000', '-1000', '150', '1000'],
+        ],
     ])('Executa %j', async (codigo: string[], saidasEsperadas: string[]) => {
         const { saidas, erros } = await executar(codigo);
         expect(erros).toHaveLength(0);

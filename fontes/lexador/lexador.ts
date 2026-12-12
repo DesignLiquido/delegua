@@ -185,15 +185,41 @@ export class Lexador extends LexadorBase {
             }
         }
 
+        if (this.simboloAtual() === 'e' || this.simboloAtual() === 'E') {
+            this.avancar();
+
+            if (this.simboloAtual() === '+' || this.simboloAtual() === '-') {
+                this.avancar();
+            }
+
+            if (!this.eDigito(this.simboloAtual())) {
+                const numeroInvalido = this.codigo[this.linha].substring(
+                    this.inicioSimbolo,
+                    this.atual
+                );
+                this.erros.push({
+                    linha: this.linha + 1,
+                    caractere: this.simboloAnterior(),
+                    mensagem: `Literal numérico inválido: ${numeroInvalido}`
+                } as ErroLexador);
+                return;
+            }
+
+            while (this.eDigito(this.simboloAtual())) {
+                this.avancar();
+            }
+        }
+
         const numeroCompleto = this.codigo[this.linha].substring(
             this.inicioSimbolo,
             this.atual
         );
+        const valorNumerico = parseFloat(numeroCompleto);
 
         this.adicionarSimbolo(
             tiposDeSimbolos.NUMERO,
-            parseFloat(numeroCompleto),
-            numeroCompleto.includes('.')
+            valorNumerico,
+            numeroCompleto.includes('.') || !Number.isInteger(valorNumerico)
         );
     }
 

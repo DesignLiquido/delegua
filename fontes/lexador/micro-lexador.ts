@@ -109,6 +109,28 @@ export class MicroLexador {
             }
         }
 
+        if (this.codigo[this.atual] === 'e' || this.codigo[this.atual] === 'E') {
+            this.atual++;
+
+            if (this.codigo[this.atual] === '+' || this.codigo[this.atual] === '-') {
+                this.atual++;
+            }
+
+            if (!this.eDigito(this.codigo[this.atual])) {
+                const numeroInvalido = this.codigo.substring(this.inicioSimbolo, this.atual);
+                this.erros.push({
+                    linha: 1,
+                    caractere: this.codigo[this.atual - 1],
+                    mensagem: `Literal numérico inválido: ${numeroInvalido}`,
+                } as ErroLexador);
+                return;
+            }
+
+            while (this.eDigito(this.codigo[this.atual])) {
+                this.atual++;
+            }
+        }
+
         const numeroCompleto = this.codigo.substring(this.inicioSimbolo, this.atual);
 
         this.adicionarSimbolo(tiposDeSimbolos.NUMERO, parseFloat(numeroCompleto));

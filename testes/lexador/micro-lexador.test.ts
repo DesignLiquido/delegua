@@ -67,6 +67,39 @@ describe('Lexador', () => {
                 expect(resultado.simbolos).toHaveLength(3);
                 expect(resultado.simbolos[1].tipo).toBe(tiposDeSimbolos.ELVIS);
             });
+
+            it.each([
+                ['1e3', 1000],
+                ['1E6', 1000000],
+                ['1e+3', 1000],
+                ['2.5e-3', 0.0025],
+            ])('Notação científica %s (issue #1499)', (entrada, literalEsperado) => {
+                const resultado = microLexador.mapear(entrada);
+
+                expect(resultado.erros).toHaveLength(0);
+                expect(resultado.simbolos).toHaveLength(1);
+                expect(resultado.simbolos[0]).toEqual(
+                    expect.objectContaining({
+                        tipo: tiposDeSimbolos.NUMERO,
+                        lexema: entrada,
+                        literal: literalEsperado,
+                    })
+                );
+            });
+        });
+
+        describe('Cenários de falha', () => {
+            it.each(['1e', '1e+', '1e-'])(
+                'Notação científica inválida %s (issue #1499)',
+                (entrada) => {
+                    const resultado = microLexador.mapear(entrada);
+
+                    expect(resultado.erros).toHaveLength(1);
+                    expect(resultado.erros[0].mensagem).toBe(
+                        `Literal numérico inválido: ${entrada}`
+                    );
+                }
+            );
         });
     });
 });

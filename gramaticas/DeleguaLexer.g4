@@ -111,8 +111,7 @@ LiteralLogico:                     'verdadeiro'
 
 /// Literais Numéricos
 
-DecimalLiteral:                 DecimalInteiroLiteral '.' [0-9] [0-9_]* ParteDoExpoente?
-              |                 '.' [0-9] [0-9_]* ParteDoExpoente?
+DecimalLiteral:                 DecimalInteiroLiteral '.' [0-9]+ ParteDoExpoente?
               |                 DecimalInteiroLiteral ParteDoExpoente?
               ;
 
@@ -273,12 +272,11 @@ fragment HexDigit
     ;
 
 fragment DecimalInteiroLiteral
-    : '0'
-    | [1-9] [0-9_]*
+    : [0-9]+
     ;
 
 fragment ParteDoExpoente
-    : [eE] [+-]? [0-9_]+
+    : [eE] [+-]? [0-9]+
     ;
 
 fragment IdentificadorPart
