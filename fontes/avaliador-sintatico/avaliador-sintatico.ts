@@ -596,6 +596,48 @@ export class AvaliadorSintatico
         );
     }
 
+    protected ehTuplaComColchetes(): boolean {
+        if (!this.verificarTipoSimboloAtual(tiposDeSimbolos.PARENTESE_ESQUERDO)) {
+            return false;
+        }
+        let profundidadeParenteses = 0;
+        let profundidadeColchetes = 0;
+        let profundidadeChaves = 0;
+        let temVirgulaNoTopo = false;
+        for (let i = this.atual; i < this.simbolos.length; i++) {
+            const tipo = this.simbolos[i].tipo;
+            if (tipo === tiposDeSimbolos.PARENTESE_ESQUERDO) {
+                profundidadeParenteses++;
+            } else if (tipo === tiposDeSimbolos.PARENTESE_DIREITO) {
+                profundidadeParenteses--;
+                if (profundidadeParenteses === 0) {
+                    const proximo = this.simbolos[i + 1];
+                    return (
+                        temVirgulaNoTopo &&
+                        proximo !== undefined &&
+                        proximo.tipo === tiposDeSimbolos.COLCHETE_DIREITO
+                    );
+                }
+            } else if (tipo === tiposDeSimbolos.COLCHETE_ESQUERDO) {
+                profundidadeColchetes++;
+            } else if (tipo === tiposDeSimbolos.COLCHETE_DIREITO) {
+                profundidadeColchetes--;
+            } else if (tipo === tiposDeSimbolos.CHAVE_ESQUERDA) {
+                profundidadeChaves++;
+            } else if (tipo === tiposDeSimbolos.CHAVE_DIREITA) {
+                profundidadeChaves--;
+            } else if (
+                tipo === tiposDeSimbolos.VIRGULA &&
+                profundidadeParenteses === 1 &&
+                profundidadeColchetes === 0 &&
+                profundidadeChaves === 0
+            ) {
+                temVirgulaNoTopo = true;
+            }
+        }
+        return false;
+    }
+
     protected async construtoTupla(): Promise<Tupla> {
         const expressao = await this.expressao();
         const argumentos = [expressao];
@@ -811,7 +853,8 @@ export class AvaliadorSintatico
                     );
                 }
 
-                if (this.verificarSeSimboloAtualEIgualA(tiposDeSimbolos.PARENTESE_ESQUERDO)) {
+                if (this.ehTuplaComColchetes()) {
+                    this.avancarEDevolverAnterior();
                     return this.construtoTupla();
                 }
 
