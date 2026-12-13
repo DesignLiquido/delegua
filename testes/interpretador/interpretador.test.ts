@@ -11924,6 +11924,25 @@ describe('Interpretador - casos adicionais', () => {
             ],
             ['1', '42'],
         ],
+        // Issue #1556: vetores ficam no montão e mantêm a mesma referência ao passar para parâmetro T[];
+        // para passar por valor (cópia independente), usa-se `clonar()`.
+        [
+            [
+                'var guardado: inteiro[] = []',
+                'funcao guardar(v: inteiro[]) { guardado = v }',
+                'var v = [1, 2]',
+                'guardar(v)',
+                'v[0] = 9',
+                'escreva(guardado[0])',
+                'var guardadoCopia: inteiro[] = []',
+                'funcao guardarCopia(u: inteiro[]) { guardadoCopia = u }',
+                'var w = [1, 2]',
+                'guardarCopia(clonar(w))',
+                'w[0] = 9',
+                'escreva(guardadoCopia[0])',
+            ],
+            ['9', '1'],
+        ],
     ])('Executa %j', async (codigo: string[], saidasEsperadas: string[]) => {
         const { saidas, erros } = await executar(codigo);
         expect(erros).toHaveLength(0);
