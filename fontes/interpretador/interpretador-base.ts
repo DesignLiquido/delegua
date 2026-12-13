@@ -4010,8 +4010,15 @@ export class InterpretadorBase implements InterpretadorInterface {
         if (Array.isArray(objeto)) {
             let retornoVetor: string = '[';
             for (let elemento of objeto) {
+                if (Array.isArray(elemento)) {
+                    retornoVetor += `${this.paraTexto(elemento)}, `;
+                    continue;
+                }
                 if (typeof elemento === 'object') {
-                    retornoVetor += `${JSON.stringify(elemento)}, `;
+                    retornoVetor +=
+                        elemento === null
+                            ? 'null, '
+                            : `${this.paraTextoDicionario(elemento)}, `;
                     continue;
                 }
                 retornoVetor +=
@@ -4034,7 +4041,7 @@ export class InterpretadorBase implements InterpretadorInterface {
                     switch (objeto.tipo) {
                         case 'dicionário':
                             const valorResolvido = this.resolverValorRecursivo(objeto.valor);
-                            return JSON.stringify(valorResolvido);
+                            return this.paraTextoDicionario(valorResolvido);
                         default:
                             return objeto.valor;
                     }
@@ -4042,20 +4049,53 @@ export class InterpretadorBase implements InterpretadorInterface {
         }
 
         if (typeof objeto === tipoDeDadosPrimitivos.OBJETO) {
-            const objetoEscrita: { [chave: string]: any } = {};
-            for (const propriedade in objeto) {
-                let valor = objeto[propriedade];
-                if (typeof valor === tipoDeDadosPrimitivos.BOOLEANO) {
-                    valor = valor ? 'verdadeiro' : 'falso';
-                }
-
-                objetoEscrita[propriedade] = valor;
-            }
-
-            return JSON.stringify(objetoEscrita);
+            return this.paraTextoDicionario(objeto);
         }
 
         return objeto.toString();
+    }
+
+    protected paraTextoDicionario(
+        objeto: Record<string, unknown>,
+        visitados: Set<unknown> = new Set()
+    ): string {
+        if (visitados.has(objeto)) {
+            return '{...}';
+        }
+        visitados.add(objeto);
+
+        const entradas: string[] = [];
+        for (const propriedade in objeto) {
+            let valor: unknown = objeto[propriedade];
+            if (valor === undefined) {
+                continue;
+            }
+            if (typeof valor === tipoDeDadosPrimitivos.BOOLEANO) {
+                valor = valor ? 'verdadeiro' : 'falso';
+            }
+            entradas.push(
+                `${JSON.stringify(propriedade)}: ${this.paraTextoValorDicionario(valor, visitados)}`
+            );
+        }
+
+        visitados.delete(objeto);
+        return `{${entradas.join(', ')}}`;
+    }
+
+    protected paraTextoValorDicionario(valor: unknown, visitados: Set<unknown>): string {
+        if (valor === null) {
+            return 'null';
+        }
+        if (Array.isArray(valor)) {
+            return this.paraTexto(valor);
+        }
+        if (typeof valor === 'object') {
+            if (typeof (valor as { toJSON?: unknown }).toJSON === 'function') {
+                return JSON.stringify(valor);
+            }
+            return this.paraTextoDicionario(valor as Record<string, unknown>, visitados);
+        }
+        return JSON.stringify(valor);
     }
 
     /**

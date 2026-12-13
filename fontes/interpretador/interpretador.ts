@@ -270,12 +270,6 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
         return objeto;
     }
 
-    private serializarSemEspacos(objeto: unknown, visitados: Set<unknown> = new Set()): string {
-        return this.serializarComTuplas(objeto, visitados, (texto) =>
-            texto.replace(/,\s+/g, ',').replace(/:\s+/g, ':')
-        );
-    }
-
     /**
      * Escreve uma tupla, qualquer que seja sua espécie (`TuplaN`, `Dupla`,
      * `Trio` etc.). Textos são escritos entre aspas, como em `("a", 1)` (issue #1509).
@@ -295,31 +289,72 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
     }
 
     /**
-     * Serializa um objeto como JSON, mas com tuplas em sua forma de escrita,
-     * `(1, 2)`, e não com sua estrutura interna (issue #1509).
-     * @param {unknown} objeto O objeto.
+     * Formata um dicionário com espaço após `:` e `,`, coerente com vetores e
+     * tuplas (issue #1557), mantendo tuplas em sua forma de escrita `(1, 2)`.
+     * @param {Record<string, unknown>} objeto O dicionário.
      * @param {Set<unknown>} visitados Estruturas já em escrita, para a guarda de recursão.
-     * @param {(texto: string) => string} ajustarJson Ajuste opcional do JSON, antes de as tuplas serem inseridas.
-     * @returns {string} O objeto como texto.
+     * @returns {string} O dicionário como texto.
      */
-    private serializarComTuplas(
-        objeto: unknown,
-        visitados: Set<unknown>,
-        ajustarJson: (texto: string) => string = (texto) => texto
+    protected override paraTextoDicionario(
+        objeto: Record<string, unknown>,
+        visitados: Set<unknown> = new Set()
     ): string {
-        const tuplas: string[] = [];
-        const json = JSON.stringify(objeto, (_chave: string, valor: unknown) => {
-            if (ehTupla(valor)) {
-                tuplas.push(this.paraTextoTupla(valor, visitados));
-                return `\u0000tupla${tuplas.length - 1}\u0000`;
+        if (visitados.has(objeto)) {
+            return '{...}';
+        }
+        visitados.add(objeto);
+
+        const entradas: string[] = [];
+        for (const propriedade in objeto) {
+            let valor: unknown = objeto[propriedade];
+            if (valor === undefined) {
+                continue;
+            }
+            if (typeof valor === tipoDeDadosPrimitivos.BOOLEANO) {
+                valor = valor ? 'verdadeiro' : 'falso';
             }
 
-            return valor;
-        });
+            if (
+                valor instanceof ReferenciaMontao ||
+                (valor !== null &&
+                    typeof valor === 'object' &&
+                    Object.prototype.hasOwnProperty.call(valor, 'tipo'))
+            ) {
+                valor = this.resolverValor(valor);
+            }
 
-        return ajustarJson(json).replace(/"\\u0000tupla(\d+)\\u0000"/g, (_trecho, indice: string) =>
-            tuplas[Number(indice)]
-        );
+            entradas.push(
+                `${JSON.stringify(propriedade)}: ${this.paraTextoValorDicionario(valor, visitados)}`
+            );
+        }
+
+        visitados.delete(objeto);
+        return `{${entradas.join(', ')}}`;
+    }
+
+    protected override paraTextoValorDicionario(
+        valor: unknown,
+        visitados: Set<unknown>
+    ): string {
+        if (valor === null) {
+            return 'null';
+        }
+        if (ehTupla(valor)) {
+            return this.paraTextoTupla(valor, visitados);
+        }
+        if (valor instanceof Caractere) {
+            return JSON.stringify(valor.conteudo);
+        }
+        if (Array.isArray(valor)) {
+            return this.paraTexto(valor, visitados);
+        }
+        if (typeof valor === 'object') {
+            if (typeof (valor as { toJSON?: unknown }).toJSON === 'function') {
+                return JSON.stringify(valor);
+            }
+            return this.paraTextoDicionario(valor as Record<string, unknown>, visitados);
+        }
+        return JSON.stringify(valor);
     }
 
     override paraTexto(objeto: any, visitados: Set<any> = new Set()): string {
@@ -412,7 +447,10 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
                 }
 
                 if (typeof elemento === 'object') {
-                    retornoVetor += `${this.serializarSemEspacos(elemento, visitados)}, `;
+                    retornoVetor +=
+                        elemento === null
+                            ? 'null, '
+                            : `${this.paraTextoDicionario(elemento, visitados)}, `;
                     continue;
                 }
                 retornoVetor +=
@@ -432,24 +470,7 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
         }
 
         if (typeof objeto === tipoDeDadosPrimitivos.OBJETO) {
-            const objetoEscrita: Record<string, any> = {};
-            for (const propriedade in objeto) {
-                let valor = objeto[propriedade];
-                if (typeof valor === tipoDeDadosPrimitivos.BOOLEANO) {
-                    valor = valor ? 'verdadeiro' : 'falso';
-                }
-
-                if (
-                    valor instanceof ReferenciaMontao ||
-                    (valor?.hasOwnProperty && valor?.hasOwnProperty('tipo'))
-                ) {
-                    valor = this.resolverValor(valor);
-                }
-
-                objetoEscrita[propriedade] = valor;
-            }
-
-            return this.serializarComTuplas(objetoEscrita, visitados);
+            return this.paraTextoDicionario(objeto, visitados);
         }
 
         switch (objeto.constructor) {
@@ -457,7 +478,7 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
                 if ('tipo' in objeto) {
                     switch (objeto.tipo) {
                         case 'dicionário':
-                            return JSON.stringify(objeto.valor);
+                            return this.paraTextoDicionario(objeto.valor, visitados);
                         default:
                             return objeto.valor;
                     }
