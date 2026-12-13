@@ -1,8 +1,7 @@
 import { resolverIndiceEscritaVetor } from './indices-vetor';
-import { tiposCompativeis } from './conversao-tipos';
+import { ehTipoEscalarNaoAnulavel, tiposCompativeis, valorPadraoParaTipo } from './conversao-tipos';
 import { construtosDaTupla, ehTupla, elementosDaTupla, posicaoElementoNomeadoTupla } from './tuplas';
 import { ehDicionario, elementosDoPar, paresDoDicionario } from './pares-dicionario';
-import { valorPadraoParaTipo } from './conversao-tipos';
 import {
     AcessoIndiceVariavel,
     AcessoIntervaloVariavel,
@@ -492,6 +491,13 @@ export class Interpretador extends InterpretadorBase implements VisitanteDelegua
         declaracao: Const | ConstMultiplo | Var | VarMultiplo
     ): any {
         if (declaracao.inicializador == null) {
+            if (
+                declaracao instanceof Var &&
+                declaracao.tipoExplicito &&
+                ehTipoEscalarNaoAnulavel(declaracao.tipo)
+            ) {
+                return valorPadraoParaTipo(declaracao.tipo);
+            }
             return null;
         }
 

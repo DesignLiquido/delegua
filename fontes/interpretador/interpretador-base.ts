@@ -1,7 +1,9 @@
 import {
     descreverTipoValor,
     ehTipoComposto,
+    ehTipoEscalarNaoAnulavel,
     valorCompativelComTipo,
+    valorPadraoParaTipo,
     verificarElementoTipoComposto,
     descreverIncompatibilidadeTipoComposto,
 } from './conversao-tipos';
@@ -2811,6 +2813,13 @@ export class InterpretadorBase implements InterpretadorInterface {
 
     avaliacaoDeclaracaoVarOuConst(declaracao: Const | ConstMultiplo | Var | VarMultiplo): any {
         if (declaracao.inicializador == null) {
+            if (
+                declaracao instanceof Var &&
+                declaracao.tipoExplicito &&
+                ehTipoEscalarNaoAnulavel(declaracao.tipo)
+            ) {
+                return valorPadraoParaTipo(declaracao.tipo);
+            }
             return null;
         }
 

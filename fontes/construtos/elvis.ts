@@ -4,16 +4,23 @@ import { ConstrutoInterface } from '../interfaces/construtos/construto-interface
 export class Elvis implements ConstrutoInterface {
     linha: number;
     hashArquivo: number;
+    tipo: string;
 
     esquerda: ConstrutoInterface;
     direita: ConstrutoInterface;
 
-    constructor(hashArquivo: number, esquerda: ConstrutoInterface, direita: ConstrutoInterface) {
+    constructor(
+        hashArquivo: number,
+        esquerda: ConstrutoInterface,
+        direita: ConstrutoInterface,
+        tipo: string = 'qualquer'
+    ) {
         this.linha = esquerda.linha;
         this.hashArquivo = hashArquivo;
 
         this.esquerda = esquerda;
         this.direita = direita;
+        this.tipo = tipo;
     }
 
     async aceitar(visitante: VisitanteDeleguaInterface): Promise<any> {

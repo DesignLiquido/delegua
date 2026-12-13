@@ -10,6 +10,41 @@ export const tiposNumericos = ['inteiro', 'número', 'numero', 'real', 'longo'];
 export const tiposLogicos = ['logico', 'lógico'];
 
 /**
+ * Tipos escalares que não admitem `nulo` sem anotação anulável (`?`) (issue #1554).
+ */
+export const tiposEscalaresNaoAnulaveis = [...tiposNumericos, ...tiposLogicos, 'caractere'];
+
+/**
+ * Verifica se um tipo possui sufixo de nulabilidade (`?`), como `inteiro?` (issue #1554).
+ * @param {string | undefined} tipo O tipo anotado.
+ * @returns {boolean} Verdadeiro se o tipo é anulável.
+ */
+export function ehTipoAnulavel(tipo: string | undefined): boolean {
+    return tipo !== undefined && tipo.endsWith('?');
+}
+
+/**
+ * Remove o sufixo `?` de um tipo anulável (`inteiro?` -> `inteiro`).
+ * @param {string} tipo O tipo anotado.
+ * @returns {string} O tipo base sem `?`.
+ */
+export function removerAnulabilidade(tipo: string | undefined): string {
+    if (!tipo) {
+        return '';
+    }
+    return tipo.endsWith('?') ? tipo.slice(0, -1) : tipo;
+}
+
+/**
+ * Verifica se um tipo é um escalar não anulável (sem `?`), que não aceita `nulo` (issue #1554).
+ * @param {string | undefined} tipo O tipo anotado ou inferido.
+ * @returns {boolean} Verdadeiro se o tipo é um escalar não anulável.
+ */
+export function ehTipoEscalarNaoAnulavel(tipo: string | undefined): boolean {
+    return tipo !== undefined && tiposEscalaresNaoAnulaveis.includes(tipo);
+}
+
+/**
  * Tipos cuja compatibilidade é verificada em tempo de execução para
  * parâmetros e retornos de funções.
  */
@@ -23,11 +58,12 @@ export const tiposVerificaveisEmExecucao = [...tiposNumericos, ...tiposLogicos, 
  * @returns {boolean} Verdadeiro se os tipos são compatíveis.
  */
 export function tiposCompativeis(tipoDestino: string, tipoValor: string): boolean {
-    if (tipoDestino === tipoValor) return true;
-    if (tiposNumericos.includes(tipoDestino) && tiposNumericos.includes(tipoValor)) return true;
-    if (tiposLogicos.includes(tipoDestino) && tiposLogicos.includes(tipoValor)) return true;
+    const destinoBase = removerAnulabilidade(tipoDestino);
+    if (destinoBase === tipoValor) return true;
+    if (tiposNumericos.includes(destinoBase) && tiposNumericos.includes(tipoValor)) return true;
+    if (tiposLogicos.includes(destinoBase) && tiposLogicos.includes(tipoValor)) return true;
     // Um caractere pode ser usado onde se espera um texto (issue #1537).
-    if (tipoDestino === 'texto' && tipoValor === 'caractere') return true;
+    if (destinoBase === 'texto' && tipoValor === 'caractere') return true;
     return false;
 }
 
@@ -39,7 +75,12 @@ export function tiposCompativeis(tipoDestino: string, tipoValor: string): boolea
  * @returns {T | Caractere} O valor, convertido se for o caso.
  */
 export function textoUnicoParaCaractere<T>(tipoDestino: string | undefined, valor: T): T | Caractere {
-    if (tipoDestino === 'caractere' && typeof valor === 'string' && ehUmCaractere(valor)) {
+    if (
+        tipoDestino !== undefined &&
+        removerAnulabilidade(tipoDestino) === 'caractere' &&
+        typeof valor === 'string' &&
+        ehUmCaractere(valor)
+    ) {
         return new Caractere(valor);
     }
 
@@ -53,14 +94,13 @@ export function textoUnicoParaCaractere<T>(tipoDestino: string | undefined, valo
  * @returns {any} O valor convertido.
  */
 export function converterValorParaTipo(tipo: string, valor: any): any {
-    // `nulo` é um valor válido para qualquer tipo: não deve virar o texto "null",
-    // o número 0 ou o lógico falso (por exemplo, quando uma função de biblioteca
-    // com retorno do tipo `texto` devolve nulo para indicar falha).
+    // `nulo` não deve virar o texto "null", o número 0 ou o lógico falso.
     if (valor === null || valor === undefined) {
         return valor;
     }
 
-    switch (tipo) {
+    const tipoBase = removerAnulabilidade(tipo);
+    switch (tipoBase) {
         case 'inteiro':
             return parseInt(valor);
         case 'longo':
@@ -83,18 +123,18 @@ export function converterValorParaTipo(tipo: string, valor: any): any {
         case 'texto':
             return String(valor);
         case 'caractere':
-            return textoUnicoParaCaractere(tipo, valor);
+            return textoUnicoParaCaractere(tipoBase, valor);
         default:
             return valor;
     }
 }
 
 /**
- * Valor inicial de uma propriedade de classe declarada sem valor, de acordo
- * com seu tipo. Aceita as grafias com e sem acento (`número`/`numero`,
- * `lógico`/`logico`). Tipos sem valor inicial natural (vetores, dicionários,
- * objetos, `qualquer`) começam como nulo.
- * @param {string} tipo O tipo anotado da propriedade.
+ * Valor inicial de uma propriedade de classe ou variável escalar declarada sem
+ * valor, de acordo com seu tipo. Aceita as grafias com e sem acento (`número`/`numero`,
+ * `lógico`/`logico`). Tipos anuláveis (`inteiro?`, `lógico?` etc.) e tipos sem
+ * valor inicial natural (vetores, dicionários, objetos, `qualquer`) começam como nulo.
+ * @param {string} tipo O tipo anotado.
  * @returns {any} O valor inicial.
  */
 export function valorPadraoParaTipo(tipo?: string): any {
@@ -111,6 +151,8 @@ export function valorPadraoParaTipo(tipo?: string): any {
         case 'lógico':
         case 'logico':
             return false;
+        case 'caractere':
+            return new Caractere('\0');
         default:
             return null;
     }
@@ -130,19 +172,20 @@ export type DescricaoTipoComposto =
  * @returns {DescricaoTipoComposto | undefined} A descrição, ou `undefined` se o tipo não é composto.
  */
 export function decomporTipoComposto(tipo: string): DescricaoTipoComposto | undefined {
-    if (tipo.endsWith('[]')) {
-        return { categoria: 'vetor', elemento: tipo.slice(0, -2) };
+    const tipoSemAnulavel = removerAnulabilidade(tipo);
+    if (tipoSemAnulavel.endsWith('[]')) {
+        return { categoria: 'vetor', elemento: tipoSemAnulavel.slice(0, -2) };
     }
 
-    if (tipo === 'vetor') {
+    if (tipoSemAnulavel === 'vetor') {
         return { categoria: 'vetor', elemento: 'qualquer' };
     }
 
-    if (tipo === 'dicionario' || tipo === 'dicionário') {
+    if (tipoSemAnulavel === 'dicionario' || tipoSemAnulavel === 'dicionário') {
         return { categoria: 'dicionário', chave: 'qualquer', valor: 'qualquer' };
     }
 
-    const generico = /^dicion[aá]rio<(.*)>$/.exec(tipo);
+    const generico = /^dicion[aá]rio<(.*)>$/.exec(tipoSemAnulavel);
     if (generico) {
         // Separa chave e valor pela vírgula de primeiro nível, pois o tipo do
         // valor pode ser outro dicionário: `dicionario<texto, dicionario<texto, inteiro>>`.
@@ -187,19 +230,20 @@ function ehDicionarioEmExecucao(valor: unknown): valor is Record<string, unknown
  * Tipos não elementares (classes, interfaces, funções etc.) não são verificados.
  */
 function valorElementarCompativel(tipo: string, valor: unknown): boolean {
-    if (tiposNumericos.includes(tipo)) {
+    const tipoBase = removerAnulabilidade(tipo);
+    if (tiposNumericos.includes(tipoBase)) {
         return typeof valor === 'number' || typeof valor === 'bigint';
     }
 
-    if (tiposLogicos.includes(tipo)) {
+    if (tiposLogicos.includes(tipoBase)) {
         return typeof valor === 'boolean';
     }
 
-    if (tipo === 'texto') {
+    if (tipoBase === 'texto') {
         return typeof valor === 'string' || valor instanceof Caractere;
     }
 
-    if (tipo === 'caractere') {
+    if (tipoBase === 'caractere') {
         return valor instanceof Caractere || (typeof valor === 'string' && ehUmCaractere(valor));
     }
 
@@ -241,8 +285,11 @@ export function valorCompativelComTipo(
     resolver: (valor: unknown) => unknown = (valorOriginal) => valorOriginal
 ): boolean {
     const valorResolvido = resolver(valor);
-    if (valorResolvido === null || valorResolvido === undefined || tipo === 'qualquer') {
+    if (tipo === 'qualquer') {
         return true;
+    }
+    if (valorResolvido === null || valorResolvido === undefined) {
+        return !ehTipoEscalarNaoAnulavel(tipo);
     }
 
     const composto = decomporTipoComposto(tipo);
