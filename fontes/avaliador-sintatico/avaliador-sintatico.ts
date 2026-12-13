@@ -126,6 +126,7 @@ import tiposDeSimbolos from '../tipos-de-simbolos/delegua';
 import primitivasDicionario from '../bibliotecas/primitivas-dicionario';
 import primitivasNumero from '../bibliotecas/primitivas-numero';
 import primitivasTexto from '../bibliotecas/primitivas-texto';
+import primitivasTupla from '../bibliotecas/primitivas-tupla';
 import primitivasVetor from '../bibliotecas/primitivas-vetor';
 
 // Será usado para forçar tipagem em construtos e em algumas funções internas.
@@ -241,6 +242,7 @@ export class AvaliadorSintatico
         registrarPrimitiva(this.primitivasConhecidas, 'dicionário', primitivasDicionario);
         registrarPrimitiva(this.primitivasConhecidas, 'número', primitivasNumero);
         registrarPrimitiva(this.primitivasConhecidas, 'texto', primitivasTexto);
+        registrarPrimitiva(this.primitivasConhecidas, 'tupla', primitivasTupla);
         registrarPrimitiva(this.primitivasConhecidas, 'vetor', primitivasVetor);
     }
 

@@ -11811,6 +11811,19 @@ describe('Interpretador - casos adicionais', () => {
             ],
             ['[1, "a"]', '(1, "a")', '{"a": [1, "b"]}', '{"msg": "a,b:c", "vazio": {}}'],
         ],
+        // Issue #1553: primitivas de tupla (como paraTexto()) ao inicializar variáveis.
+        [
+            [
+                'var t = (1, "a")',
+                'var s = t.paraTexto()',
+                'var v = t.paraVetor()',
+                'var n = t.tamanho()',
+                'escreva(s)',
+                'escreva(v)',
+                'escreva(n)',
+            ],
+            ['(1, "a")', '[1, "a"]', '2'],
+        ],
     ])('Executa %j', async (codigo: string[], saidasEsperadas: string[]) => {
         const { saidas, erros } = await executar(codigo);
         expect(erros).toHaveLength(0);
