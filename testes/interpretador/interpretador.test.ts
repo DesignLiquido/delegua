@@ -2576,7 +2576,7 @@ describe('Interpretador', () => {
                     const saidas: string[] = [];
                     const codigo = [
                         'var t: texto = nulo',
-                        'var n: número = nulo',
+                        'var n: número? = nulo',
                         'escreva(t == nulo)',
                         'escreva(n == nulo)',
                     ];
@@ -6253,7 +6253,7 @@ describe('Interpretador', () => {
                     't = "a"',
                     't = nulo',
                     'escreva(t)',
-                    'var i: inteiro = 1',
+                    'var i: inteiro? = 1',
                     'i = nulo',
                     'escreva(i)',
                     'var v: inteiro[] = nulo',
@@ -6331,6 +6331,94 @@ describe('Interpretador', () => {
             });
         });
 
+        describe('Tipos escalares anuláveis (issue #1554)', () => {
+            const executar = async (codigo: string[]) => {
+                const retornoLexador = lexador.mapear(codigo, -1);
+                const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
+                return {
+                    errosSintaticos: retornoAvaliadorSintatico.erros,
+                    retornoInterpretador:
+                        retornoAvaliadorSintatico.erros.length === 0
+                            ? await interpretador.interpretar(retornoAvaliadorSintatico.declaracoes)
+                            : undefined,
+                };
+            };
+
+            it('valores padrão de escalares sem inicializador e tipos anuláveis com ?', async () => {
+                const { errosSintaticos, retornoInterpretador } = await executar([
+                    'var c: inteiro',
+                    'var r: real',
+                    'var l: lógico',
+                    'var lg: longo',
+                    'var d: inteiro?',
+                    'var b: inteiro? = nulo',
+                    'var e_: inteiro = b ?: 0',
+                    'b = 7',
+                    'var f: inteiro = b ?: 0',
+                    'var v: inteiro?[] = [1, nulo, 3]',
+                    'var t: texto? = nulo',
+                    'var dic: dicionario<texto, inteiro?> = {"a": 1, "b": nulo}',
+                    'escreva(c, r, l, lg)',
+                    'escreva(d, e_, f)',
+                    'escreva(v)',
+                    'escreva(t)',
+                    'escreva(dic["a"], dic["b"])',
+                ]);
+
+                expect(errosSintaticos).toHaveLength(0);
+                expect(retornoInterpretador?.erros).toHaveLength(0);
+                expect(_saidas).toEqual([
+                    '0 0 falso 0',
+                    'nulo 0 7',
+                    '[1, null, 3]',
+                    'nulo',
+                    '1 nulo',
+                ]);
+            });
+
+            it('funções com parâmetros e retorno anuláveis', async () => {
+                const { errosSintaticos, retornoInterpretador } = await executar([
+                    'funcao buscar(x: inteiro?): inteiro? {',
+                    '    se x == nulo { retorna nulo }',
+                    '    retorna x + 1',
+                    '}',
+                    'var r1: inteiro? = buscar(nulo)',
+                    'var r2: inteiro = buscar(4) ?: 0',
+                    'escreva(r1, r2)',
+                ]);
+
+                expect(errosSintaticos).toHaveLength(0);
+                expect(retornoInterpretador?.erros).toHaveLength(0);
+                expect(_saidas).toEqual(['nulo 5']);
+            });
+
+            it.each([
+                [['var a: inteiro = nulo'], "Tipo 'inteiro' não aceita 'nulo'."],
+                [['const a: lógico = nulo'], "Tipo 'lógico' não aceita 'nulo'."],
+                [['var b: inteiro? = nulo', 'var y: inteiro = b'], "Tipo 'inteiro?' não pode ser atribuído a 'inteiro'."],
+                [['var b: inteiro? = 1', 'var y: inteiro = 0', 'y = b'], "Tipo 'inteiro?' não pode ser atribuído a 'inteiro'."],
+                [['var x = 1', 'x = nulo'], "Tipo 'número' não aceita 'nulo'."],
+                [['funcao f(): inteiro? { retorna nulo }', 'var y: inteiro = f()'], "Tipo 'inteiro?' não pode ser atribuído a 'inteiro'."],
+                [['var b: inteiro? = nulo', 'var c: inteiro? = nulo', 'var y: inteiro = b ?: c'], "Tipo 'inteiro?' não pode ser atribuído a 'inteiro'."],
+            ])('Erro sintático em %j', async (codigo: string[], mensagem: string) => {
+                const { errosSintaticos } = await executar(codigo);
+                expect(errosSintaticos.length).toBeGreaterThan(0);
+                expect(errosSintaticos[0].message).toContain(mensagem);
+            });
+
+            it.each([
+                [['funcao f(): qualquer { retorna nulo }', 'var a: inteiro = f()'], "Variável 'a' é do tipo 'inteiro' e não pode receber um valor do tipo 'nulo'."],
+                [['funcao f(): qualquer { retorna nulo }', 'var a: inteiro = 1', 'a = f()'], "Variável 'a' é do tipo 'inteiro' e não pode receber um valor do tipo 'nulo'."],
+                [['var b: inteiro? = "abc"'], "Variável 'b' é do tipo 'inteiro?' e não pode receber um valor do tipo 'texto'."],
+                [['var v: inteiro[] = [1, nulo]'], "Elementos de 'v' devem ser do tipo 'inteiro', e não 'nulo' (posição 1)."],
+            ])('Erro em tempo de execução em %j', async (codigo: string[], mensagem: string) => {
+                const { errosSintaticos, retornoInterpretador } = await executar(codigo);
+                expect(errosSintaticos).toHaveLength(0);
+                expect(retornoInterpretador?.erros).toHaveLength(1);
+                expect(retornoInterpretador?.erros[0].erroInterno.mensagem).toBe(mensagem);
+            });
+        });
+
         describe('Conferência de tipo na declaração (issue #1546)', () => {
             const executar = async (codigo: string[]) => {
                 const retornoLexador = lexador.mapear(codigo, -1);
@@ -6345,7 +6433,7 @@ describe('Interpretador', () => {
                     'var r: real = 3',
                     'var l: longo = 4',
                     'var semValor: inteiro',
-                    'var comNulo: inteiro = nulo',
+                    'var comNulo: inteiro? = nulo',
                     'var q: qualquer = "a"',
                     "var t: texto = 'z'",
                     'escreva(i)',
@@ -6358,7 +6446,7 @@ describe('Interpretador', () => {
                 ]);
 
                 expect(retornoInterpretador.erros).toHaveLength(0);
-                expect(_saidas).toEqual(['2', '3', '4', 'nulo', 'nulo', 'a', 'z']);
+                expect(_saidas).toEqual(['2', '3', '4', '0', 'nulo', 'a', 'z']);
             });
 
             it.each([
@@ -11249,8 +11337,8 @@ describe('Interpretador', () => {
 
                 it('interpolação de variáveis tipadas nulas escreve nulo', async () => {
                     const retornoInterpretador = await executar([
-                        'var b: logico = nulo',
-                        'var n: inteiro = nulo',
+                        'var b: logico? = nulo',
+                        'var n: inteiro? = nulo',
                         'var t: texto = nulo',
                         'escreva("${b} ${n} ${t}")',
                     ]);
@@ -11260,14 +11348,14 @@ describe('Interpretador', () => {
                 });
 
                 it.each([
-                    [['var j: inteiro = nulo', 'escreva(j++)'], "Operando nulo em operação aritmética '++'."],
-                    [['var j: inteiro = nulo', 'escreva(++j)'], "Operando nulo em operação aritmética '++'."],
+                    [['var j: inteiro? = nulo', 'escreva(j++)'], "Operando nulo em operação aritmética '++'."],
+                    [['var j: inteiro? = nulo', 'escreva(++j)'], "Operando nulo em operação aritmética '++'."],
                     [['var k = nulo', 'k--'], "Operando nulo em operação aritmética '--'."],
                     [['var k = nulo', '--k'], "Operando nulo em operação aritmética '--'."],
                     [['var v = [nulo]', 'v[0]++'], "Operando nulo em operação aritmética '++'."],
                     [['escreva(-nulo)'], "Operando nulo em operação aritmética '-'."],
-                    [['var z: inteiro = nulo', 'escreva(z + 1)'], "Operando nulo em operação aritmética '+'."],
-                    [['funcao f(): inteiro { }', 'escreva(f() + 1)'], "Operando nulo em operação aritmética '+'."],
+                    [['var z: inteiro? = nulo', 'escreva(z + 1)'], "Operando nulo em operação aritmética '+'."],
+                    [['funcao f(): inteiro? { }', 'escreva(f() + 1)'], "Operando nulo em operação aritmética '+'."],
                     [['escreva(nulo < 1)'], "Operando nulo em comparação '<'."],
                     [['escreva(1 <= nulo)'], "Operando nulo em comparação '<='."],
                     [['var x = nulo', 'escreva(x > 1)'], "Operando nulo em comparação '>'."],
@@ -11281,7 +11369,7 @@ describe('Interpretador', () => {
 
                 it('igualdade com nulo continua funcionando', async () => {
                     const retornoInterpretador = await executar([
-                        'var n: inteiro = nulo',
+                        'var n: inteiro? = nulo',
                         'escreva(n == nulo, n != 1, nulo == nulo)',
                     ]);
 

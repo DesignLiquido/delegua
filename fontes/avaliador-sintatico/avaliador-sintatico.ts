@@ -1,4 +1,4 @@
-﻿import hrtime from 'browser-process-hrtime';
+import hrtime from 'browser-process-hrtime';
 import { ConstrutoInterface } from '../interfaces/construtos/construto-interface';
 
 import {
@@ -118,6 +118,11 @@ import {
 import { MontaoTipos } from './montao-tipos';
 import { ElementoMontaoTipos } from './elemento-montao-tipos';
 import { ClasseDeModulo, ehUmCaractere } from '../interpretador/estruturas';
+import {
+    ehTipoAnulavel,
+    ehTipoEscalarNaoAnulavel,
+    removerAnulabilidade,
+} from '../interpretador/conversao-tipos';
 import { Simbolo } from '../lexador/simbolo';
 
 import tipoDeDadosDelegua from '../tipos-de-dados/delegua';
@@ -265,6 +270,11 @@ export class AvaliadorSintatico
      */
     protected analisarAnotacaoTipo(): string {
         let tipo = this.analisarTipoBaseAnotacao();
+
+        // Tipo anulável no tipo base (`inteiro?`, `lógico?`, `inteiro?[]`, issue #1554).
+        if (this.verificarSeSimboloAtualEIgualA(tiposDeSimbolos.INTERROGACAO)) {
+            tipo = `${tipo}?`;
+        }
 
         while (this.verificarTipoSimboloAtual(tiposDeSimbolos.COLCHETE_ESQUERDO)) {
             if (!this.verificarTipoProximoSimbolo(tiposDeSimbolos.COLCHETE_DIREITO)) {
@@ -1720,7 +1730,8 @@ export class AvaliadorSintatico
     }
 
     private obterTiposParaConsultaPrimitiva(tipo: string): string[] {
-        switch (tipo) {
+        const tipoBase = removerAnulabilidade(tipo);
+        switch (tipoBase) {
             case tipoDeDadosDelegua.DICIONARIO:
             case tipoDeDadosDelegua.DICIONÁRIO:
                 return ['dicionário'];
@@ -1743,7 +1754,7 @@ export class AvaliadorSintatico
             case tipoDeDadosDelegua.VETOR_TEXTO:
                 return ['vetor'];
             default:
-                return [tipo];
+                return [tipoBase];
         }
     }
 
@@ -2478,10 +2489,81 @@ export class AvaliadorSintatico
 
         if (this.verificarSeSimboloAtualEIgualA(tiposDeSimbolos.ELVIS)) {
             const direito = await this.ou();
-            return new Elvis(this.hashArquivo, expressao, direito);
+            const tipoEsquerda = this.inferirTipoExpressaoParaAnulabilidade(expressao);
+            const tipoDireita = this.inferirTipoExpressaoParaAnulabilidade(direito);
+            let tipoResultado = 'qualquer';
+
+            if (
+                tipoDireita &&
+                tipoDireita !== tipoDeDadosDelegua.NULO &&
+                !ehTipoAnulavel(tipoDireita)
+            ) {
+                if (tipoEsquerda && ehTipoAnulavel(tipoEsquerda)) {
+                    tipoResultado = removerAnulabilidade(tipoEsquerda);
+                } else if (
+                    !tipoEsquerda ||
+                    tipoEsquerda === tipoDeDadosDelegua.NULO ||
+                    tipoEsquerda === 'qualquer'
+                ) {
+                    tipoResultado = tipoDireita;
+                } else {
+                    tipoResultado = tipoEsquerda;
+                }
+            } else if (tipoEsquerda) {
+                tipoResultado = tipoEsquerda;
+            }
+
+            return new Elvis(this.hashArquivo, expressao, direito, tipoResultado);
         }
 
         return expressao;
+    }
+
+    /**
+     * Resolve o tipo de uma expressão para verificação de nulabilidade em
+     * declarações, atribuições e operador Elvis (issue #1554).
+     * @param {ConstrutoInterface} valor A expressão avaliada.
+     * @returns {string | undefined} O tipo conhecido, ou `undefined`.
+     */
+    protected inferirTipoExpressaoParaAnulabilidade(
+        valor: ConstrutoInterface
+    ): string | undefined {
+        if (valor instanceof Literal && valor.tipo === tipoDeDadosDelegua.NULO) {
+            return tipoDeDadosDelegua.NULO;
+        }
+        if (valor instanceof Chamada) {
+            return this.logicaComumInferenciaTiposVariaveisEConstantes(valor, 'qualquer');
+        }
+        return valor.tipo as string | undefined;
+    }
+
+    /**
+     * Verifica se uma expressão nula ou anulável (`inteiro?`, `lógico?` etc.) está
+     * sendo atribuída diretamente a um tipo escalar não anulável (issue #1554).
+     * @param {SimboloInterface} simbolo O símbolo de destino (para localização do erro).
+     * @param {string} tipoDestino O tipo do destino.
+     * @param {ConstrutoInterface} valor A expressão atribuída.
+     */
+    protected verificarAtribuicaoAnulavel(
+        simbolo: SimboloInterface,
+        tipoDestino: string,
+        valor: ConstrutoInterface
+    ): void {
+        if (!ehTipoEscalarNaoAnulavel(tipoDestino)) {
+            return;
+        }
+
+        const tipoValor = this.inferirTipoExpressaoParaAnulabilidade(valor);
+        if (tipoValor === tipoDeDadosDelegua.NULO) {
+            throw this.erro(simbolo, `Tipo '${tipoDestino}' não aceita 'nulo'.`);
+        }
+
+        if (tipoValor && ehTipoAnulavel(tipoValor)) {
+            throw this.erro(
+                simbolo,
+                `Tipo '${tipoValor}' não pode ser atribuído a '${tipoDestino}'.`
+            );
+        }
     }
 
     protected async seTernario(): Promise<ConstrutoInterface> {
@@ -2607,8 +2689,25 @@ export class AvaliadorSintatico
             const valor = await this.atribuir();
 
             switch (expressao.constructor) {
-                case Variavel:
+                case Variavel: {
+                    const variavelDestino = expressao as Variavel;
+                    let tipoDestino: string | undefined;
+                    try {
+                        tipoDestino = this.pilhaEscopos.obterTipoVariavelPorNome(
+                            variavelDestino.simbolo.lexema
+                        );
+                    } catch (_erro: unknown) {
+                        tipoDestino = variavelDestino.tipo;
+                    }
+                    if (tipoDestino) {
+                        this.verificarAtribuicaoAnulavel(
+                            variavelDestino.simbolo,
+                            tipoDestino,
+                            valor
+                        );
+                    }
                     return new Atribuir(this.hashArquivo, expressao, valor);
+                }
                 case AcessoMetodoOuPropriedade:
                     const expressaoAcessoMetodoOuPropriedade =
                         expressao as AcessoMetodoOuPropriedade;
@@ -4406,6 +4505,10 @@ export class AvaliadorSintatico
             }
 
             for (let [indice, identificador] of identificadores.entries()) {
+                if (tipoExplicito) {
+                    this.verificarAtribuicaoAnulavel(identificador, tipo, inicializadores[indice]);
+                }
+
                 const tipoInferido = this.logicaComumInferenciaTiposVariaveisEConstantes(
                     inicializadores[indice],
                     tipo
@@ -4568,6 +4671,14 @@ export class AvaliadorSintatico
         let retorno: Const[] = [];
         const tipoDeclarado = tipo;
         for (let [indice, identificador] of identificadores.entries()) {
+            if (tipoExplicito) {
+                this.verificarAtribuicaoAnulavel(
+                    identificador,
+                    tipoDeclarado,
+                    inicializadores[indice]
+                );
+            }
+
             // Se tipo não foi declarado, infere, para cada constante, a partir
             // do seu próprio valor (issue #1508).
             tipo =
@@ -4791,7 +4902,17 @@ export class AvaliadorSintatico
         const tiposRetornos = unificarGrafiasNumero(
             new Set(expressoesRetorna.filter((e) => e.tipo !== 'qualquer').map((e) => e.tipo))
         );
-        if (unificarTiposNumericosDeRetorno(tiposRetornos, tipoRetorno).size > 1 && tipoRetorno !== 'qualquer') {
+        const tiposParaVerificacao = new Set(tiposRetornos);
+        if (ehTipoAnulavel(tipoRetorno)) {
+            tiposParaVerificacao.delete(tipoDeDadosDelegua.NULO);
+        }
+        if (
+            unificarTiposNumericosDeRetorno(
+                tiposParaVerificacao,
+                removerAnulabilidade(tipoRetorno)
+            ).size > 1 &&
+            tipoRetorno !== 'qualquer'
+        ) {
             let tiposEncontrados = Array.from(tiposRetornos).reduce(
                 (acumulador, valor) => (acumulador += valor + ', '),
                 ''

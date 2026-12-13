@@ -12,6 +12,7 @@ import {
     converterValorParaTipo,
     descreverTipoValor,
     ehTipoComposto,
+    ehTipoEscalarNaoAnulavel,
     tiposCompativeis,
     valorCompativelComTipo,
     verificarElementoTipoComposto,
@@ -217,6 +218,12 @@ export class PilhaEscoposExecucao implements PilhaEscoposExecucaoInterface {
         }
 
         if (valor === null || valor === undefined) {
+            if (ehTipoEscalarNaoAnulavel(variavel.tipo)) {
+                throw new ErroEmTempoDeExecucao(
+                    simbolo,
+                    `Variável '${simbolo.lexema}' é do tipo '${variavel.tipo}' e não pode receber um valor do tipo 'nulo'.`
+                );
+            }
             return { valor: null, tipo: variavel.tipo, imutavel: false, tipoExplicito: true };
         }
 

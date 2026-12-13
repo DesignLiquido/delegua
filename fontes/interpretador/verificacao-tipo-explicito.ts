@@ -2,6 +2,8 @@ import { inferirTipoVariavel } from '../inferenciador';
 import { DescritorTipoClasse } from './estruturas';
 import { nomeClasseDoValor, valorCompativelComTipoClasse } from './compatibilidade-classes';
 import {
+    ehTipoEscalarNaoAnulavel,
+    removerAnulabilidade,
     textoUnicoParaCaractere,
     tiposCompativeis,
     tiposVerificaveisEmExecucao,
@@ -9,7 +11,7 @@ import {
 
 /**
  * Verifica se um valor (já resolvido) é compatível com um tipo explícito escalar
- * ou de classe (issues #1505, #1537, #1546). Retorna a mensagem de erro se houver
+ * ou de classe (issues #1505, #1537, #1546, #1554). Retorna a mensagem de erro se houver
  * incompatibilidade, ou `undefined` se o valor for aceito.
  * @param {string} nomeAlvo O nome da variável ou constante.
  * @param {string} tipo O tipo anotado.
@@ -27,11 +29,20 @@ export function descreverIncompatibilidadeTipoExplicito(
     buscarClasse: (nome: string) => DescritorTipoClasse | undefined,
     apenasTiposVerificaveisEmExecucao: boolean = false
 ): string | undefined {
-    if (valor === null || valor === undefined || tipo === 'qualquer') {
+    if (tipo === 'qualquer') {
         return undefined;
     }
 
-    const compativelComClasse = valorCompativelComTipoClasse(tipo, valor, buscarClasse);
+    if (valor === null || valor === undefined) {
+        if (ehTipoEscalarNaoAnulavel(tipo)) {
+            return `${descricao} '${nomeAlvo}' é do tipo '${tipo}' e não pode receber um valor do tipo 'nulo'.`;
+        }
+        return undefined;
+    }
+
+    const tipoBase = removerAnulabilidade(tipo);
+
+    const compativelComClasse = valorCompativelComTipoClasse(tipoBase, valor, buscarClasse);
     if (compativelComClasse === true) {
         return undefined;
     }
@@ -42,15 +53,15 @@ export function descreverIncompatibilidadeTipoExplicito(
         return `${descricao} '${nomeAlvo}' é do tipo '${tipo}' e não pode receber um valor do tipo '${tipoDoValor}'.`;
     }
 
-    if (apenasTiposVerificaveisEmExecucao && !tiposVerificaveisEmExecucao.includes(tipo)) {
+    if (apenasTiposVerificaveisEmExecucao && !tiposVerificaveisEmExecucao.includes(tipoBase)) {
         return undefined;
     }
 
     // Um texto de uma letra é aceito por uma variável `caractere` (issue #1537).
-    const valorVerificado = textoUnicoParaCaractere(tipo, valor);
+    const valorVerificado = textoUnicoParaCaractere(tipoBase, valor);
     const tipoDoValor =
         nomeClasseDoValor(valorVerificado) ?? (inferirTipoVariavel(valorVerificado) as string);
-    if (!tiposCompativeis(tipo, tipoDoValor)) {
+    if (!tiposCompativeis(tipoBase, tipoDoValor)) {
         return `${descricao} '${nomeAlvo}' é do tipo '${tipo}' e não pode receber um valor do tipo '${tipoDoValor}'.`;
     }
 
