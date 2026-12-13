@@ -86,7 +86,7 @@ describe('Interpretador Base', () => {
         it('Dicionário com valor zero', async () => {
             const erros = await executar(['var d = {"a": 0}', 'escreva(d["a"])', 'd["b"] = 2', 'escreva(d)']);
             expect(erros).toHaveLength(0);
-            expect(saidas).toEqual(['0', '{"a":0,"b":2}']);
+            expect(saidas).toEqual(['0', '{"a": 0, "b": 2}']);
         });
 
         it('Texto com índice negativo', async () => {
@@ -258,13 +258,13 @@ describe('Interpretador Base', () => {
         it('Vetor com objetos e lógicos', async () => {
             const erros = await executar(['escreva([1, {"a": 1}, verdadeiro])']);
             expect(erros).toHaveLength(0);
-            expect(saidas).toEqual(['[1, {"a":1}, verdadeiro]']);
+            expect(saidas).toEqual(['[1, {"a": 1}, verdadeiro]']);
         });
 
         it('Dicionário com lógico', async () => {
             const erros = await executar(['escreva({"a": verdadeiro})']);
             expect(erros).toHaveLength(0);
-            expect(saidas).toEqual(['{"a":"verdadeiro"}']);
+            expect(saidas).toEqual(['{"a": "verdadeiro"}']);
         });
 
         it('Nulo', async () => {

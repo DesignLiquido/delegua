@@ -172,7 +172,7 @@ describe('Tipo caractere (issue #1537)', () => {
                     "escreva(('a', 1))",
                     "escreva({ \"k\": 'a' })",
                 ],
-                ['c = a', "('a', 1)", '{"k":"a"}'],
+                ['c = a', "('a', 1)", '{"k": "a"}'],
             ],
             [
                 'clonar mantém o tipo',

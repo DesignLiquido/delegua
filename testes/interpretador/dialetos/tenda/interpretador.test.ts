@@ -47,19 +47,19 @@ describe('Interpretador (Tenda)', () => {
     it('Definir propriedade em dicionário', async () => {
         const erros = await executar(["seja d = { 'nome': 'João' }", "d.nome = 'Maria'", 'exiba(d.nome)', 'exiba(d)']);
         expect(erros).toHaveLength(0);
-        expect(saidas).toEqual(['Maria', '{"nome":"Maria"}']);
+        expect(saidas).toEqual(['Maria', '{"nome": "Maria"}']);
     });
 
     it('Exibição de vetor aninhado', async () => {
         const erros = await executar(['exiba([1, [2, 3], verdadeiro, "a"])']);
         expect(erros).toHaveLength(0);
-        expect(saidas).toEqual(["[1, [2,3], verdadeiro, 'a']"]);
+        expect(saidas).toEqual(["[1, [2, 3], verdadeiro, 'a']"]);
     });
 
     it('Exibição de dicionário', async () => {
         const erros = await executar(['exiba({ "a": verdadeiro, "b": [1,2] })']);
         expect(erros).toHaveLength(0);
-        expect(saidas).toEqual(['{"a":"verdadeiro","b":[1,2]}']);
+        expect(saidas).toEqual(['{"a": "verdadeiro", "b": [1, 2]}']);
     });
 
     it('Função nomeada', async () => {

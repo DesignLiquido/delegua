@@ -741,7 +741,7 @@ describe('Interpretador', () => {
                         const retornoAvaliadorSintatico = await avaliadorSintatico.analisar(retornoLexador, -1);
 
                         interpretador.funcaoDeRetorno = (saida: any) => {
-                            expect(saida).toBe('{"2":"opa","resposta":"opa"}');
+                            expect(saida).toBe('{"2": "opa", "resposta": "opa"}');
                         };
 
                         const retornoInterpretador = await interpretador.interpretar(retornoAvaliadorSintatico.declaracoes);
@@ -762,7 +762,7 @@ describe('Interpretador', () => {
 
                         expect(retornoInterpretador.erros).toHaveLength(0);
                         expect(_saidas).toHaveLength(1);
-                        expect(_saidas[0]).toBe("{\"verdadeiro\":\"valor\",\"falso\":\"valor2\"}");
+                        expect(_saidas[0]).toBe("{\"verdadeiro\": \"valor\", \"falso\": \"valor2\"}");
                     });
 
                     it('Dicionários e referências do montão', async () => {
@@ -783,7 +783,7 @@ describe('Interpretador', () => {
 
                         expect(retornoInterpretador.erros).toHaveLength(0);
                         expect(_saidas).toHaveLength(1);
-                        expect(_saidas[0]).toBe("{\"quatro\":7}");
+                        expect(_saidas[0]).toBe("{\"quatro\": 7}");
                     });
 
                     it('Dicionários cuja referência ao montão migra para o escopo superior', async () => {
@@ -801,7 +801,7 @@ describe('Interpretador', () => {
 
                         expect(retornoInterpretador.erros).toHaveLength(0);
                         expect(_saidas).toHaveLength(1);
-                        expect(_saidas[0]).toBe("{\"um\":{\"1\":2,\"3\":4},\"dois\":{\"1\":2,\"3\":4},\"tres\":{\"1\":2,\"3\":4}}");
+                        expect(_saidas[0]).toBe("{\"um\": {\"1\": 2, \"3\": 4}, \"dois\": {\"1\": 2, \"3\": 4}, \"tres\": {\"1\": 2, \"3\": 4}}");
                     });
 
                     it('Vetores de dicionários', async () => {
@@ -822,7 +822,7 @@ describe('Interpretador', () => {
 
                         expect(retornoInterpretador.erros).toHaveLength(0);
                         expect(_saidas).toHaveLength(1);
-                        expect(_saidas[0]).toBe('[{"um":"dois","tres":{"quatro":5}}, {"seis":7,"oito":9}]');
+                        expect(_saidas[0]).toBe('[{"um": "dois", "tres": {"quatro": 5}}, {"seis": 7, "oito": 9}]');
                     });
 
                     it('Dicionários com vetores', async () => {
@@ -861,7 +861,7 @@ describe('Interpretador', () => {
 
                         expect(retornoInterpretador.erros).toHaveLength(0);
                         expect(_saidas).toHaveLength(1);
-                        expect(_saidas[0]).toBe('{"a":2,"b":1}');
+                        expect(_saidas[0]).toBe('{"a": 2, "b": 1}');
                     });
                 });
 
@@ -2470,7 +2470,7 @@ describe('Interpretador', () => {
 
                     expect(retornoInterpretador.erros).toHaveLength(0);
                     expect(_saidas).toHaveLength(1);
-                    expect(_saidas[0]).toBe('{\"chave1\":1,\"chave2\":2}');
+                    expect(_saidas[0]).toBe('{\"chave1\": 1, \"chave2\": 2}');
                 });
 
                 it('Dicionário.mesclar(dicionário)', async () => {
@@ -2486,7 +2486,7 @@ describe('Interpretador', () => {
 
                     expect(retornoInterpretador.erros).toHaveLength(0);
                     expect(_saidas).toHaveLength(1);
-                    expect(_saidas[0]).toBe('{\"a\":1,\"b\":9,\"c\":3}');
+                    expect(_saidas[0]).toBe('{\"a\": 1, \"b\": 9, \"c\": 3}');
                 });
 
                 it('Dicionário + dicionário encadeado com mesclar()', async () => {
@@ -2502,7 +2502,7 @@ describe('Interpretador', () => {
 
                     expect(retornoInterpretador.erros).toHaveLength(0);
                     expect(_saidas).toHaveLength(1);
-                    expect(_saidas[0]).toBe('{\"a\":1,\"b\":9,\"c\":3,\"d\":4}');
+                    expect(_saidas[0]).toBe('{\"a\": 1, \"b\": 9, \"c\": 3, \"d\": 4}');
                 });
             });
 
@@ -4674,7 +4674,7 @@ describe('Interpretador', () => {
 
                     expect(retornoInterpretador.erros).toHaveLength(0);
                     expect(_saidas).toHaveLength(1);
-                    expect(_saidas[0]).toBe("{\"reserva de bananas 1\":[\"tomate\",\"tomate\",\"tomate\",\"tomate\"],\"reserva de bananas 2 \":[\"tomate\",\"tomate\"],\"reserva de bananas 3 \":[\"tomate\",\"tomate\",\"tomate\"]}")
+                    expect(_saidas[0]).toBe("{\"reserva de bananas 1\": [\"tomate\", \"tomate\", \"tomate\", \"tomate\"], \"reserva de bananas 2 \": [\"tomate\", \"tomate\"], \"reserva de bananas 3 \": [\"tomate\", \"tomate\", \"tomate\"]}")
                 });
             });
 
@@ -6824,7 +6824,7 @@ describe('Interpretador', () => {
                     '[1, "2", 3]',
                     '(1, "a")',
                     '[("a", 1)]',
-                    '{"a":1}',
+                    '{"a": 1}',
                     '[["x"], ("y", 2)]',
                     '[\'c\', "cd"]',
                     '["a", "b"]',
@@ -6848,10 +6848,10 @@ describe('Interpretador', () => {
                 expect(retornoInterpretador.erros).toHaveLength(0);
                 expect(_saidas).toEqual([
                     'a"b',
-                    '{"a":1}',
-                    '{"a":1}',
-                    '{"k":"x\\"y"}',
-                    '{"k":"x\\"y"}',
+                    '{"a": 1}',
+                    '{"a": 1}',
+                    '{"k": "x\\"y"}',
+                    '{"k": "x\\"y"}',
                     '["a", "b"]',
                 ]);
             });
@@ -6924,10 +6924,10 @@ describe('Interpretador', () => {
 
                 expect(retornoInterpretador.erros).toHaveLength(0);
                 expect(_saidas).toEqual([
-                    '{"t":(1, 2)}',
-                    '{"t":("a", 2),"n":3}',
-                    '[{"t":(1, 2)}]',
-                    '{"t":(1, 2)}',
+                    '{"t": (1, 2)}',
+                    '{"t": ("a", 2), "n": 3}',
+                    '[{"t": (1, 2)}]',
+                    '{"t": (1, 2)}',
                 ]);
             });
         });
@@ -11176,7 +11176,7 @@ describe('Interpretador', () => {
                 const retornoInterpretador = await interpretador.interpretar(retornoAvaliadorSintatico.declaracoes);
                 expect(retornoInterpretador.erros).toHaveLength(0);
                 expect(_saidas).toHaveLength(1);
-                expect(_saidas[0]).toBe('{"a":1,"b":2,"c":3}');
+                expect(_saidas[0]).toBe('{"a": 1, "b": 2, "c": 3}');
             });
         });
 
@@ -11650,9 +11650,9 @@ describe('Interpretador - casos adicionais', () => {
             ['função<vazio>', 'função<texto>'],
         ],
         [['classe A { }', 'escreva(tipo de A)', 'var a = A()', 'escreva(tipo de a)'], ['A', 'A']],
-        [['escreva({"a": verdadeiro})'], ['{"a":"verdadeiro"}']],
+        [['escreva({"a": verdadeiro})'], ['{"a": "verdadeiro"}']],
         [['var v = [1, 2]', 'v[-1] = 9', 'escreva(v)'], ['[1, 9]']],
-        [['var d = {"a": 1}', 'd.b = 2', 'escreva(d)'], ['{"a":1,"b":2}']],
+        [['var d = {"a": 1}', 'd.b = 2', 'escreva(d)'], ['{"a": 1, "b": 2}']],
         [['funcao f() { retorna [1, 2] }', 'escreva(f()[0])'], ['1']],
         [['var v = [1, 2, 3]', 'escreva(v[1:])', 'escreva(v[:2])', 'var s = "abcd"', 'escreva(s[1:3])'], ['[2, 3]', '[1, 2]', 'bc']],
         [['var t = [(1, 2, 3)]', 'escreva(t[0:2])'], ['(1, 2)']],
@@ -11697,7 +11697,7 @@ describe('Interpretador - casos adicionais', () => {
             ['classe P { n: inteiro }', 'var p = P()', 'p.n = 5', 'p.n++', '++p.n', 'escreva(p.n)', 'var g = --p.n', 'escreva(g, p.n)', 'p.n **= 2', 'escreva(p.n)'],
             ['7', '6 6', '36'],
         ],
-        [['var d = {"a": [1]}', 'd["a"][0] += 1', 'escreva(d)'], ['{"a":[2]}']],
+        [['var d = {"a": [1]}', 'd["a"][0] += 1', 'escreva(d)'], ['{"a": [2]}']],
         [['var m = [[1, 2], [3, 4]]', 'm[1][0] *= 5', 'm[-1][-1] -= 1', 'escreva(m)'], ['[[1, 2], [15, 3]]']],
         [['classe P { v: vetor }', 'var p = P()', 'p.v = [1, 2]', 'p.v[0] += 1', 'p.v[1]++', 'escreva(p.v)'], ['[2, 3]']],
         // Issue #1502: índices negativos em atribuição composta e método direto num intervalo.
@@ -11750,7 +11750,7 @@ describe('Interpretador - casos adicionais', () => {
                 'funcao f(d: dicionario<texto, inteiro>): dicionario<texto, inteiro> { retorna d }',
                 'escreva(f(x))',
             ],
-            ['{"a":1}'],
+            ['{"a": 1}'],
         ],
         // Issue #1544: operador += com caractere (índice de texto ou literal de caractere).
         [
@@ -11800,6 +11800,16 @@ describe('Interpretador - casos adicionais', () => {
                 'escreva("${1e3}")',
             ],
             ['1000', '0.0025', '1000000', '1000', '-1000', '150', '1000'],
+        ],
+        // Issue #1557: escreva de dicionários com espaços após ':' e ',', coerente com vetores e tuplas.
+        [
+            [
+                'escreva([1, "a"])',
+                'escreva((1, "a"))',
+                'escreva({"a": [1, "b"]})',
+                'escreva({"msg": "a,b:c", "vazio": {}})',
+            ],
+            ['[1, "a"]', '(1, "a")', '{"a": [1, "b"]}', '{"msg": "a,b:c", "vazio": {}}'],
         ],
     ])('Executa %j', async (codigo: string[], saidasEsperadas: string[]) => {
         const { saidas, erros } = await executar(codigo);
