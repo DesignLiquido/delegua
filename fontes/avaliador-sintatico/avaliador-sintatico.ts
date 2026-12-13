@@ -4284,6 +4284,12 @@ export class AvaliadorSintatico
                 return tipoDeDadosDelegua.TUPLA;
 
             default:
+                // Variável inicializada com `nulo` sem anotação de tipo é tratada como `qualquer`,
+                // permitindo reatribuições e operações subsequentes como acesso por índice (issue #1558).
+                if (inicializador.tipo === tipoDeDadosDelegua.NULO) {
+                    return 'qualquer';
+                }
+
                 // Construtos mapeados fora do núcleo, como `ImportarBiblioteca` e
                 // `ModuloDeclaracoes` em `delegua-node`, informam o próprio tipo
                 // (`'módulo'`): nomes de classes não sobrevivem a empacotadores.
