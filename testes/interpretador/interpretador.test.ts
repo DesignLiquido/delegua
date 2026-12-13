@@ -11943,6 +11943,19 @@ describe('Interpretador - casos adicionais', () => {
             ],
             ['9', '1'],
         ],
+        // Issue #1555: conferência de tipo na declaração também verifica valores em tempo de execução no interpretador.
+        [
+            [
+                'funcao f() { retorna "a" }',
+                'tente {',
+                '    var x: inteiro = f()',
+                '    escreva(x)',
+                '} pegue (erro) {',
+                '    escreva("pegou")',
+                '}',
+            ],
+            ['pegou'],
+        ],
     ])('Executa %j', async (codigo: string[], saidasEsperadas: string[]) => {
         const { saidas, erros } = await executar(codigo);
         expect(erros).toHaveLength(0);
