@@ -11824,6 +11824,18 @@ describe('Interpretador - casos adicionais', () => {
             ],
             ['(1, "a")', '[1, "a"]', '2'],
         ],
+        // Issue #1558: variável iniciada com nulo tratada como qualquer (aceita acesso por índice após reatribuição).
+        [
+            [
+                'var g = nulo',
+                'g = [1, 2]',
+                'escreva(g[0])',
+                'var d = nulo',
+                'd = {"a": 42}',
+                'escreva(d["a"])',
+            ],
+            ['1', '42'],
+        ],
     ])('Executa %j', async (codigo: string[], saidasEsperadas: string[]) => {
         const { saidas, erros } = await executar(codigo);
         expect(erros).toHaveLength(0);
