@@ -1164,64 +1164,64 @@
   resolved "https://registry.yarnpkg.com/@humanwhocodes/retry/-/retry-0.4.3.tgz#c2b9d2e374ee62c586d3adbea87199b1d7a7a6ba"
   integrity sha512-bV0Tgo9K4hfPCek+aMAn81RppFKv2ySDQeMoSZuvTASywNTnVJCArCZE2FWqpvIatKu7VMRLWlR1EazvVhDyhQ==
 
-"@inquirer/ansi@^2.1.1":
-  version "2.1.1"
-  resolved "https://registry.yarnpkg.com/@inquirer/ansi/-/ansi-2.1.1.tgz#18a6009686f2bbeb498d1d6a7d1e4e680f65c64a"
-  integrity sha512-WwCc5T9554vU/M3W6mztOJvZK/5RgMwQsGlSZSZpKA/H2IfsTWIPdn1WiS8+HHjhe3H0IsmQCXUlDbvGM6vvuA==
+"@inquirer/ansi@^2.1.2":
+  version "2.1.2"
+  resolved "https://registry.yarnpkg.com/@inquirer/ansi/-/ansi-2.1.2.tgz#5920c79d68ee4d4436e5d199b4bd5c3bcdcf108e"
+  integrity sha512-gs91nc/KlpNAEWKdSrxZ+Sqwv/IxWMXvGkORdr0gmAz1eDre1o9Y7RCusRMS78TvUyNGiy+nPjQpIsMk2FDZfg==
 
-"@inquirer/checkbox@^5.3.0":
-  version "5.3.1"
-  resolved "https://registry.yarnpkg.com/@inquirer/checkbox/-/checkbox-5.3.1.tgz#1ff5a167f4030246a15939416898e33a398ac73d"
-  integrity sha512-AWb8O1kl/olRQt0fReEIlu8iCn8qaQ0OEIffeFsMrfhIlVSz/ud1EeeBhWnm057xhRqD+kYVD7Fk2X9Bk/oW6w==
+"@inquirer/checkbox@^5.3.2":
+  version "5.3.2"
+  resolved "https://registry.yarnpkg.com/@inquirer/checkbox/-/checkbox-5.3.2.tgz#461863d9a2a2c7479d84ce5e9dd43d79cd634ac8"
+  integrity sha512-UQTVHrlPwCqr2nLYXkGIAphFWKus1RawUpflWTrDZHXmo33DHFGLJIrAoyWQXcsDB9HrbZglIZdepgqUx1QP0Q==
   dependencies:
-    "@inquirer/ansi" "^2.1.1"
-    "@inquirer/core" "^12.1.1"
+    "@inquirer/ansi" "^2.1.2"
+    "@inquirer/core" "^12.1.2"
     "@inquirer/figures" "^2.1.1"
-    "@inquirer/type" "4.3.1"
+    "@inquirer/type" "4.3.2"
 
-"@inquirer/confirm@^6.4.0":
-  version "6.4.1"
-  resolved "https://registry.yarnpkg.com/@inquirer/confirm/-/confirm-6.4.1.tgz#9c7453ae9325f4266be2f5adc2782b4283164263"
-  integrity sha512-ZLvGnS/+OtditM3RxULWDI3FVl3lR8mvh1ljZ8GCK8XKyfjI6Fq+ni6/2gbbH6n3gj6tinfNbE3QPplZ/xNVtQ==
+"@inquirer/confirm@^6.4.2":
+  version "6.4.2"
+  resolved "https://registry.yarnpkg.com/@inquirer/confirm/-/confirm-6.4.2.tgz#071d86533e789a34b912545ca0c5233c80b7021b"
+  integrity sha512-4vqBFW+CLfZRwfA5DHAPMvpR3KA7JEoWEpiqkQFAEKKodc60R5I4P2Cus0dKP5hQokkhzvp3plGuhqHY0gvq7A==
   dependencies:
-    "@inquirer/core" "^12.1.1"
-    "@inquirer/type" "4.3.1"
+    "@inquirer/core" "^12.1.2"
+    "@inquirer/type" "4.3.2"
 
-"@inquirer/core@^12.1.1":
-  version "12.1.1"
-  resolved "https://registry.yarnpkg.com/@inquirer/core/-/core-12.1.1.tgz#a8d56d6d4d78903093a58e4a8e42ebbb20b1e623"
-  integrity sha512-JrVSjoB/+B4le+A/0GyZGv/oIK30KgGNUA0eVtEMNQLUmdpizfyXM0zglUZnwTtHLjpKGRlU/q6Iv5z2GYQw9w==
+"@inquirer/core@^12.1.2":
+  version "12.1.2"
+  resolved "https://registry.yarnpkg.com/@inquirer/core/-/core-12.1.2.tgz#92516772c696674ca9ec137016f2662e428f0d9e"
+  integrity sha512-nKOyNA7cimSDAxFP0P4kl4cOpt1FsGghAlh/PQBoHoz4tKmg9PWhlGD2OEJMuZevR3g8X4SVNrIo7Z6iRzCC4Q==
   dependencies:
-    "@inquirer/ansi" "^2.1.1"
+    "@inquirer/ansi" "^2.1.2"
     "@inquirer/figures" "^2.1.1"
-    "@inquirer/type" "4.3.1"
+    "@inquirer/type" "4.3.2"
     cli-width "^4.1.0"
     fast-string-width "^3.0.2"
     fast-wrap-ansi "^0.2.0"
     mute-stream "^3.0.0"
     signal-exit "^4.1.0"
 
-"@inquirer/editor@^5.4.0":
-  version "5.5.0"
-  resolved "https://registry.yarnpkg.com/@inquirer/editor/-/editor-5.5.0.tgz#b88692848a236952c30ad7c9aa2a356476fa3d40"
-  integrity sha512-g6wUVWLXDkW7/M+Jm82vMfPHEeZpJB2ltuSTZ/1Ovs/+h5eY65Bey91ZFoaVXaSKD0l+Sf4WCm/8km/e7oe7dg==
+"@inquirer/editor@^5.5.1":
+  version "5.5.1"
+  resolved "https://registry.yarnpkg.com/@inquirer/editor/-/editor-5.5.1.tgz#c1a17bc0da49ff30392b157ea8b3513c1d8f3639"
+  integrity sha512-0sUBu92CPVN9QtqqM6axDIpZV4kFwv535+GH9lhzt+jGQL9cHhcFw0aJ1HAmLI46rWC6IPnXKvjfK8hF9f/42w==
   dependencies:
-    "@inquirer/core" "^12.1.1"
-    "@inquirer/external-editor" "^3.1.1"
-    "@inquirer/type" "4.3.1"
+    "@inquirer/core" "^12.1.2"
+    "@inquirer/external-editor" "^3.1.2"
+    "@inquirer/type" "4.3.2"
 
-"@inquirer/expand@^5.2.0":
-  version "5.2.1"
-  resolved "https://registry.yarnpkg.com/@inquirer/expand/-/expand-5.2.1.tgz#eaba2a0ec44be8adaae2a861d4eb96a8eddff757"
-  integrity sha512-PPHYJokseQ7RQoAZ8fVh3gL7jD+lhQ6O5ikQXNTPtpxwprsoGNocJIPt+GTLJL3reTqhkJEsIsZeTTcvdNDFzg==
+"@inquirer/expand@^5.2.2":
+  version "5.2.2"
+  resolved "https://registry.yarnpkg.com/@inquirer/expand/-/expand-5.2.2.tgz#bc0da2391575593a5676734af60104f467343041"
+  integrity sha512-g+PkRwHPrkmOjbdUerKg6epKEPR467Ivpu4iEFuJcVgkyXjDzVjNczC3A+nuZ6g6g01PbEb+J2CkeSXIAPKP8Q==
   dependencies:
-    "@inquirer/core" "^12.1.1"
-    "@inquirer/type" "4.3.1"
+    "@inquirer/core" "^12.1.2"
+    "@inquirer/type" "4.3.2"
 
-"@inquirer/external-editor@^3.1.1":
-  version "3.1.1"
-  resolved "https://registry.yarnpkg.com/@inquirer/external-editor/-/external-editor-3.1.1.tgz#d7ace8124437e34ca4167c5b4136f5159b1c62f4"
-  integrity sha512-XMDPBC6m7/3ZfeRrzgfz86pkyGcUAxHpsPEk2PumQ7Dfzh8EwV9VywkK1D+bFytxFHzQBTRF6O2HlhdSWwwqmA==
+"@inquirer/external-editor@^3.1.2":
+  version "3.1.2"
+  resolved "https://registry.yarnpkg.com/@inquirer/external-editor/-/external-editor-3.1.2.tgz#1f8eade1e17438e0a306214d90d5a0fe198304e8"
+  integrity sha512-+wGkB+tzrQDPGUzq/lQpwEzLvFWT5brOL45NZS94G5jaiqI119RhLPartotP5Nr7z9nPGX537LgPLY4WVACykw==
   dependencies:
     chardet "^2.1.1"
     iconv-lite "^0.7.2"
@@ -1231,78 +1231,78 @@
   resolved "https://registry.yarnpkg.com/@inquirer/figures/-/figures-2.1.1.tgz#b2e56e9d287f58801c3a35ad6a9ab3f2ac02ca33"
   integrity sha512-63AOoKi9Wlsd1G+X5dKRg15GzN/WIEf0VghxHkcVn9JswideMlwq40qJMAO3II6JyhpDZPmi3CmVKjwOSYBAmA==
 
-"@inquirer/input@^5.2.0":
-  version "5.2.1"
-  resolved "https://registry.yarnpkg.com/@inquirer/input/-/input-5.2.1.tgz#41123d1fd4ccc04fbed606c5f4822a128ec13838"
-  integrity sha512-HvxWvTZ+Yn7Ad0HJ6C4ajlLWL+cEIPMPjwkcqythTxu4nxwvFSNkEpBQJbnhSW3zbEi0JQ84I93CRsCz9P/opw==
+"@inquirer/input@^5.2.2":
+  version "5.2.2"
+  resolved "https://registry.yarnpkg.com/@inquirer/input/-/input-5.2.2.tgz#8be513872516265eb0563382603e3a50cbc88567"
+  integrity sha512-/W3n9NkzbwfVKU+4wcV49WFXHJJ30+vTlcc5XRxerf/I5Y/jrjcZhfz5OKTxM27mo7iT9XCWWQk+jVRFu+UTWw==
   dependencies:
-    "@inquirer/core" "^12.1.1"
-    "@inquirer/type" "4.3.1"
+    "@inquirer/core" "^12.1.2"
+    "@inquirer/type" "4.3.2"
 
-"@inquirer/number@^4.3.0":
-  version "4.3.1"
-  resolved "https://registry.yarnpkg.com/@inquirer/number/-/number-4.3.1.tgz#f4e1d5df54ffe59fde69da0917b79819a571e766"
-  integrity sha512-9ApB+70Yin5Ty0dgR9GIAj4sNAu7IHJ9na6MLXjV0q8w51aaK8oMa2HUwWdNomNOX7c7UgykZkqtcPr8TY8d+Q==
+"@inquirer/number@^4.3.2":
+  version "4.3.2"
+  resolved "https://registry.yarnpkg.com/@inquirer/number/-/number-4.3.2.tgz#53177062802274794c5acfe9722ce3534b4c577e"
+  integrity sha512-syLJyI7JA8aVrP5RWvBbt1LckMQbVUXTQnX0DjuXVm7nLYZfoDK1wR8sovE3O/fB2YLrVVRGnEBWuTtX8wwuCg==
   dependencies:
-    "@inquirer/core" "^12.1.1"
-    "@inquirer/type" "4.3.1"
+    "@inquirer/core" "^12.1.2"
+    "@inquirer/type" "4.3.2"
 
-"@inquirer/password@^5.3.0":
-  version "5.3.1"
-  resolved "https://registry.yarnpkg.com/@inquirer/password/-/password-5.3.1.tgz#171405c22e62ac68dc5c00edd2dd48b3a1617fb0"
-  integrity sha512-j9QfwKO4vJ5Y1elu9MwZMxq9zjX5GES+9lSKqa9cy4xXV5qo/eDZUpdIzsPn/rbao78PxxMUPEGkUvSoMPB2ug==
+"@inquirer/password@^5.3.2":
+  version "5.3.2"
+  resolved "https://registry.yarnpkg.com/@inquirer/password/-/password-5.3.2.tgz#92485ba87ff2ce1ac346292c312bc9c0c68dc82e"
+  integrity sha512-xSC9tCfl9jogTm40DM9aTZn9AeOdgy1lHr05Fa+JF0VzvOS1q1nQwrLEkyJNMaBw0K3gXzckAL5w+KEwz3syvA==
   dependencies:
-    "@inquirer/ansi" "^2.1.1"
-    "@inquirer/core" "^12.1.1"
-    "@inquirer/type" "4.3.1"
+    "@inquirer/ansi" "^2.1.2"
+    "@inquirer/core" "^12.1.2"
+    "@inquirer/type" "4.3.2"
 
-"@inquirer/prompts@8.8.0":
-  version "8.8.0"
-  resolved "https://registry.yarnpkg.com/@inquirer/prompts/-/prompts-8.8.0.tgz#5e5900c3a0817ee4b6b393c748c1f4697d17bc1a"
-  integrity sha512-yYVT2Eo3mafb9tnU2Mr3+wh5wLCWyspExqVoPSMCIfBIn3ZUTE4IDfbCMbMgXaOH0tH+JZEhOtfczQhDzOjIGg==
+"@inquirer/prompts@8.8.2":
+  version "8.8.2"
+  resolved "https://registry.yarnpkg.com/@inquirer/prompts/-/prompts-8.8.2.tgz#aa3211a9591bc535382d675ebbb6fcd78506039a"
+  integrity sha512-ijlUuQW495uTQwxeRWRFMe9IcjMxenxzcWPx5xE8Q7r8sSNPyU3YZlajaohnAQLzQ4LibCFvYlS3UmnDIuhqew==
   dependencies:
-    "@inquirer/checkbox" "^5.3.0"
-    "@inquirer/confirm" "^6.4.0"
-    "@inquirer/editor" "^5.4.0"
-    "@inquirer/expand" "^5.2.0"
-    "@inquirer/input" "^5.2.0"
-    "@inquirer/number" "^4.3.0"
-    "@inquirer/password" "^5.3.0"
-    "@inquirer/rawlist" "^5.4.0"
-    "@inquirer/search" "^4.4.0"
-    "@inquirer/select" "^5.3.0"
+    "@inquirer/checkbox" "^5.3.2"
+    "@inquirer/confirm" "^6.4.2"
+    "@inquirer/editor" "^5.5.1"
+    "@inquirer/expand" "^5.2.2"
+    "@inquirer/input" "^5.2.2"
+    "@inquirer/number" "^4.3.2"
+    "@inquirer/password" "^5.3.2"
+    "@inquirer/rawlist" "^5.4.2"
+    "@inquirer/search" "^4.4.2"
+    "@inquirer/select" "^5.3.2"
 
-"@inquirer/rawlist@^5.4.0":
-  version "5.4.1"
-  resolved "https://registry.yarnpkg.com/@inquirer/rawlist/-/rawlist-5.4.1.tgz#11ee9262a0d788d53d977757c9dbc79f54435d3a"
-  integrity sha512-hihU5YgysNOU7TxZcLtVijYPFbXKNwBsAGjuD/TSDU5RKtN6ElEAOdO/trfc3r7G//VmIGTFoaR65HdBRYNZBA==
+"@inquirer/rawlist@^5.4.2":
+  version "5.4.2"
+  resolved "https://registry.yarnpkg.com/@inquirer/rawlist/-/rawlist-5.4.2.tgz#d550c00f4997613e1d888896e37fdf7b545b919f"
+  integrity sha512-WRNOwIlXuAnedWpv+VYxNDAl0GBi+UZ01QicZWkqm08H7k4GxksCsz75AEWqTJ0hWs4Faz7KDA5GcB61QR/CUQ==
   dependencies:
-    "@inquirer/core" "^12.1.1"
-    "@inquirer/type" "4.3.1"
+    "@inquirer/core" "^12.1.2"
+    "@inquirer/type" "4.3.2"
 
-"@inquirer/search@^4.4.0":
-  version "4.4.1"
-  resolved "https://registry.yarnpkg.com/@inquirer/search/-/search-4.4.1.tgz#491b4b2ac364a5e55a249bc1de997f05b1397acd"
-  integrity sha512-9YpLazL6mR0TU77ldZ7mm7sCQpYE/aopXB1RLX7Zt5nSU27l40PQc2H317L+OudSe0xyr8N5WJl23bjnzNWuUw==
+"@inquirer/search@^4.4.2":
+  version "4.4.2"
+  resolved "https://registry.yarnpkg.com/@inquirer/search/-/search-4.4.2.tgz#68afec856797b17899084aed3af228cfac8cf0e4"
+  integrity sha512-qslHsvjJqSj9V5tr4cf64opmHX8MwPt2lmBXwZOFsHp/0touJRWfnrauGdZyMKdw4nZUfZ/CWDokVURxWDz2Uw==
   dependencies:
-    "@inquirer/core" "^12.1.1"
+    "@inquirer/core" "^12.1.2"
     "@inquirer/figures" "^2.1.1"
-    "@inquirer/type" "4.3.1"
+    "@inquirer/type" "4.3.2"
 
-"@inquirer/select@^5.3.0":
-  version "5.3.1"
-  resolved "https://registry.yarnpkg.com/@inquirer/select/-/select-5.3.1.tgz#685d4bdc86d5552f705af74ec0c67922d2bc12f4"
-  integrity sha512-V5LBhmayDvTJwcY0ADCyikptINrzSr+SIsoflkWovVTJ3qETyVhyX96hfFgy80jK8YaUe/wjTb9to3oPaw5VyQ==
+"@inquirer/select@^5.3.2":
+  version "5.3.2"
+  resolved "https://registry.yarnpkg.com/@inquirer/select/-/select-5.3.2.tgz#0e32e94cb186d9462a8b697e06ea90eab3597a66"
+  integrity sha512-Qr0NmSK4s0iAhPqTh8vOQOzotgilsQAAHUAJ6mR/NYp9sQjUaz384KoV9XriovyALHPcjoVJq6AbLFvAXdBhLQ==
   dependencies:
-    "@inquirer/ansi" "^2.1.1"
-    "@inquirer/core" "^12.1.1"
+    "@inquirer/ansi" "^2.1.2"
+    "@inquirer/core" "^12.1.2"
     "@inquirer/figures" "^2.1.1"
-    "@inquirer/type" "4.3.1"
+    "@inquirer/type" "4.3.2"
 
-"@inquirer/type@4.3.1":
-  version "4.3.1"
-  resolved "https://registry.yarnpkg.com/@inquirer/type/-/type-4.3.1.tgz#fe4af72fae95241f2deacf2d8ad34591164aad6a"
-  integrity sha512-WzfM7UPG5F8fhKPey5pTkAZQrGcGjOHbm6YLotuDdiuAkXEHiHSZh59yNeZs4RyrMHcZEZrl+GOcuLzzfLKJqg==
+"@inquirer/type@4.3.2":
+  version "4.3.2"
+  resolved "https://registry.yarnpkg.com/@inquirer/type/-/type-4.3.2.tgz#48f7fd5590a16871d93c92e120f2cb0f7deccfcd"
+  integrity sha512-8qv52TJcz1pUvUcZ4VFJ2xSQQEI3DVbCUJFfVORQ6qAqgb8XaUuNZaZ6ET3D8p9ZBv2dWvNAKPamXNYk+o2vig==
 
 "@isaacs/cliui@^8.0.2":
   version "8.0.2"
@@ -3584,10 +3584,10 @@ esutils@^2.0.2:
   resolved "https://registry.yarnpkg.com/esutils/-/esutils-2.0.3.tgz#74d2eb4de0b8da1293711910d50775b9b710ef64"
   integrity sha512-kVscqXk4OCp68SZ0dkgEKVi6/8ij300KBWTJq32P/dYeWTSwK41WyTxalN1eRmA5Z9UU/LX9D7FWSmV9SAYx6g==
 
-eta@4.6.0:
-  version "4.6.0"
-  resolved "https://registry.yarnpkg.com/eta/-/eta-4.6.0.tgz#9bf9adb6d5833f3359c7ead1d57109e6064b9430"
-  integrity sha512-lW6is4T1NFOYnmqGZIfvixqj7A7sSvScF+DN8EK6K58xI5MZ5UvYe0GjopxOXQtZvUn4eDdVuZ8XSoYWTMEKwA==
+eta@4.6.1:
+  version "4.6.1"
+  resolved "https://registry.yarnpkg.com/eta/-/eta-4.6.1.tgz#315a3ff9091a9ccdebf00748bed09dab9e74e3cf"
+  integrity sha512-odwOCWIEfyStcDCfVBp54924ZnaqXxUUHR9HV8Mt+Kir9pA+EfJ6V8alZRZlLjthQ5jz+Ibm8kscnMYp9qXpMA==
 
 events@^3.0.0:
   version "3.3.0"
@@ -3925,10 +3925,10 @@ git-up@^8.1.0:
     is-ssh "^1.4.0"
     parse-url "^9.2.0"
 
-git-url-parse@16.1.0:
-  version "16.1.0"
-  resolved "https://registry.yarnpkg.com/git-url-parse/-/git-url-parse-16.1.0.tgz#3bb6f378a2ba2903c4d8b1cdec004aa85a7ab66f"
-  integrity sha512-cPLz4HuK86wClEW7iDdeAKcCVlWXmrLpb2L+G9goW0Z1dtpNS6BXXSOckUTlJT/LDQViE1QZKstNORzHsLnobw==
+git-url-parse@16.1.1:
+  version "16.1.1"
+  resolved "https://registry.yarnpkg.com/git-url-parse/-/git-url-parse-16.1.1.tgz#d5cd53e009eac203b9406e040695bef655d8ed97"
+  integrity sha512-LsklVS3TuMUSNSIpD71rU2tSNo7fOf9SDp6QJzUoN8R3KZZH/nVFn7q5kZIY7g0URpFIy4WcxluCc2Y0x2k38A==
   dependencies:
     git-up "^8.1.0"
 
@@ -5959,19 +5959,19 @@ regjsparser@^1.0.1:
     jsesc "~3.1.0"
 
 release-it@^21.0.0:
-  version "21.1.3"
-  resolved "https://registry.yarnpkg.com/release-it/-/release-it-21.1.3.tgz#8210d02c166f8bcdcbdb9e7e5ce3e9a86b0897b1"
-  integrity sha512-ReCQx1lmf+/nYY79qqC0Zaakkia2Ae7drfzG10QohCev/ov8zCRjTWnlYhE8MS57E6XRhcu3LEqR9bC+IN/g1g==
+  version "21.2.0"
+  resolved "https://registry.yarnpkg.com/release-it/-/release-it-21.2.0.tgz#d86433b0b3d5e873ae91deb8d34ae3065cb0b70b"
+  integrity sha512-3VQ4bfHm89eG1dFtlfITE065w2VXysJ7dtMaYvrghV91nG+blpDHWSLx+lcAbY0eQ1pVwy9hRtbShNWhbTv4ow==
   dependencies:
-    "@inquirer/prompts" "8.8.0"
+    "@inquirer/prompts" "8.8.2"
     "@octokit/rest" "22.0.1"
     "@phun-ky/typeof" "2.0.3"
     async-retry "1.3.3"
     c12 "3.3.4"
     ci-info "^4.5.0"
     defu "^6.1.7"
-    eta "4.6.0"
-    git-url-parse "16.1.0"
+    eta "4.6.1"
+    git-url-parse "16.1.1"
     issue-parser "7.0.2"
     lodash.merge "4.6.2"
     mime-types "3.0.2"
