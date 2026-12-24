@@ -1613,6 +1613,25 @@ describe('Formatadores > Delégua (casos adicionais)', () => {
         const resultado = await formatar(['escreva(1 >= 2, 2 ** 3, 4 ** 2 ** 1)']);
         expect(resultado).toBe('escreva(1 >= 2, 2 ** 3, 4 ** 2 ** 1)\n');
     });
+
+    it('Para cada', async () => {
+        const resultado = await formatar([
+            'var linguagens = ["Delégua", "LMHT"]',
+            'para cada item em linguagens { escreva(item) }',
+        ]);
+        expect(resultado).toBe(
+            'var linguagens = ["Delégua", "LMHT"]\npara cada item em linguagens {\n    escreva(item)\n}\n'
+        );
+    });
+
+    it('Dicionário multilinha', async () => {
+        const resultado = await formatar([
+            'var projeto = { "nome": "Delégua", "licenca": "MIT", "ativo": verdadeiro }',
+        ]);
+        expect(resultado).toBe(
+            'var projeto = {\n    "nome": "Delégua",\n    "licenca": "MIT",\n    "ativo": verdadeiro\n}\n'
+        );
+    });
 });
 
 describe('FormatadorDelegua - métodos não implementados', () => {

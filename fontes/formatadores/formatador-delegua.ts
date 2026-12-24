@@ -650,8 +650,11 @@ export class FormatadorDelegua implements VisitanteDeleguaInterface {
     }
 
     visitarDeclaracaoParaCada(declaracao: ParaCada): any {
-        this.codigoFormatado += `${' '.repeat(this.indentacaoAtual)}para cada ${declaracao.variavelIteracao} de `;
+        this.codigoFormatado += `${' '.repeat(this.indentacaoAtual)}para cada `;
+        this.formatarDeclaracaoOuConstruto(declaracao.variavelIteracao);
+        this.codigoFormatado += ` em `;
         this.formatarDeclaracaoOuConstruto(declaracao.vetorOuDicionario);
+        this.codigoFormatado += ' ';
         this.visitarExpressaoBloco(declaracao.corpo);
     }
 
@@ -905,8 +908,15 @@ export class FormatadorDelegua implements VisitanteDeleguaInterface {
     }
 
     visitarExpressaoDicionario(expressao: Dicionario) {
-        this.codigoFormatado += `{`;
+        if (expressao.chaves.length === 0) {
+            this.codigoFormatado += `{}`;
+            return;
+        }
+
+        this.codigoFormatado += `{${this.quebraLinha}`;
+        this.indentacaoAtual += this.tamanhoIndentacao;
         for (let i = 0; i < expressao.chaves.length; i++) {
+            this.codigoFormatado += `${' '.repeat(this.indentacaoAtual)}`;
             // Verificar se é spread
             if (expressao.esSpread && expressao.esSpread[i]) {
                 this.codigoFormatado += `**`;
@@ -916,14 +926,14 @@ export class FormatadorDelegua implements VisitanteDeleguaInterface {
                 this.codigoFormatado += `: `;
                 this.formatarDeclaracaoOuConstruto(expressao.valores[i]);
             }
-            this.codigoFormatado += `, `;
+            if (i < expressao.chaves.length - 1) {
+                this.codigoFormatado += `,`;
+            }
+            this.codigoFormatado += `${this.quebraLinha}`;
         }
 
-        if (expressao.chaves.length > 0) {
-            this.codigoFormatado = this.codigoFormatado.slice(0, -2);
-        }
-
-        this.codigoFormatado += `}`;
+        this.indentacaoAtual -= this.tamanhoIndentacao;
+        this.codigoFormatado += `${' '.repeat(this.indentacaoAtual)}}`;
     }
 
     visitarExpressaoExpressaoRegular(expressao: ExpressaoRegular): any {
