@@ -32,9 +32,8 @@ tokens {
 }
 
 @lexer::header {
-  import { Token } from 'antlr4ts/Token';
-  import { CommonToken } from 'antlr4ts/CommonToken';
-  import { Python3Parser } from './Python3Parser';
+  import { Token, CommonToken } from '@designliquido/antlr4ts';
+  import { Python3Parser } from './Python3Parser.js';
 }
 
 @lexer::members {
@@ -43,8 +42,7 @@ tokens {
   private opened: number = 0;
   private last_token: Token|undefined = undefined;
 
-  @Override
-  public reset(): void {
+  public override reset(): void {
     // A queue where extra tokens are pushed on (see the NEWLINE lexer rule).
     this.token_queue = [];
 
@@ -57,8 +55,7 @@ tokens {
     super.reset();
   };
 
-  @Override
-  public emit(token?: Token): Token {
+  public override emit(token?: Token): Token {
     if (token) {
       token = super.emit(token);
     } else {
@@ -75,8 +72,7 @@ tokens {
    * literal.
    *
    */
-  @Override
-  public nextToken(): Token {
+  public override nextToken(): Token {
     // Check if the end-of-file is ahead and there are still some DEDENTS expected.
     if (this.inputStream.LA(1) === Python3Parser.EOF && this.indents.length) {
 

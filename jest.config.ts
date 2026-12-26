@@ -4,6 +4,9 @@ export default async (): Promise<Config.InitialOptions> => {
     return {
         verbose: true,
         modulePathIgnorePatterns: ['<rootDir>/dist/'],
+        moduleNameMapper: {
+            '^(\\.{1,2}/.*)\\.js$': '$1',
+        },
         preset: 'ts-jest',
         testEnvironment: 'node',
         transform: {

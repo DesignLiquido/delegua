@@ -1,9 +1,7 @@
-import { CharStreams, CommonTokenStream } from 'antlr4ts';
-import { AbstractParseTreeVisitor } from 'antlr4ts/tree/AbstractParseTreeVisitor';
-import { TerminalNode } from 'antlr4ts/tree/TerminalNode';
+import { AbstractParseTreeVisitor, CharStreams, CommonTokenStream, TerminalNode } from '@designliquido/antlr4ts';
 
-import { Python3Lexer } from './python/python3-lexer';
-import { Python3Visitor } from './python/python3-visitor';
+import { Python3Lexer } from './python/Python3Lexer';
+import { Python3Visitor } from './python/Python3Visitor';
 import {
     Python3Parser,
     File_inputContext,
@@ -53,7 +51,7 @@ import {
     Comp_ifContext,
     With_stmtContext,
     With_itemContext,
-} from './python/python3-parser';
+} from './python/Python3Parser';
 
 /**
  * Tradutor reverso de Python para Delégua.

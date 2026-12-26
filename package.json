@@ -83,6 +83,7 @@
     },
     "devDependencies": {
         "@babel/preset-env": "^8.0.2",
+        "@designliquido/antlr4ts-cli": "^1.0.0",
         "@eslint/eslintrc": "^3.3.1",
         "@eslint/js": "^9.28.0",
         "@types/esprima": "^4.0.6",
@@ -93,7 +94,6 @@
         "@typescript-eslint/eslint-plugin": "^8.28.0",
         "@typescript-eslint/parser": "^8.28.0",
         "antlr4": "^4.13.2",
-        "antlr4ts-cli": "^0.5.0-alpha.4",
         "browserify": "^17.0.1",
         "copyfiles": "^2.4.1",
         "eslint": "^10.0.2",
@@ -111,7 +111,7 @@
         "typescript": "^6.0.2"
     },
     "dependencies": {
-        "antlr4ts": "^0.5.0-alpha.4",
+        "@designliquido/antlr4ts": "^1.0.0",
         "browser-process-hrtime": "^1.0.0",
         "esprima": "^4.0.1",
         "lodash.clonedeep": "^4.5.0"
