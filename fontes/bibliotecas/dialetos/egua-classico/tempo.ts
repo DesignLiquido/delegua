@@ -36,6 +36,13 @@ module.exports.textoParaData = function (dataComoTexto) {
     }
 
     const date = new Date(converterDataPtParaIso(dataComoTexto));
+    if (date.getUTCDate() !== Number(dataComoTexto.slice(0, 2))) {
+        throw new ErroEmTempoDeExecucao(
+            this.token,
+            `A data '${dataComoTexto}' não existe no calendário. Informe uma data válida no formato DD/MM/AAAA.`
+        );
+    }
+
     const timezoneOffset = date.getTimezoneOffset();
 
     return new Date(date.getTime() + timezoneOffset * 60 * 1000);

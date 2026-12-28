@@ -144,6 +144,16 @@ describe('Módulos (Égua Clássico)', () => {
             );
         });
 
+        it('textoParaData()', async () => {
+            const data = await chamar(tempo, 'textoParaData', '29/02/2024');
+            expect(await chamar(tempo, 'formate_data', data, 'DD/MM/AAAA')).toBe('29/02/2024');
+            for (const invalida of ['31/02/2024', '29/02/2023', '31/04/2024']) {
+                await expect(chamar(tempo, 'textoParaData', invalida)).rejects.toThrow(
+                    'não existe no calendário'
+                );
+            }
+        });
+
         it.each(['diferença', 'diferenca'])('%s()', async (nome: string) => {
             const data1 = new Date(2024, 0, 1);
             const data2 = new Date(2024, 0, 11);
