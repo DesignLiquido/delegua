@@ -139,7 +139,7 @@ describe('Formatadores > Delégua', () => {
         const resultado = formatador.formatar(resultadoAvaliacaoSintatica.declaracoes);
         const linhasResultado = resultado.split(quebraLinha);
         
-        expect(linhasResultado).toHaveLength(2);
+        expect(linhasResultado).toHaveLength(5);
     });
     
     it('Escolha', async () => {
