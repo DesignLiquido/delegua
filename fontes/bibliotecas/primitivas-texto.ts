@@ -1,9 +1,24 @@
-﻿import { InterpretadorInterface } from '../interfaces';
+﻿/// <reference lib="es2022.intl" />
+
+import { InterpretadorInterface } from '../interfaces';
 import { ConstrutoInterface } from '../interfaces/construtos/construto-interface';
 import { PrimitivaInterface } from '../interfaces/primitiva-interface';
 import { InformacaoElementoSintatico } from '../informacao-elemento-sintatico';
 import { TuplaN, Literal } from '../construtos';
 import { ErroEmTempoDeExecucao } from '../excecoes';
+
+let segmentadorDeGrafemas: Intl.Segmenter;
+
+function inverterTexto(texto: string): string {
+    if (typeof Intl === 'undefined' || typeof Intl.Segmenter !== 'function') {
+        // Em ambientes sem Segmenter, preserve pelo menos os pontos de código.
+        return Array.from(texto).reverse().join('');
+    }
+
+    segmentadorDeGrafemas ??= new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+    const grafemas = Array.from(segmentadorDeGrafemas.segment(texto), (parte) => parte.segment);
+    return grafemas.reverse().join('');
+}
 
 export const implementacaoParticao = (
     interpretador: InterpretadorInterface,
@@ -449,9 +464,7 @@ const primitivas = {
         tipoRetorno: 'texto',
         argumentos: [],
         implementacao: (interpretador: InterpretadorInterface, texto: string): Promise<string> =>
-            Promise.resolve(
-                texto.split('').reduce((texto, caracter) => (texto = caracter + texto), '')
-            ),
+            Promise.resolve(inverterTexto(texto)),
         assinaturaFormato: 'texto.inverter()',
         documentacao:
             '# `texto.inverter()` \n \n' +

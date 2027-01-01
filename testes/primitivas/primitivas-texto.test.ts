@@ -369,6 +369,17 @@ describe('Primitivas de texto', () => {
     });
 
     describe('inverter', () => {
+        it.each([
+            ['', ''],
+            ['A🚀B', 'B🚀A'],
+            ['ac\u0327a\u0303o', 'oa\u0303c\u0327a'],
+            ['A👩🏿‍💻B', 'B👩🏿‍💻A'],
+            ['🇧🇷🇵🇹', '🇵🇹🇧🇷'],
+        ])('deve preservar os grafemas ao inverter "%s"', async (texto, esperado) => {
+            const resultado = await primitivasTexto.inverter.implementacao(interpretador, texto);
+            expect(resultado).toBe(esperado);
+        });
+
         it('deve inverter o texto', async () => {
             const texto = "python";
             const resultado = await primitivasTexto.inverter?.implementacao?.(
